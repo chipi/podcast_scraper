@@ -1,9 +1,11 @@
-# Ontology design: the domain ontology, ground truth and inference
+# Ontology design: the domain ontology, the knowledge base and inference
 
-**Status:** proposed design, 2026-12-31. It is the frame for
+**Status:** proposed design, draft 5 of 2026-12-31. It was reviewed by two independent readers and walked by hand
+on eight cases from six domains; [what the walk showed](#the-core-walked-on-eight-cases) and
+[what is not settled](#not-settled) say where it stands. It is the frame for
 [RFC-148](../../rfc/RFC-148-typed-things-and-stored-links.md) to
-[RFC-152](../../rfc/RFC-152-one-thing-from-many-sources.md), which were written before it and use older words.
-[What is built today](#what-is-built-today-and-what-differs) says where the code differs.
+[RFC-152](../../rfc/RFC-152-one-thing-from-many-sources.md), which were written before it and use older words;
+[what is built today](#what-is-built-today-and-what-differs) says where the code differs.
 
 The [corpus ontology](ontology-v3.md) describes **content**: sources, items, and who and what an item names. This
 page describes **the world that content is about**, and how the two meet.
@@ -17,60 +19,62 @@ with that" when the relationship is stated in neither document.
 | --- | --- | --- |
 | Meaning | each source and each document uses its own words | every source is mapped to one set of defined terms |
 | An entity | a label in one document | one instance of a defined type, with identity criteria and a permanent id |
-| A topic | whatever is no person and no organisation | an instance of Product, Vulnerability, Route or Event |
-| A relationship | has nowhere to live | a fact with its source, its validity and its evidence |
-| A new event | found by keyword, if the words match | the rules say which entities it affects |
-| "Why do you say so" | no answer | every derived statement shows the facts and the rule behind it |
+| A relationship | has nowhere to live | an assertion with its source, its validity and its evidence |
+| A new event | found by keyword, if the words match | the rules say which entities it may affect |
+| "Why do you say so" | no answer | every derived statement shows the assertions and the rule behind it |
 | What is not known | invisible | each vertical states what it covers and what it lacks |
 
-## The four parts
+## The parts
 
 An ontology is a formal, explicit specification of how a domain is understood: its types, the relationships that
 can hold between them, the constraints and the rules. It contains no particulars. Particulars are stated in its terms.
 
 | Part | What it is | Relation to the ontology | Changes |
 | --- | --- | --- | --- |
-| **Ontology** | entity types, relationship types (each with the types it may hold between), attributes, constraints, rules | it is the specification | by a reviewed version |
-| **Ground truth** | entities and facts | entities are **instances of** its types; facts are **assertions in** its terms and satisfy its constraints | with every release of a catalogue and every authoritative document |
-| **Content** | documents: news, podcasts, reports | **annotated with** mentions that refer to entities; it asserts nothing | every day |
-| **Inference** | derived statements | obtained by **applying its rules** to facts; each carries its derivation | computed when asked |
+| **Ontology** | entity types, relationship types (each with the types at its ends), attributes, constraints, rules | it is the specification | by a reviewed version |
+| **Knowledge base** | entities, and assertions about them | entities are **instances of** its types; assertions are made **in its terms** and are checked against its constraints | with every release of a catalogue and every accepted document |
+| **Content** | documents: news, podcasts, reports | **annotated with** mentions that refer to entities | every day |
+| **Inference** | derived statements | obtained by **applying its rules** to accepted assertions; each carries its derivation | computed, and kept when shown |
+| **Decisions** | a person's word: these two are the same; this assertion is wrong; this event happened | recorded with who and why; they override nothing silently | when a person decides |
 
-Ground truth is the one name for the set of entities and facts that authoritative sources state and have not
-withdrawn, as of a day. It has two parts that differ in source and pace, not in form:
+**The knowledge base is the one name** for the stored entities and assertions. An assertion is one source saying
+one thing; sources can be wrong and can disagree, so the knowledge base holds what is **stated**, not what is true.
+A **fact** is an accepted claim: one that an authoritative source asserts, that no stronger source denies, and that
+no person decided wrong. "Ground truth" stays what it already is in this repository: the labels a test is scored
+against.
 
-- **Reference knowledge:** lasting particulars that catalogues publish. "T1190 is a technique for the tactic
-  Initial Access."
-- **Situational facts:** what holds for particular actors at a time. "Organisation X uses product Y, as of its
-  report of 2026."
+The constraints are checks that reject (as SHACL shapes do), not axioms that infer: an assertion with the wrong
+types at its ends is refused, never used to conclude a type.
 
 ```mermaid
 flowchart TB
   O["ONTOLOGY<br/>entity types, relationship types, constraints, rules"]
   M["SOURCE MAPPINGS<br/>each source's own schema, read in the ontology's terms"]
-  G["GROUND TRUTH<br/>entities and facts: reference knowledge, situational facts"]
+  K["KNOWLEDGE BASE<br/>entities and assertions; a fact is an accepted claim"]
   C["CONTENT<br/>documents, annotated with mentions"]
+  D["DECISIONS<br/>a person's word, with who and why"]
   I["INFERENCE<br/>derived statements, each with its derivation"]
-  O -- "types and constraints for" --> G
+  O -- "types and constraints for" --> K
   O -- "target of" --> M
-  M -- "authoritative sources assert" --> G
-  C -- "mentions refer to" --> G
+  M -- "authoritative sources assert" --> K
+  C -- "mentions refer to" --> K
+  D -- "accept, reject, join" --> K
   O -- "rules" --> I
-  G -- "facts" --> I
+  K -- "facts" --> I
 ```
 
 ## What the ontology is used for
 
 1. **Fusion.** Sources with different schemas (a STIX bundle, a CSV of vulnerabilities, a company's report) are
    mapped to the same types, so their statements can be combined.
-2. **Identity.** Each type states when two records denote the same entity: a shared identifier, or a reviewed
-   decision ([ADR-187](../../adr/ADR-187-joins-across-scopes-are-reviewed.md)).
-3. **Validation.** A fact that breaks a constraint is rejected at the door: the wrong types at its ends, no source,
-   or a source that is not authoritative for that relationship type.
+2. **Identity.** Each type states when two records denote the same entity.
+3. **Validation.** An assertion that breaks a constraint is refused: the wrong types at its ends, no evidence, or
+   a source that has no authority for that relationship type.
 4. **Reasoning.** Rules derive what no source states.
-5. **Guided reading.** A relationship type and the types at its ends tell a reader what to ask of a document: a
-   closed question between two known entities.
+5. **Guided reading.** A relationship type and the types at its ends say what to ask of a document: a closed
+   question between two known entities.
 6. **Query and navigation.** Search, the graph and the detail pages are generated from the registered types.
-7. **Explanation.** A derived statement is shown with its facts and its rule.
+7. **Explanation.** A derived statement is shown with its assertions and its rule.
 8. **Coverage.** A vertical's inventory says what it holds and what it lacks.
 
 ## Vocabulary
@@ -78,265 +82,414 @@ flowchart TB
 | Term | Meaning | Example |
 | --- | --- | --- |
 | **Vertical** | a bounded domain with its own ontology module and an inventory | cybersecurity; sea freight |
-| **Entity type** | a class of entities: definition, what it is not, attributes, identity criteria | Product; Vulnerability; Threat actor |
-| **Relationship type** | a directed relation with the entity types it may hold between, and its inverse reading | Vulnerability *affects* Product |
-| **Constraint** | what a fact must satisfy to be accepted | *affects* runs from an Occurrence to an Asset |
-| **Rule** | a general statement over types from which new statements are derived | "what affects an asset may affect whoever depends on it" |
-| **Entity** | an instance of an entity type, with a permanent id | SolarWinds Orion; CVE-2020-10148 |
-| **Fact** | an assertion about entities by an authoritative source: claim, qualifiers, evidence, source, status | "CVE-2020-10148 affects SolarWinds Orion", CISA, release 2026.12.30 |
-| **Evidence** | what supports a fact: a record of a dataset release, or a quote at its place in a document | a row of CISA's file; a sentence of a yearly report |
-| **Source mapping** | the declared reading of one source's schema in the ontology's terms | STIX `intrusion-set` → Threat actor |
-| **Authoritative source** | a source declared as allowed to assert given relationship types | a catalogue; a company's own report, about itself |
-| **Content source** | a source of documents; it asserts nothing | news, podcasts, a third party's report |
-| **Mention** | an annotation: this document refers to this entity, at this place | a report names Cobalt Strike |
-| **Inference** | a derived statement with its derivation and its strength; never stored as a fact | attack → affected product ← depended on by an organisation |
-| **Competency question** | a question a vertical must answer; its scope and its acceptance test | "Which organisations depend on what this attack affected?" |
+| **Entity type** | a class of entities: definition, what it is not, attributes, identity criteria. Rigid: an entity never changes its type | Product; Vulnerability |
+| **Role** | what an entity is in a relationship, not what it is | supplier, asset, victim, threat actor |
+| **Relationship type** | a directed relation with the types at its ends, its inverse reading, and its qualifiers | Product *has condition* Vulnerability |
+| **Constraint** | what an assertion must satisfy to be stored | *provides* runs from an Agent |
+| **Rule** | a declared, named derivation over relationship types | "exposure" |
+| **Entity** | an instance of an entity type, with a permanent id. Either an **individual** or a **kind** | the Suez Canal (individual); ocean freight (kind) |
+| **Claim** | subject, relationship type and object; or entity, attribute and value | CVE-2020-10148 is a condition of SolarWinds Orion |
+| **Assertion** | one source stating or denying one claim, with qualifiers, evidence and status | CISA's list, release 2026.12.30, states it |
+| **Fact** | an accepted claim | see above |
+| **Evidence** | what supports an assertion: a record of a dataset release, or a quote at its place in a document | a row of CISA's file; a sentence of a yearly report |
+| **Source mapping** | the declared reading of one source's schema in the ontology's terms, with a version | STIX `course-of-action` → Mitigation |
+| **Authority** | the declared ground on which a source may assert a relationship type | see [Authority](#authority-who-may-assert-what) |
+| **Content source** | a source of documents. It asserts only what its own metadata says of the document | news, podcasts, a third party's report |
+| **Mention** | an annotation by the platform: this document refers to this entity, at this place. It can be wrong and asserts nothing about the world | a report names Cobalt Strike |
+| **Derived statement** | the result of a rule, with its derivation and its strength. Never stored as an assertion | this organisation is potentially affected |
+| **Competency question** | a question a vertical must answer, with an expected answer on a fixture; its scope and its test | "Who depends on what this event affected?" |
+
+Retired words, and what replaces them in code, tables, Studio and the RFCs: thing → entity; kind (of thing) → entity
+type; link → relationship; statement, stated fact → assertion; proof → evidence; origin → authority; pack → vertical.
+"Kind" now means only an entity that is a category (below).
 
 ## The core ontology
 
-Verticals extend a small core. A type enters the core only when two verticals need it. The core follows the split
-that upper ontologies make: what persists, what occurs, and information about either.
+Verticals extend a small core. A type enters the core only when two verticals need it, when its definition holds
+without either of them, when it has identity criteria, and when it is not a role.
 
-| Core type | Definition | Cybersecurity extends it with | Sea freight extends it with |
+### Core entity types
+
+| Core type | Definition | Examples from the verticals walked |
+| --- | --- | --- |
+| **Agent** | a person, organisation or group that can act | Company; Regulator; a threat group; a bank |
+| **Offering** | a product or service that an agent provides to others | a software product; ocean freight; claims processing; a marketed medicine |
+| **Site** | a facility or piece of infrastructure at a place | a port; a canal; a plant; a data centre |
+| **Material** | a substance or commodity | a drug substance; crude oil; a class of semiconductors |
+| **Place** | a geographic area | a country; a region |
+| **Event** | something that happens, with a time | an attack; an exploitation; a blockage; an earthquake; a rule being issued |
+| **Condition** | a standing state of something that can harm it or what depends on it, with a period | a vulnerability; a shortage; a restriction in force |
+| **Procedure** | a general way of doing something | an attack technique; a mitigation; rerouting |
+| **Information** | a document or a dataset | an advisory; a report; a filing |
+
+Two decisions that the types rest on:
+
+- **Individuals and kinds.** A catalogue's concept is an entity that is a kind: a product line, a technique, a
+  commodity, "ocean freight". "This organisation depends on SolarWinds Orion" means on some installation of that
+  product. Kinds are linked by *kind of*, individuals to their kind by *instance of*. An assertion about a kind
+  needs the qualifiers that pick the individuals out, such as a version range.
+- **Roles are derived.** Nothing is stored as an Asset, a Supplier or a Victim. A port is a Site whether or not
+  anybody depends on it; it is an asset of whoever does.
+
+### Core relationship types
+
+| Relationship type | From → to | Qualifiers | Note |
 | --- | --- | --- | --- |
-| **Actor** | who acts or is affected | Threat actor; Organisation | Company; Carrier |
-| **Asset** | what an actor makes, uses or depends on | Product; System | Route; Commodity; Port; Canal |
-| **Place** | a location | Country | Country; Region |
-| **Occurrence** | what happens, with a time | Attack; exploited Vulnerability | Blockage; Storm |
-| **Method** | a general way something is done | Technique; Mitigation | Shipping mode |
-| **Information** | a document or dataset about the above | Advisory; Report | Filing; Report |
+| *instance of* | individual → kind | | |
+| *kind of* | kind → kind | | the only specialisation; a sub-technique is a kind of its technique |
+| *part of* | same core type | | a component, never a specialisation |
+| *located in* | Site, Agent, Event → Place | | |
+| *controls* | Agent → Agent | since, until, share | ownership or control; a unit and its company |
+| *provides* | Agent → Offering, Material | | makes, sells or runs it |
+| *operates* | Agent → Site | since, until | |
+| *depends on* | Agent, Offering, Site → Agent, Offering, Site, Material, Place | since, until, version, substitutable, how much, how strongly stated | never asserted as transitive |
+| *has condition* | Offering, Site, Material, Agent, Place → Condition | since, until, version range | |
+| *affects* | Event → Agent, Offering, Site, Material, Place | when | |
+| *causes* | Event → Event, Condition | | an event behind another, or behind a condition |
+| *attributed to* | Event → Agent | how strongly | who is said to be behind it; an attribution, not a cause |
+| *uses* | Event, Agent → Offering, Procedure | | what it was done with |
+| *counters* | Procedure, Offering → Condition, Procedure, Event | | |
+| *about* | Information → any | | what a document or dataset covers |
+| *issued by* | Information → Agent | | whose document it is |
 
-A vertical's relationship types are declared as sub-types of the core ones:
+A vertical's relationship type **may** be declared as a sub-type of a core one; then the core rules read it. One
+that has no core parent is read only by the vertical's own rules.
 
-| Core relationship type | From → to | Cybersecurity | Sea freight |
-| --- | --- | --- | --- |
-| **affects** | Occurrence → Asset | Vulnerability affects Product | Blockage affects Canal |
-| **depends on** | Actor or Asset → Asset | Organisation uses Product | Company depends on Route; Route passes through Canal |
-| **caused by** | Occurrence → Actor or Method | Attack attributed to Threat actor; Attack uses Technique | Blockage caused by a grounding |
-| **counters** | Method → Method | Mitigation counters Technique | rerouting counters a blockage |
-| **part of** | same type | sub-technique of a Technique | Port in a Country |
-| **about** | Information → any | Report covers Malware | Filing of a Company |
+### The core rule: exposure
 
-**The core rule.** An Occurrence affects an Asset; every Actor that depends on that Asset, directly or through a
-chain of *depends on*, is potentially affected. The derivation is the path, and its strength falls with each step.
-Both verticals run on this rule with only their sub-types differing. If they cannot, the core is wrong.
+*An Event affects an entity, or realises a Condition that the entity has. Whoever depends on that entity is
+potentially affected.* It is a recursive derivation into a separate relationship, **potentially affects**, and
+never into *affects*:
 
-## A fact, exactly
+```text
+exposed(X, E, direct)   :- affects(E, X).
+exposed(X, E, direct)   :- has_condition(X, C), realises(E, C).
+exposed(A, E, step(L))  :- depends_on(A, X), exposed(X, E, L), holds_at(depends_on, time(E)).
+```
 
-Modelled as Wikidata models a statement, which keeps a claim, its context and its support apart.
+What makes it implementable:
+
+- **Time.** Every premise must hold at the time of the event. A premise with no stated validity still counts, and
+  the result is marked undated. A dependence stated in a report of one year and an event of another are joined only
+  if nothing says the dependence ended, and the gap is shown.
+- **Versions.** Where a condition or an event names versions, a dependence on another version is excluded; on an
+  unknown version it counts and is marked.
+- **Denial.** An authoritative denial ("not affected") blocks the path. A disputed premise still fires, marked as
+  disputed.
+- **Levels, not numbers.** Each path has a level: *direct*; *dependent*, one step of *depends on*; and weaker named
+  levels when the path goes through *provides* (the dependence names only the provider, so it may be another
+  offering), through *kind of* (only the kind is named), through a dependence marked substitutable, or through
+  *located in* (same place only). A path's level is its weakest step. Several paths give the strongest of them,
+  never a sum: the sources are not independent.
+- **Limits.** A depth limit, a cycle guard, and a cap on hubs: a path through an entity that very many depend on,
+  or through a whole country, is the weakest level and is not listed by default.
+- **Identity on the path.** Where two records are taken as one entity, that join is a step of the derivation, shown
+  with its reason.
+
+A second, simpler core rule covers structure: **what mentions a part is context for the whole** (*controls*, *part
+of*), shown as such and never merged.
+
+## Assertions and facts
+
+The claim is kept apart from each source's statement of it, as Wikidata keeps a statement's value apart from its
+references and rank.
 
 | Part | Content |
 | --- | --- |
-| **Claim** | subject entity, relationship type, object entity; or entity, attribute, value |
-| **Qualifiers** | valid from, valid until; how strongly it is stated |
-| **Evidence** | one or more: dataset, release and record; or document, quote and place |
-| **Source** | who asserts it. Several sources may assert one claim, and may contradict each other |
-| **Status** | current, superseded or withdrawn, each dated |
+| **Claim** | subject, relationship type, object; or entity, attribute, value. With its key qualifiers, such as a version range |
+| **Assertion** | one source and one claim: **polarity** (states or denies), **rank** (preferred, normal, deprecated), how strongly the source says it (its own words, kept), and the qualifiers of the relationship type |
+| **Two times** | *valid*: when it holds in the world. *Recorded*: when the platform held it. "As of a day" names which one is asked |
+| **Evidence** | one or more: dataset, release and record; or document, quote and place ([the evidence contract](ontology-v3.md)) |
+| **How it came** | the mapping or reading method and its version, the ontology version, and who or what accepted it |
+| **Why it ended** | *retracted* (it was an error), *superseded* (a newer statement replaced it), *expired* (its validity ended), *dropped* (no longer in a feed that keeps only the latest) |
+| **Decision** | a person's "wrong" or "right" on the claim, with who and why |
 
-A fact is never overwritten; contradicting sources are both kept and shown; and any question can be asked as of a
-past day.
+Nothing is overwritten. Two sources that contradict each other are both kept; a rule reads the preferred one and
+marks the result disputed. A relationship type that allows only one object at a time is declared so, which is what
+makes a contradiction detectable. A relationship among more than two entities (a shipment; a restriction on goods
+to a destination) is an entity with role relationships, not a claim with many qualifiers.
 
-### How a fact comes to exist
-
-A fact does not come from "a source" as such. It comes from an **authoritative source, through its mapping, past
-the constraints**:
-
-```mermaid
-flowchart LR
-  S["A source publishes<br/>a record or a document"] --> A{"Is the source authoritative<br/>for this relationship type?"}
-  A -- no --> X["No fact.<br/>At most a mention."]
-  A -- yes --> M["Its mapping reads the record<br/>in the ontology's terms"]
-  M --> V{"Constraints hold?<br/>types at both ends, identity, evidence"}
-  V -- no --> R["Rejected and counted"]
-  V -- yes --> F["A fact: claim, qualifiers,<br/>evidence, source, status"]
-```
-
-| Step | A catalogue | An authoritative document |
-| --- | --- | --- |
-| What the source gives | a record: `CVE-2020-10148`, vendor `SolarWinds`, product `Orion` | a sentence: "we use SolarWinds Orion to monitor our network" |
-| Mapping | columns to types: a Vulnerability, a Product, and *affects* between them | a closed question between two known entities: "what is SolarWinds Orion to this organisation, by these words?" |
-| Constraints | *affects* runs from an Occurrence to an Asset; the product's key is the publisher's own | the document is the organisation's own; the answer is *depends on*; the quote stands at its place |
-| Evidence | the dataset, its release, the record | the document, the quote, its place |
-| Who accepts | nobody: the publisher stands for it | a person, until that relationship type from that source type has passed a measured bar |
-
-Three things follow. A news article or a podcast never produces a fact, whatever it says. A model never writes a
-fact by itself: it can only answer a closed question, and the answer passes the constraints and the acceptance
-above. And a fact can always be traced to the record or the sentence it rests on.
+`links` and `link_releases` of RFC-148 already have this shape for datasets: the first is the claim, the second one
+kind of assertion. The design extends them; it does not replace them.
 
 ## Authority: who may assert what
 
-Declared for each source and each relationship type, and enforced as a constraint.
+Declared for each source and each relationship type, and enforced as a constraint. Authority is a rule of
+admission. It is not trust: how reliable a source is, and how credible one statement, are graded separately.
 
-| Source | Authoritative for | Not for |
-| --- | --- | --- |
-| A catalogue or dataset | what its publisher states, within its scope | anything outside its scope |
-| An organisation's own report | that organisation: what it makes, uses, depends on, where it operates | other organisations; forecasts |
-| The installation's own records | its own assets, suppliers and decisions | anything else |
-| News, podcasts, a third party's report | nothing | they yield mentions, and can point a person at an event to verify |
+| Ground | Who | May assert | Example |
+| --- | --- | --- | --- |
+| **Self-report** | an organisation's own document | claims whose **subject** is that organisation or what it provides; the object may be anybody | a company's report: what it depends on; a vendor: which of its versions are not affected |
+| **Designated curator** | a catalogue that a vertical names for given relationship types | what it publishes, within its scope | ATT&CK for *attributed to* and *uses*; CISA's list for known exploitation |
+| **Own records** | the installation | claims about itself: what it runs, whom it buys from | an asset list; a software bill of materials |
+| **Attestation** | a named person, citing evidence | a claim no catalogue holds, as *reported* until confirmed | "the canal is blocked", from the authority's notice |
+| none | news, podcasts, a third party's report | nothing about the world; only what their own metadata says of the document | |
 
-## How ground truth starts and grows
+Consequences:
 
-**Ground zero:** the core ontology, each covered vertical's module, the source mappings, and the catalogues loaded
-through them. It exists before any document is read.
+- Most events have no catalogue. They enter by attestation or from an official source that the vertical lists; a
+  result that rests on a reported event says so.
+- A reader that derives a relationship (a group's name found in a report's title) is not the publisher stating it.
+  Such an assertion names the reader as its method and is not a curator's statement.
+- Whose document a document is (its subject) is set by the transport, from the source's own metadata, never by a
+  model.
+- Cases this does not settle: a parent speaking for a subsidiary; a statement naming a customer; two curators that
+  disagree on an attribution (both kept, ranked by the vertical); a compromised source.
 
-It then changes in three ways only:
+## Entities, content and identity
 
-1. **A new release of a catalogue.** Facts the publisher dropped are superseded, never deleted.
-2. **An authoritative document** adds situational facts, as in the table above.
-3. **A new version of the ontology:** a type, a relationship type or a rule, each justified by a competency question.
+- **An entity can exist because content names it.** People, organisations and topics come from documents and are
+  entities with one id and one page, whatever names them
+  ([ADR-185](../../adr/ADR-185-an-entity-is-source-agnostic.md)). Only assertions about the world need an
+  authoritative source; existence does not.
+- **A topic is what a document is about.** It stays a first-class entity and is not an untyped stand-in for a
+  domain entity. An `Object` named in a text may turn out to be a typed entity, by identity.
+- **Identity criteria are stated per type:**
 
-Content changes nothing in ground truth. A mention is an annotation.
+| Type | The same when |
+| --- | --- |
+| Vulnerability | the same CVE number |
+| Technique, threat group, software | the same number of the catalogue that numbers them; else a reviewed decision |
+| Product | the same publisher identifier (CPE, package URL); a vendor and product name is a candidate only |
+| Organisation | the same registered identifier (LEI, a registry number, a domain); else a reviewed decision |
+| Port, country | UN/LOCODE; ISO 3166 |
+
+- **Same, close, related are three things.** Only *same* joins; a close match is shown as a suggestion.
+- **Who stores it.** Joins are stored by the one identity build
+  ([ADR-186](../../adr/ADR-186-cross-corpus-identity-is-one-build.md)), which this repository feeds with evidence
+  ([RFC-152](../../rfc/RFC-152-one-thing-from-many-sources.md)). A mention points at the corpus's entity, and the
+  build says that it and a catalogue's entity are one. Until the build takes these, joins by a shared identifier
+  are made at read time and nothing is stored.
+- **A join can be undone.** Assertions stay on the source's own id; the joined view is recomputed.
+
+## How an assertion comes to exist
+
+```mermaid
+flowchart LR
+  S["A source publishes<br/>a record or a document"] --> A{"Has it authority for<br/>this relationship type?"}
+  A -- no --> X["No assertion.<br/>At most a mention."]
+  A -- yes --> M["Its mapping, or the reading,<br/>states a claim in the ontology's terms"]
+  M --> V{"Constraints hold?<br/>types, identity, evidence"}
+  V -- no --> R["Refused and counted"]
+  V -- yes --> F["An assertion; accepted,<br/>it makes a fact"]
+```
+
+**From a catalogue:** the mapping reads each record; nobody accepts, the publisher stands for it. The mapping has a
+version, stored with each release, so that a change of the mapping is not taken for a change by the publisher.
+
+**From the installation's own records:** the same path, with no model. An asset list or a software bill of
+materials (CycloneDX, SPDX) is a dataset like any other, and it is the first source of *depends on*.
+
+**From an authoritative document,** in this order, each step measured on its own:
+
+1. **Subject.** Whose document it is, from the transport.
+2. **Candidates.** Which known entities the document names. This is identity, not reading: by an identifier or a
+   reviewed name. It is the step that failed when it was left to a model, and it bounds how much can be read.
+3. **The closed question,** for each candidate and each relationship type the source has authority for: "what is X
+   to this organisation, by these words?" The answers include *not stated*, *denied*, *planned*, *in the past* and
+   *the other way round*, and only the one answer makes a claim.
+4. **The quote is checked by code:** word for word, at its place.
+5. **Acceptance.** A person accepts each one until that relationship type, from that source type, by that method
+   version, has passed a bar that was set before the run (RFC-149: 80 of 100 right, at most 2 of 100 wrong joins).
+   After that it is accepted by the method, a sample is still read by a person, and falling below the bar returns
+   it to a person. Every assertion records which of the two accepted it, so that a faulty method's assertions can
+   be withdrawn as a set.
+
+An open "find the facts in this text" is not a step and is not used: measured on a local model it was right 3
+times in 10. The closed question was right 23 times in 26 on yearly reports, which is too few to count as passing.
+
+## How the knowledge base starts and grows
+
+**It starts** with the core ontology, each covered vertical's module, the source mappings, and the catalogues
+loaded through them, before any document is read. Which verticals an installation runs is a setting.
+
+**It grows** by a new release of a catalogue; by the installation's own records; by an accepted assertion from an
+authoritative document; by an attestation; and by a person's decision. Content adds mentions and entities that
+only content names. It adds no assertion about the world.
+
+**The ontology grows** by a reviewed version of a module: a type, a relationship type or a rule, each justified by a
+competency question. Every assertion carries the ontology and mapping versions it was made under. A replaced type
+is deprecated with what replaces it, its name is never used again, and a migration writes new assertions without
+editing old ones.
+
+## The core, walked on eight cases
+
+Each case was written out by hand: the question, the entities, each assertion with its source and the ground of its
+authority, and the path of the rule.
+
+| Case | Domain | Holds | What it needed of the core |
+| --- | --- | --- | --- |
+| A canal is blocked; who ships through it | sea freight | yes, at the weakest level | dependence on a kind ("ocean freight"); *substitutable*; an attested event; a reference assertion that no dataset states ("this lane passes the canal") |
+| A vulnerability is exploited; who runs the product | cybersecurity | yes | Vulnerability as a Condition; version as a key qualifier; the publisher's product identifier |
+| A vendor is attacked; who depends on it | cybersecurity | yes | *depends on* and *affects* ending in an Agent; *provides* and *kind of* as weaker levels |
+| A medicine is in shortage; who needs it | medicine | yes | a shortage as a Condition with a period |
+| Exports of some goods to a country are restricted; who is hit | trade rules | **no** | a restriction concerns goods **and** a destination: a chain through either alone over-reaches. It is an entity with role relationships, and the vertical declares its own rule with both premises |
+| A drought or an earthquake strikes; what lies there | natural disasters | weakly | *located in*, *operates*; the hub cap; places finer than a country |
+| A bank fails; who holds deposits there | finance | yes | *depends on* between Agents; "how much" as a qualifier |
+| An item names a unit; whose unit is it | company structure | yes, by the second rule | *controls*, with dates |
+
+Three findings:
+
+- **The core rule serves six of the eight.** One needs a rule of its own, and one is of little use until places are
+  finer. The rule is a chain; a vertical whose question joins two premises declares its own.
+- **The same assertions are missing everywhere:** who depends on what. No public catalogue states it in any domain
+  walked. It comes from an organisation's own report or from the installation's own records.
+- **Most events have no catalogue,** so attestation is not an edge case.
 
 ## A worked example from the cybersecurity vertical
 
-Every value below was read from a development database on 2026-12-31, loaded from the public sources of the
-[guide](../../guides/PUBLIC_KNOWLEDGE_SOURCES.md).
+Read from a development database on 2026-12-31, loaded from the public sources of the
+[guide](../../guides/PUBLIC_KNOWLEDGE_SOURCES.md). Two separate stories that share a product name are kept apart on
+purpose: the campaign trojanised Orion's updates; CVE-2020-10148 is another fault of the same product, used to
+install other malware. Nothing in the data joins them, and nothing should.
 
-### Ontology (the cyber module)
+**Story 1: a campaign (reference assertions by a designated curator)**
 
-| Entity type | Core type | Mapped from |
+| Claim | Source and release |
+| --- | --- |
+| SolarWinds Compromise (Event) *attributed to* APT29 (Agent) | MITRE ATT&CK, 20.2 |
+| SolarWinds Compromise *uses* 83 techniques and software | MITRE ATT&CK, 20.2 |
+| Mitigations *counter* those techniques | MITRE ATT&CK, 20.2 |
+
+ATT&CK says in prose that the campaign went through Orion's updates. It states no relationship to a product, so
+the knowledge base holds none.
+
+**Story 2: an exploited vulnerability**
+
+| Claim | Source and release |
+| --- | --- |
+| SolarWinds Orion (Offering, a kind) *has condition* CVE-2020-10148 | CISA known exploited vulnerabilities, 2026.12.30. The versions are in the CVE record and are not read today |
+| its exploitation is known (Event), listed on 2021-11-03 | the same; the day is when it was listed, not when it began |
+
+**Identity**
+
+| Entity | Stated by | Same because |
 | --- | --- | --- |
-| Threat actor | Actor | STIX `intrusion-set`, `threat-actor`; a MISP galaxy cluster |
-| Campaign | Occurrence | STIX `campaign` |
-| Vulnerability | Occurrence, once it is known to be exploited | a row of CISA's list |
-| Product | Asset | the vendor and product words of CISA's list |
-| Malware, Tool | Method | STIX `malware`, `tool`; a Malpedia family |
-| Technique, Mitigation | Method | STIX `attack-pattern`, `course-of-action` |
-| Report | Information | STIX `report`; a library entry |
+| APT29 | ATT&CK (`G0016`) and MISP (synonym `G0016`) | the shared number. ATT&CK's entry is an intrusion set, a cluster of activity; the agent behind it is a separate notion that this mapping does not yet keep apart |
+| Cobalt Strike | ATT&CK (`S0154`) and Malpedia (`win.cobalt_strike`) | proposed only: one main name in each catalogue (RFC-152, rule 4). Not a stored join |
+| SolarWinds Orion | CISA's list, under a key made of its vendor and product words | no publisher identifier yet |
 
-### Entities, and their identity across sources
+**A mention.** A threat report names Cobalt Strike. The platform annotates that the report refers to it. Nothing
+about Cobalt Strike follows.
 
-| Entity | Stated by | Its id there | Same entity because |
-| --- | --- | --- | --- |
-| APT29 (Threat actor) | MITRE ATT&CK, release 20.2 | `intrusion-set--899ce53f…`, number `G0016` | the two share the number `G0016` |
-| | MISP threat actors, release 370 | cluster `b2056ff0…`, synonym `G0016` | |
-| Cobalt Strike (Malware) | MITRE ATT&CK, release 20.2 | `malware--a7881f21…`, number `S0154` | one main name, once in each catalogue ([RFC-152](../../rfc/RFC-152-one-thing-from-many-sources.md), rule 4) |
-| | Malpedia, release 26928 | `win.cobalt_strike` | |
-| SolarWinds Orion (Product) | CISA known exploited vulnerabilities, release 2026.12.30 | `solarwinds\|orion` | one catalogue only |
+**Derived, by a declared rule**
 
-### Facts (reference knowledge)
+- **Exposure, story 2.** If the installation's records state that an organisation depends on SolarWinds Orion in an
+  affected version, on a day the exploitation is known: that organisation is potentially affected, level
+  *dependent*. Today the rule finds nobody: no *depends on* is loaded.
 
-| Claim | Source and release | Evidence |
-| --- | --- | --- |
-| CVE-2020-10148 *affects* SolarWinds Orion | CISA known exploited vulnerabilities, 2026.12.30 | the row, listed on 2021-11-03 |
-| SolarWinds Compromise *attributed to* APT29 | MITRE ATT&CK, 20.2 | the STIX relationship |
-| SolarWinds Compromise *uses* 83 techniques, malware and tools | MITRE ATT&CK, 20.2 | 83 STIX relationships |
-| Mitigations *counter* those techniques | MITRE ATT&CK, 20.2 | the STIX relationships |
+**Queries over facts, not inferences**
 
-### A mention (content)
+- **Coverage.** Which mitigations counter the most techniques seen in story 1: Privileged Account Management and
+  User Account Management 21 each, Audit 16, Multi-factor Authentication 15. A count of coverage, not a statement
+  that they would have stopped it.
+- **Shared tools.** Other groups that use Cobalt Strike. The tool is very widely used, so this says little, and it
+  is never read as attribution.
 
-A threat report, "One Exploit, Many Actors: Inside the First 34 Hours of …", names Cobalt Strike. That is a mention:
-the report refers to the entity Cobalt Strike. It asserts nothing about it.
+**Inventory of the vertical**
 
-### Inferences
+| Competency question | Today |
+| --- | --- |
+| What does this exploited vulnerability bear on? | answered from CISA's lists; versions not read |
+| Who is said to be behind this campaign, and what did it use? | answered from ATT&CK, CISA's advisories, MISP |
+| What counters its techniques? | answered as a coverage query |
+| Where is it documented? | answered from Malpedia and ORKL |
+| What did this campaign go through? | not answered: stated in prose only |
+| Who depends on what was affected? | not answered: no *depends on* is loaded |
 
-Each is derived when asked, and shown with its path.
-
-1. **What counters this attack?** SolarWinds Compromise *uses* Technique; Mitigation *counters* Technique. Derived:
-   Privileged Account Management and User Account Management each counter 21 of its techniques, Audit 16,
-   Multi-factor Authentication 15. No source states "these mitigations help against the SolarWinds Compromise".
-2. **Who else works this way?** SolarWinds Compromise *uses* Cobalt Strike; other Threat actors *use* Cobalt Strike.
-   Derived: actors that share a tool with this attack. A weak inference, shown as such.
-3. **Who is potentially affected?** CVE-2020-10148 *affects* SolarWinds Orion; an organisation *depends on*
-   SolarWinds Orion. Derived by the core rule: that organisation is potentially affected, by one step. **The second
-   fact is missing today:** no public cyber catalogue asserts who depends on a product. It is a situational fact, from
-   an organisation's own report or from the installation's own records.
-
-### Inventory
-
-| Competency question | Answered | From |
-| --- | --- | --- |
-| What does this exploited vulnerability affect? | yes | CISA's lists: 3,113 vulnerabilities, 1,662 products |
-| Who is behind this attack, and how was it done? | yes | ATT&CK, CISA advisories, MISP: 1,403 actors, 2,193 techniques, 4,850 malware |
-| What counters it? | yes, by inference | ATT&CK: 1,258 mitigations |
-| Where is it documented? | yes | Malpedia, ORKL: 16,769 reports |
-| Which product did this attack go through? | no | ATT&CK names no product for a campaign |
-| Who depends on what it affected? | no | no catalogue asserts *depends on* |
+"Answered" means that data is held. Whether an answer is complete is measured only against a fixture with expected
+answers, which does not exist yet.
 
 ## How the knowledge graph of an item fits
 
-Each item's `kg.json` ([KG 3.0](ontology-v3.md)) is the **content** part. Nothing in it changes; it gains a meaning:
+Each item's `kg.json` ([KG 3.0](ontology-v3.md)) is the content part, and nothing in it changes.
 
 | In the item's graph | In this design |
 | --- | --- |
-| `Source`, `ContentItem` | entities of the core type Information |
-| `Person`, `Organization` | mentions of Actors |
-| `Object`, `Topic` | mentions that are not yet typed |
+| `Source`, `ContentItem` | the document and where it is from. They are not rows of the entity table, and are joined to a catalogue's record of the same document by its address |
+| `Person`, `Organization`, `Topic` | entities that content names, each with one id |
+| `Object` | an entity that content names; it may be found to be a typed entity, by identity |
 | the edge `MENTIONS` | a mention |
-| `PUBLISHED_BY`, `PARTICIPATES_IN` | facts about the content itself, which the source is authoritative for |
-| insights and quotes ([the GI layer](../gi/ontology.md)) | what a document says, kept as said, with its place: never a fact about the world |
-
-An `Object` or a `Topic` becomes a typed entity only by identity: an identifier it carries, or a reviewed decision.
-"Cobalt Strike" in a report is then the entity that ATT&CK and Malpedia state, and the report is reached from the
-attack. One that matches nothing stays what it is, and is counted in the vertical's inventory as not yet covered.
+| `PUBLISHED_BY`, and other fields the transport reads from the source's own metadata | what a content source is authoritative for |
+| who took part, as a model worked it out | an annotation |
+| insights, quotes, summaries, themes and storylines | what a document says and what is made of it: content, never an assertion about the world |
 
 ## What it asks of sources and content types
 
-Every source and content type declares the same few things, because the constraints read them:
-
 | Declared | For | Exists today |
 | --- | --- | --- |
-| publisher, licence and terms, credit | showing where a statement is from | yes: datasets, feeds, the publisher registry |
-| release and date | "as of" | yes for datasets; item times for content |
-| **mapping** to entity types and relationship types | fusion | as code in each reader, not declared |
-| **authority**: which relationship types it may assert, and about whom | whether it yields facts or mentions | no |
-| **scope**: what it covers and what it leaves out | the vertical's inventory | in the guide's text only |
-| **subject**, for a document: the entity it is the own word of | "about itself" | no |
+| publisher, licence and terms, credit | showing where a statement is from | yes |
+| release and date | the two times | yes for datasets; item times for content |
+| **mapping**, with a version | fusion; telling a mapping change from a publisher's | as code in each reader; no version |
+| **authority**: the ground, and the relationship types | whether a source yields assertions or mentions | no |
+| **scope**: what it covers and leaves out | the vertical's inventory | in the guide's text only |
+| **subject**, for a document | self-report | no |
 
-So a catalogue reader becomes a mapping plus a declaration, and a content type gains two fields, authority and
-subject. A source that declares no authority is a content source.
+A source that declares no authority is a content source.
 
-## Documenting and evolving the ontology
+## Alignment with existing standards
 
-**Documentation is generated from the registry,** which is the single definition that code, prompts, database and
-documents read:
+The design reuses identifiers and vocabularies and does not invent them. An export in a standard form comes later.
 
-- one page per vertical: its entity types and relationship types with definition, what each is not, identity
-  criteria and two examples; its rules; its competency questions; its sources with mapping and authority; and its
-  inventory;
-- one page for the core;
-- a machine-readable export of the same, for tools.
+| Area | Aligned with |
+| --- | --- |
+| Cybersecurity types and relationships | STIX 2.1; MITRE ATT&CK; D3FEND for countermeasures |
+| Products and versions | CPE; package URL |
+| "Affected" and "not affected" | CSAF and VEX |
+| What an installation runs | CycloneDX; SPDX |
+| Organisations; places; goods | LEI; ISO 3166, UN/LOCODE; HS commodity codes |
+| Provenance | W3C PROV-O: release or document, mapping or reading, publisher |
+| Hierarchies and matches between catalogues | SKOS (exact and close match) |
 
-**It evolves by versions,** like a schema:
+## Documenting the ontology
 
-1. A change starts from a competency question that cannot be answered, or from a type that sources disagree on.
-2. It is proposed with its definition, examples and counter-examples, and the facts it would add or move.
-3. It enters the core only if two verticals need it; otherwise the vertical's module.
-4. A version is additive where it can be. A type that is replaced is deprecated with what replaces it; its facts
-   are migrated by a recorded step, and old ids keep resolving.
-5. Every version runs the competency questions of every vertical before it is released.
+Generated from the registry, the one definition that code, prompts, database and documents read: a page for the
+core; a page for each vertical with its types (definition, what each is not, identity criteria, two examples), its
+rules, its competency questions with their fixtures, its sources with mapping, authority and scope, and its
+inventory; and a machine-readable export of the same.
+
+Four things are measured, each against its own labelled set: whether a mapping reads a source faithfully; whether
+identity joins are right; whether document reading is right; and whether a rule finds those it should and no
+others.
 
 ## What it means for search and the graph
 
-**Search**
+**Search.** An entity is one result with its type, found by any of its names and identifiers across sources.
+Results can be filtered by entity type and vertical, and asked as of a day. Content is also reached through the
+entities it mentions, marked as reached by a relationship and not by the words.
 
-- An entity is found by any of its names and identifiers, across sources, as one result with its type.
-- Results can be filtered by entity type and vertical, and asked as of a past day.
-- Content is found through the entities it mentions: a search for an attack also offers the reports that mention its
-  malware, marked as reached by a relationship and not by the words.
-- Untyped labels stop crowding the results: a label that resolves to an entity is that entity.
-
-**Graph**
-
-- Every node has a type, with its icon and shape; loose topic nodes become typed entities or stay marked as untyped.
-- An edge shows what it is: a fact (solid, with its source), a mention (thin), or an inference (dashed, with its path).
-- A path between two nodes is an explanation that can be read aloud: each step names its source.
-- Layers can be switched: ground truth alone, content alone, or both.
+**Graph.** Every node has a type. An edge shows what it is: a fact with its source, a mention, or a derived
+statement with its path. A path between two nodes reads as an explanation, each step naming its source, and a
+step that rests on an identity join or a disputed assertion says so.
 
 ## What is built today, and what differs
 
 | This design | Built today |
 | --- | --- |
-| entity, entity type, relationship | called thing, kind and link in code, tables, Studio and RFC-148 to RFC-152 |
-| a registry of types with definitions | built; it also holds what readers need to know of a type (an event, a document, a role) |
-| the core types and core relationship types | not built: cyber types sit beside a few built-in ones |
-| declared mappings, authority, scope and subject | not built: mappings are reader code; authority is not declared |
-| reference knowledge with releases, supersession and licence | built |
-| situational facts in the same store, with qualifiers and status | not built: a separate table holds statements read from texts |
-| mentions resolved to entities by identity | by identifier only; the joining rules of RFC-152 read and report, and store nothing |
-| the core rule, with its path and strength | not built: the page of events matches names as text |
-| competency questions as tests; an inventory for each vertical | not built |
-| "as of a past day" | stored for datasets; no reader asks it |
+| the names of this page | thing, kind and link in code, tables, Studio and RFC-148 to RFC-152 |
+| a registry of types with definitions | built. No version, no attributes, no parent type; 18 of its 22 relationship types accept any type at either end |
+| core relationship types | in part: a relationship type declares a role (depends, makes, kind of, done by, done with, counters, strikes) that name-free code reads |
+| core entity types; Condition; individuals and kinds | not built: a vulnerability, a shortage and a rule are declared as events |
+| claims and assertions with releases and supersession | built for datasets. No polarity, rank or reason for ending; an undo deletes rows |
+| assertions from documents, in the same store | not built. A separate table holds statements a model found in talk, with a review page: to be removed |
+| declared mapping version, authority, scope and subject | not built |
+| one entity across sources | not stored: one entity for each catalogue, joined at read time by a shared number; the joining rules report and store nothing |
+| a mention that refers to a catalogue's entity | not possible today: a check refuses an item's row that points at one |
+| the exposure rule with levels, time and limits | one step over stored relationships exists, with provider and kind levels. A second branch matches names as text and reads statements from talk: to be removed. No time, no chains |
+| the installation's own records | not built |
+| attestation; decisions on assertions | decisions exist for the tables to be removed |
+| competency questions with fixtures; an inventory for each vertical | not built |
+| the model is asked through the platform's providers | not for document reading: it has a client of its own |
+| verticals chosen by a setting | no: three vocabularies are always loaded |
+
+## Not settled
+
+- The fixture and the bar for each competency question.
+- How a parent's report speaks for a subsidiary, and how two disagreeing curators are ranked.
+- Whether derived statements are stored per event or only snapshotted when shown.
+- What an installation without the identity build gets beyond joins by a shared identifier.
+- Whether tables are renamed now, while their migrations are unmerged, or only the words above them.
+- One installation is one tenant: assertions from own records have no owner or audience of their own.
 
 ## Sources
 
@@ -350,8 +503,12 @@ documents read:
 - Basic Formal Ontology, ISO/IEC 21838-2, and the Common Core Ontologies: <https://arxiv.org/abs/2404.17758>
 - The Wikibase data model (statements, qualifiers, references, ranks):
   <https://www.mediawiki.org/wiki/Wikibase/DataModel/Primer>
+- W3C SHACL, constraints as validation: <https://www.w3.org/TR/shacl/>
+- W3C PROV-O, the provenance ontology: <https://www.w3.org/TR/prov-o/>
+- W3C SKOS, concept schemes and matches: <https://www.w3.org/TR/skos-reference/>
 - Palantir Foundry, the Ontology's core concepts: <https://www.palantir.com/docs/foundry/ontology/core-concepts>
 - MITRE D3FEND, a knowledge graph of countermeasures: <https://d3fend.mitre.org/about>
-- W3C PROV-O, the provenance ontology: <https://www.w3.org/TR/prov-o/>
-- OASIS STIX 2.1: <https://docs.oasis-open.org/cti/stix/v2.1/stix-v2.1.html>
-- MITRE ATT&CK: <https://attack.mitre.org>
+- OASIS STIX 2.1: <https://docs.oasis-open.org/cti/stix/v2.1/os/stix-v2.1-os.html>
+- MITRE ATT&CK, campaign C0024: <https://attack.mitre.org/campaigns/C0024/>
+- CERT/CC on CVE-2020-10148: <https://kb.cert.org/vuls/id/843464>
+- OpenVEX, statements of "affected" and "not affected": <https://github.com/openvex/spec>
