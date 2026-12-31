@@ -321,7 +321,6 @@ def test_an_older_release_is_refused_unless_asked_for(conn: Connection) -> None:
             _release([A, B], [replace(_uses("a", "b"), type="security.weakness_in")]),
             "does not run from",
         ),
-        (_release([_thing("a", props={"description": "x" * 20_000})]), "more than 16384"),
     ],
 )
 def test_a_release_is_whole_or_refused(conn: Connection, release: Release, says: str) -> None:
@@ -344,8 +343,75 @@ def test_undo_restores_the_previous_release(conn: Connection) -> None:
         reference_things.c.external_key == "a", reference_things.c.until_ordinal.is_(None)
     )
     assert conn.execute(label).scalar_one() == "a"
-    with pytest.raises(store.ReleaseRefused, match="none before it"):
-        store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
+
+
+def test_a_bad_first_release_is_undone_and_the_dataset_starts_again(conn: Connection) -> None:
+    _load(conn, FIRST)
+    _show(conn)
+    before = _count(conn, entities)
+    assert store.undo_release(conn, SPEC.provider, SPEC.dataset_id) == 0
+    assert _count(conn, reference_things) == 0 and _count(conn, link_releases) == 0
+    assert _count(conn, entities) == before - len(FIRST.things)
+    assert knowledge.find(conn, "a") == []
+    assert _load(conn, FIRST, raw="read again").ordinal == 1
+    assert _links_now(conn) == {k.key for k in FIRST.links}
+
+
+def test_an_undone_thing_that_another_dataset_links_to_is_taken_up_again(
+    conn: Connection,
+) -> None:
+    x = _thing("x")
+    _load(conn, _release([A], day=1))
+    _load(conn, _release([A, x], day=2))
+    o = replace(_thing("o"), scheme="other")
+    held = Link(key="o>x", type="security.uses", from_key="o", to_key=f"id:{x.natural_id}")
+    assert _load(conn, _release([o], [held]), spec=OTHER).links["added"] == 1
+    store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
+    assert store.held_by_others(conn, _release([A, x], day=2)) == {}
+    again = _load(conn, _release([A, x], day=2), raw="read again")
+    assert again.things["added"] == 1 and again.ordinal == 2
+
+
+def test_one_thing_too_large_is_left_out_and_the_rest_is_loaded(conn: Connection) -> None:
+    big = _thing("big", props={"description": "é" * 9_000})
+    wide = replace(_uses("a", "b"), props={"proof": "x" * 20_000})
+    done = _load(conn, _release([A, B, big], [_uses("a", "big"), _uses("b", "a"), wide]))
+    assert done.things["held"] == 2 and done.links["held"] == 1
+    assert done.skipped == {
+        "thing that carries more than 16384 bytes": 1,
+        "link that carries more than 16384 bytes": 1,
+        "link to a thing that carries more than 16384 bytes": 1,
+    }
+
+
+def test_a_tuple_a_reader_wrote_is_no_change_at_the_next_load(conn: Connection) -> None:
+    spec = replace(SPEC, keeps=True)
+    place = _thing("t", props={"where": (1.5, 2.5)})
+    assert _load(conn, _release([place]), spec=spec).ordinal == 1
+    assert _load(conn, _release([place]), raw="other bytes", spec=spec).unchanged
+    with pytest.raises(store.ReleaseRefused, match="not JSON"):
+        _load(conn, _release([_thing("u", props={"when": datetime(2026, 1, 1)})]))
+
+
+def test_what_drops_out_of_a_feed_of_the_latest_takes_its_number_and_links_along(
+    conn: Connection,
+) -> None:
+    spec = replace(SPEC, keeps=True, keep_days=30)
+    old = _thing("e1", kind="event.disaster", props={"known_on": "2020-01-01"})
+    old = replace(old, identifiers=(("glide", "G1"),))
+    new = _thing("e2", kind="event.disaster", props={"known_on": "2026-01-30"})
+    new = replace(new, identifiers=(("glide", "G2"),))
+    place = _thing("p", kind="country")
+    strikes = [Link(key=f"{e}>p", type="event.hit", from_key=e, to_key="p") for e in ("e1", "e2")]
+    _load(conn, _release([old, new, place], strikes), spec=spec)
+    _load(conn, _release([new, place], strikes[1:]), raw="later", spec=spec)
+    ri = reference_identifiers
+    current = select(ri.c.value).where(ri.c.until_ordinal.is_(None))
+    assert set(conn.execute(current).scalars()) == {"G2"}
+    assert _links_now(conn) == {"e2>p"}
+    # A place that dropped out is no event and stays, and so does the link to it.
+    _load(conn, _release([new], []), raw="later still", spec=spec)
+    assert _links_now(conn) == {"e2>p"}
 
 
 def test_a_dataset_nobody_cleared_serves_nothing(conn: Connection) -> None:
@@ -587,7 +653,8 @@ def test_the_command_lists_what_holds_an_id(
             c.execute(text("SELECT set_config('podcast.reference_load', 'on', true)"))
             c.execute(insert(entities).values(**reference_entity_row(B.natural_id, "B")))
         assert run_knowledge_cli(args, log) == 0
-        assert json.loads(capsys.readouterr().out) == {B.natural_id: []}
+        # A row that no item names holds nothing: a load takes it up.
+        assert json.loads(capsys.readouterr().out) == {}
     finally:
         with engine.begin() as c:
             c.execute(text("DELETE FROM corpus.entities WHERE natural_id LIKE 'object:test:%'"))

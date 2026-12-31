@@ -188,34 +188,7 @@ def list_facts(
 ) -> dict[str, Any]:
     """Facts of the items ``viewer`` may see, the newest item first, each with its words, their
     speakers and their moment, and the number there are. Only of a document that is still served."""
-    if state not in STATES:
-        raise ValueError(f"state {state!r} is not one of {STATES}")
-    f, c, s = (
-        fk_free(t).alias(a) for t, a in ((item_facts, "f"), (content_items, "c"), (sources, "s"))
-    )
-    r, newer, w = fk_free(item_readings).alias("r"), fk_free(documents).alias("newer"), _standing()
-    joined = (
-        f.join(c, c.c.item_id == f.c.item_id)
-        .join(s, s.c.source_id == c.c.source_id)
-        .join(r, and_(r.c.item_id == f.c.item_id, r.c.document_id == f.c.document_id))
-        .outerjoin(
-            w,
-            and_(
-                w.c.item_id == f.c.item_id,
-                w.c.type == f.c.type,
-                w.c.from_key == f.c.from_key,
-                w.c.to_key == f.c.to_key,
-                w.c.withdrawn_at.is_(None),
-            ),
-        )
-    )
-    where = [
-        _served(c, viewer),
-        ~select(newer.c.document_id)
-        .where(newer.c.item_id == f.c.item_id, newer.c.supersedes_id == f.c.document_id)
-        .exists(),
-        _state(w.c.kind, f.c.verdict, state),
-    ]
+    f, c, s, r, w, joined, where = _listed(viewer, state)
     if source:
         where.append(s.c.natural_id == source)
     if item:
@@ -277,6 +250,62 @@ def list_facts(
             for x in rows
         ],
     }
+
+
+def shown_words(conn: Connection, viewer: Viewer) -> list[Any]:
+    """Every fact that is shown to ``viewer``, as ``from_text``, ``to_text``, ``quote`` and where it
+    was said (``source_title``, ``item_title``, ``published_at``): all of them in one read, without
+    the words around each, for a reader that asks of all at once (``db.exposure``)."""
+    f, c, s, _r, _w, joined, where = _listed(viewer, "shown")
+    return list(
+        conn.execute(
+            select(
+                f.c.from_text,
+                f.c.to_text,
+                f.c.quote,
+                c.c.title.label("item_title"),
+                c.c.published_at,
+                s.c.title.label("source_title"),
+            )
+            .select_from(joined)
+            .where(*where)
+            .order_by(c.c.published_at.desc().nulls_last(), c.c.item_id.desc(), f.c.char_start)
+        )
+    )
+
+
+def _listed(viewer: Viewer, state: str) -> tuple[Any, Any, Any, Any, Any, Any, list[Any]]:
+    """The facts of the items ``viewer`` may see that are in ``state``, only of a document that is
+    still served: the tables, their join and its conditions."""
+    if state not in STATES:
+        raise ValueError(f"state {state!r} is not one of {STATES}")
+    f, c, s = (
+        fk_free(t).alias(a) for t, a in ((item_facts, "f"), (content_items, "c"), (sources, "s"))
+    )
+    r, newer, w = fk_free(item_readings).alias("r"), fk_free(documents).alias("newer"), _standing()
+    joined = (
+        f.join(c, c.c.item_id == f.c.item_id)
+        .join(s, s.c.source_id == c.c.source_id)
+        .join(r, and_(r.c.item_id == f.c.item_id, r.c.document_id == f.c.document_id))
+        .outerjoin(
+            w,
+            and_(
+                w.c.item_id == f.c.item_id,
+                w.c.type == f.c.type,
+                w.c.from_key == f.c.from_key,
+                w.c.to_key == f.c.to_key,
+                w.c.withdrawn_at.is_(None),
+            ),
+        )
+    )
+    where = [
+        _served(c, viewer),
+        ~select(newer.c.document_id)
+        .where(newer.c.item_id == f.c.item_id, newer.c.supersedes_id == f.c.document_id)
+        .exists(),
+        _state(w.c.kind, f.c.verdict, state),
+    ]
+    return f, c, s, r, w, joined, where
 
 
 class _Said(NamedTuple):

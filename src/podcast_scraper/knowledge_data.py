@@ -6,14 +6,66 @@ reports what it leaves out (``skipped``), so nothing is dropped unseen.
 
 from __future__ import annotations
 
+import zlib
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, Callable, Mapping, Optional, Tuple
+from typing import Any, Callable, Iterator, Mapping, Optional, Tuple
 
 
 class UnreadableDataset(ValueError):
     """The bytes are not a release of this dataset."""
+
+
+#: Why a reader left a row out that is not in the form the rest of its file has.
+BAD_ROW = "row that could not be read"
+
+
+class Rows:
+    """Reads a file's rows one by one, so that one that is not in the file's form is left out and
+    counted, and the rest is loaded::
+
+        rows = Rows(skipped)
+        for row in doc["rows"]:
+            with rows.one():
+                ...
+        rows.check()
+
+    When most of them are not, the file's form has changed and :meth:`check` refuses it."""
+
+    def __init__(self, skipped: Counter[str]) -> None:
+        self.skipped, self.read, self.bad = skipped, 0, 0
+
+    @contextmanager
+    def one(self) -> Iterator[None]:
+        """Around the reading of one row."""
+        self.read += 1
+        try:
+            yield
+        except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+            self.bad += 1
+            self.skipped[BAD_ROW] += 1
+
+    def check(self) -> None:
+        """Refuse a file of which more than half the rows could not be read."""
+        if self.bad * 2 > self.read:
+            raise UnreadableDataset(
+                f"{self.bad} of {self.read} rows could not be read: has the file's form changed?"
+            )
+
+
+def gunzip(raw: bytes, limit: int) -> bytes:
+    """``raw`` unpacked, and :class:`UnreadableDataset` when that is more than ``limit`` bytes: a
+    small file can unpack to more than the memory there is."""
+    unpacker = zlib.decompressobj(wbits=31)
+    try:
+        out = unpacker.decompress(raw, limit + 1)
+    except zlib.error as exc:
+        raise UnreadableDataset(f"not a gzip file: {exc}") from exc
+    if len(out) > limit:
+        raise UnreadableDataset(f"the file unpacks to more than {limit} bytes")
+    return out
 
 
 @dataclass(frozen=True)
@@ -88,6 +140,9 @@ class DatasetSpec:
     headers: Mapping[str, str] = field(default_factory=dict, repr=False, compare=False)
     #: Whoever wrote the source down agreed that it is shown.
     show: bool = False
+    #: Why agreeing to all sources at once does not cover this one, by its terms as somebody read
+    #: them; empty when it does. Such a one is shown by its name only.
+    reserve: str = ""
 
 
 @dataclass(frozen=True)

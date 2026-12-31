@@ -139,7 +139,6 @@ def _validate(release: Release, registry: Registry) -> None:
             raise ReleaseRefused(f"the key {thing.key!r} is in the release twice")
         if not thing.label.strip():
             raise ReleaseRefused(f"{thing.key!r} has no label")
-        _check_props(thing.key, thing.props)
         kinds[thing.key] = thing.kind
     seen: set[str] = set()
     for link in release.links:
@@ -162,7 +161,6 @@ def _validate(release: Release, registry: Registry) -> None:
                 f"link {link.key!r}: {link.type} does not run from {kinds[link.from_key]} to "
                 f"{kinds[link.to_key]}"
             )
-        _check_props(link.key, link.props)
 
 
 #: Why a link is left out when its other end is not stored yet (:class:`~knowledge_data.Link`).
@@ -242,10 +240,41 @@ def _out_of_time(
     return out
 
 
-def _check_props(key: str, props: Mapping[str, Any]) -> None:
-    size = len(json.dumps(dict(props), ensure_ascii=False).encode())
-    if size > MAX_PROPS_BYTES:
-        raise ReleaseRefused(f"{key!r} carries {size} bytes, more than {MAX_PROPS_BYTES}")
+TOO_LARGE = f"carries more than {MAX_PROPS_BYTES} bytes"
+
+
+def _plain(key: str, props: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
+    """``props`` as the database gives them back, and their size: a tuple is a list there, and a
+    reader that wrote one would otherwise state a change at every load."""
+    try:
+        text = json.dumps(dict(props), ensure_ascii=False, sort_keys=True)
+    except (TypeError, ValueError) as exc:
+        raise ReleaseRefused(f"{key!r} carries a value that is not JSON: {exc}") from exc
+    return json.loads(text), len(text.encode())
+
+
+def _fitted(release: Release) -> tuple[Release, Counter[str]]:
+    """The release with plain ``props``, without what carries more than a row may: one such thing
+    is left out and counted, with the links that name it, and the rest of the file is loaded."""
+    left = Counter[str]()
+    things, out = [], set()
+    for thing in release.things:
+        props, size = _plain(thing.key, thing.props)
+        if size > MAX_PROPS_BYTES:
+            out.add(thing.key)
+            left[f"thing that {TOO_LARGE}"] += 1
+        else:
+            things.append(replace(thing, props=props))
+    links = []
+    for link in release.links:
+        props, size = _plain(link.key, link.props)
+        if size > MAX_PROPS_BYTES:
+            left[f"link that {TOO_LARGE}"] += 1
+        elif link.from_key in out or link.to_key in out:
+            left[f"link to a thing that {TOO_LARGE}"] += 1
+        else:
+            links.append(replace(link, props=props))
+    return replace(release, things=tuple(things), links=tuple(links)), left
 
 
 def _dataset(conn: Connection, spec: DatasetSpec) -> int:
@@ -320,10 +349,12 @@ def _guard(what: str, now: int, gone: int, allow_loss: bool) -> None:
 
 
 def held_by_others(conn: Connection, release: Release) -> dict[str, list[str]]:
-    """What refuses a load of ``release``: each of its ids that a row no dataset stated holds, with
-    the items that name it. Such a row is moved by a data migration, from what is stored."""
+    """What refuses a load of ``release``: each of its ids that a row no dataset states holds and
+    an item names, with those items. Such a row is moved by a data migration, from what is
+    stored."""
     taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.things)).values())
-    return {name: _items_naming(conn, [i]) for i, name in sorted(taken.items(), key=lambda t: t[1])}
+    held = {name: _items_naming(conn, [i]) for i, name in sorted(taken.items(), key=lambda t: t[1])}
+    return {name: items for name, items in held.items() if items}
 
 
 def load_release(
@@ -337,10 +368,12 @@ def load_release(
     allow_older: bool = False,
 ) -> LoadReport:
     """Store ``release`` as the dataset's current state; :class:`ReleaseRefused` when it may not
-    be. A row under one of its ids that no dataset ever stated is someone else's: the
-    load is refused until that row is moved."""
+    be. A row under one of its ids that no dataset states and an item names is someone else's:
+    the load is refused until that row is moved. One that only another dataset's link holds, as
+    after an undo, is taken up again."""
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
+    release, too_large = _fitted(release)
     _validate(release, registry)
     require_maintain(conn, _ANALYZED)
     _lock(conn)
@@ -351,7 +384,7 @@ def load_release(
         )
     ).one_or_none()
     name = f"{spec.provider}/{spec.dataset_id}"
-    skipped = Counter(release.skipped)
+    skipped = Counter(release.skipped) + too_large
     same = current is not None and current.sha256 == fetched.sha256
     if (
         current is not None
@@ -410,19 +443,22 @@ def load_release(
     if spec.keeps:
         gone_things = _out_of_time(held_things, gone_things, spec, fetched.retrieved_at, registry)
         dropped = _entity_ids_of(conn, pk, gone_things)
-        gone_links = {k for k in gone_links if held_links[k][1] in dropped}
+        gone_links = {k for k in gone_links if dropped & {held_links[k][1], held_links[k][2]}}
+        # The numbers of what dropped out go with it; the others are kept, as their things are.
+        stated = {number for thing in release.things for number in thing.identifiers}
+        held_numbers = {n: who for n, who in held_numbers.items() if who in dropped or n in stated}
     if not spec.keeps:
         _guard("things", len(held_things), len(gone_things), allow_loss)
         _guard("links", len(held_links), len(gone_links), allow_loss)
 
     taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.things)).values())
-    if taken:
-        named = _items_naming(conn, taken)
+    named = _items_naming(conn, taken) if taken else []
+    if named:
         raise ReleaseRefused(
             f"{len(taken)} of these ids are held by rows no dataset stated, such as "
-            f"{', '.join(sorted(taken.values())[:3])}; {len(named)} items name them"
-            + (f", such as {', '.join(named[:3])}" if named else "")
-            + ". `knowledge held` lists them all; a data migration moves the rows"
+            f"{', '.join(sorted(taken.values())[:3])}; {len(named)} items name them, such as "
+            f"{', '.join(named[:3])}. `knowledge held` lists them all; a data migration moves the "
+            "rows"
         )
     rows = [reference_entity_row(t.natural_id, t.label) for t in release.things]
     # The table's trigger lets a dataset's ids in only while this is set.
@@ -462,9 +498,9 @@ def load_release(
     # same file, and a feed of the latest gives other bytes for the same things.
     touched = gone_things | changed_things | added_things | gone_links | changed_links | added_links
     given = _claims(release, id_of)[0]
-    if spec.keeps:
-        held_numbers = {n: who for n, who in held_numbers.items() if n in given}
-    renumbered = given != held_numbers
+    renumbered = any(given.get(n) != who for n, who in held_numbers.items()) or bool(
+        given.keys() - held_numbers.keys()
+    )
     if current is not None and (same or spec.keeps) and not (touched or renumbered):
         return LoadReport(name, current.ordinal, current.version, unchanged=True)
 
@@ -697,7 +733,8 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
     """Take back the newest release and make the one before it current; returns its ordinal. What
     only that release introduced goes with it: its links that nothing else states, and its things
     that nothing else refers to. A thing that stays because an item names it gets the item's label
-    back. The first release cannot be undone."""
+    back. Undoing the first release leaves the dataset with none: 0 is returned, nothing of it is
+    read, and a load starts it again."""
     from podcast_scraper.upgrade.rows import bump_corpus_revision
 
     require_maintain(conn, _ANALYZED)
@@ -708,8 +745,6 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
             dataset_releases.c.dataset_pk == pk, dataset_releases.c.state == "current"
         )
     ).scalar_one()
-    if ordinal == 1:
-        raise ReleaseRefused("the first release has none before it: set the dataset's show to no")
 
     def opened(table: Any, column: Any) -> list[int]:
         rows = select(column).where(table.c.dataset_pk == pk, table.c.first_ordinal == ordinal)

@@ -19,6 +19,7 @@ from podcast_scraper.knowledge_data import (
     Link,
     Reader,
     Release,
+    Rows,
     Thing,
     UnreadableDataset,
 )
@@ -459,31 +460,34 @@ def read_bis(raw: bytes) -> Release:
         rows = json.loads(raw)["results"]
         skipped: Counter[str] = Counter()
         events, latest = [], ""
+        rows_read = Rows(skipped)
         for row in rows:
-            title, summary = _text(row["title"]), _text(row.get("abstract"))
-            if _NO_RULE.search(f"{row.get('action') or ''} {title.rpartition(';')[2]}"):
-                skipped["a correction, a stay or a notice"] += 1
-                continue
-            day = str(row["publication_date"])
-            latest = max(latest, day)
-            struck = [
-                Thing(key, "goods", "product", label, _kept({"aliases": list(others)}))
-                for key, label, words, others in _GOODS
-                if re.search(words, title, re.IGNORECASE)
-            ]
-            struck += [_country(c) for c in named_in(f"{title}. {summary}") if c != "USA"]
-            props = {
-                "description": summary,
-                "known_on": day,
-                "in_force_on": str(row.get("effective_on") or ""),
-                "number": row["document_number"],
-                "url": row["html_url"],
-            }
-            # Many rules have the same title: the day tells them apart.
-            event = Thing(
-                row["document_number"], "us-fr", "event.rule", f"{title} ({day})", _kept(props)
-            )
-            events.append((event, "event.limits", struck))
+            with rows_read.one():
+                title, summary = _text(row["title"]), _text(row.get("abstract"))
+                if _NO_RULE.search(f"{row.get('action') or ''} {title.rpartition(';')[2]}"):
+                    skipped["a correction, a stay or a notice"] += 1
+                    continue
+                day = str(row["publication_date"])
+                latest = max(latest, day)
+                struck = [
+                    Thing(key, "goods", "product", label, _kept({"aliases": list(others)}))
+                    for key, label, words, others in _GOODS
+                    if re.search(words, title, re.IGNORECASE)
+                ]
+                struck += [_country(c) for c in named_in(f"{title}. {summary}") if c != "USA"]
+                props = {
+                    "description": summary,
+                    "known_on": day,
+                    "in_force_on": str(row.get("effective_on") or ""),
+                    "number": row["document_number"],
+                    "url": row["html_url"],
+                }
+                # Many rules have the same title: the day tells them apart.
+                event = Thing(
+                    row["document_number"], "us-fr", "event.rule", f"{title} ({day})", _kept(props)
+                )
+                events.append((event, "event.limits", struck))
+        rows_read.check()
     except (ValueError, KeyError, TypeError) as exc:
         raise UnreadableDataset(f"not the Federal Register's list: {exc!r}") from exc
     if not events:

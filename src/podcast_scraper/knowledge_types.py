@@ -12,7 +12,7 @@ from __future__ import annotations
 import importlib
 import re
 from dataclasses import dataclass
-from typing import Any, Iterable, Mapping, Tuple
+from typing import Any, Iterable, Mapping, Optional, Tuple
 
 #: A registered name: the platform's own, or an extension's with its prefix. The CHECK on
 #: ``entities.kind`` and ``links.type`` holds the same pattern.
@@ -45,6 +45,31 @@ class ThingType:
     counter_examples: Tuple[str, ...]
     #: It happens, and can hurt those who depend on what it strikes (RFC-151).
     event: bool = False
+    #: A page about things, with the day it came out in ``published``: a search gives the things
+    #: before it, and of two such pages the newer.
+    document: bool = False
+    #: A name that only holds its name is something else ("Taiwan Semiconductor", for Taiwan).
+    whole_name: bool = False
+    #: Kinds of one family are compared as one kind when datasets are joined (RFC-152): catalogues
+    #: differ on which of them a thing is.
+    family: str = ""
+    #: Two datasets that each have one thing of a main name state one thing (RFC-152, rule 4).
+    joins_by_name: bool = False
+    #: Values of ``platforms`` that set a thing apart: one that runs on these only is not joined by
+    #: name with one that runs on none of them.
+    apart_where: frozenset[str] = frozenset()
+
+    @property
+    def compared_as(self) -> str:
+        """The kind the joining rules compare it as."""
+        return self.family or self.name
+
+
+#: What a link means to the platform's own readers, whatever its name (RFC-151):
+#: ``depends`` the first needs the second; ``makes`` the first makes the second; ``kind_of`` the
+#: first is a kind of the second; of an event, ``done_by`` who did it and ``done_with`` what it was
+#: done with; ``counters`` the first works against the second.
+ROLES = frozenset({"", "depends", "makes", "kind_of", "done_by", "done_with", "counters"})
 
 
 @dataclass(frozen=True)
@@ -62,6 +87,9 @@ class LinkType:
     to_kinds: frozenset[str] = frozenset()
     #: It leads from an event to what the event strikes (RFC-151).
     strikes: bool = False
+    role: str = ""
+    #: The first is a part of the second: the two are never joined as one thing (RFC-152).
+    part: bool = False
 
 
 @dataclass(frozen=True)
@@ -77,6 +105,10 @@ class Registry:
         return (not t.from_kinds or from_kind in t.from_kinds) and (
             not t.to_kinds or to_kind in t.to_kinds
         )
+
+    def playing(self, *roles: str) -> tuple[str, ...]:
+        """The names of the link types that play one of ``roles``."""
+        return tuple(sorted(n for n, t in self.links.items() if t.role in roles))
 
 
 PRODUCT = ThingType(
@@ -119,6 +151,7 @@ COUNTRY = ThingType(
     origins=frozenset({REFERENCE}),
     examples=("Taiwan (TWN)", "Japan (JPN)"),
     counter_examples=("Taiwan Semiconductor, the company",),
+    whole_name=True,
 )
 
 REPLACED_BY = LinkType(
@@ -141,6 +174,7 @@ NEEDS = LinkType(
     is_not="A plan, an advice, a mere possibility, a higher price alone, or the second needing the "
     "first.",
     origins=frozenset({EXTRACTED, REFERENCE}),
+    role="depends",
 )
 
 CONNECTED_TO = LinkType(
@@ -152,6 +186,7 @@ CONNECTED_TO = LinkType(
     "word on use.",
     is_not="Use, need, an agreement on paper, or being near.",
     origins=frozenset({EXTRACTED, REFERENCE}),
+    role="depends",
 )
 
 MAKES = LinkType(
@@ -162,6 +197,7 @@ MAKES = LinkType(
     definition="The source names the first as the maker or supplier of the second.",
     is_not="Selling, using or owning what another makes.",
     origins=frozenset({REFERENCE}),
+    role="makes",
 )
 
 KIND_OF = LinkType(
@@ -172,6 +208,7 @@ KIND_OF = LinkType(
     definition="The second names, in general, what the first is.",
     is_not="Being a part of it, or the same thing under another name.",
     origins=frozenset({REFERENCE}),
+    role="kind_of",
 )
 
 BUILT_IN_THINGS: Tuple[ThingType, ...] = (PRODUCT, COMPANY, COUNTRY)
@@ -211,6 +248,8 @@ def _check_link(t: LinkType, prefix: str | None, things: Mapping[str, ThingType]
             raise TypeRegistryError(f"link type {t.name!r} has no {field}")
     if t.edge_class not in EDGE_CLASSES:
         raise TypeRegistryError(f"link type {t.name!r}: unknown edge class {t.edge_class!r}")
+    if t.role not in ROLES:
+        raise TypeRegistryError(f"link type {t.name!r}: unknown role {t.role!r}")
     if not t.origins or not t.origins <= ORIGINS:
         raise TypeRegistryError(f"link type {t.name!r} names no origin or an unknown one")
     unknown = sorted((t.from_kinds | t.to_kinds) - set(things))
@@ -256,6 +295,15 @@ def modules() -> list[Any]:
     return [importlib.import_module(name) for name in VOCABULARIES] + list(load_extensions())
 
 
+_built: Optional[tuple[tuple[int, ...], Registry]] = None
+
+
 def registry() -> Registry:
-    """The registry of this process."""
-    return build(modules())
+    """The registry of this process: built once for the modules there are, and again when those
+    change, as when a test installs an extension."""
+    global _built
+    found = modules()
+    key = tuple(id(m) for m in found)
+    if _built is None or _built[0] != key:
+        _built = (key, build(found))
+    return _built[1]

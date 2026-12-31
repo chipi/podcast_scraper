@@ -24,6 +24,7 @@ from podcast_scraper.db.schema import (
     reference_identifiers,
     reference_things,
 )
+from podcast_scraper.knowledge_types import registry
 
 SHOWN = ("yes", "conditional")
 #: The most neighbours of one link type, direction and kind a neighbourhood draws. By kind, so
@@ -98,8 +99,12 @@ def _like(q: str) -> str:
     return "%" + re.sub(r"([%_\\])", r"\\\1", " ".join(q.lower().split())) + "%"
 
 
-#: What a report is: a page about things. The things themselves come before it in a search.
-_REPORT = "security.report"
+def _documents() -> list[str]:
+    """The kinds that are pages about things (``ThingType.document``): the things themselves come
+    before them in a search."""
+    return sorted(n for n, t in registry().things.items() if t.document)
+
+
 #: How alike a name must be to a word that finds nothing, for a slip of the keys (``pg_trgm``).
 _ALIKE = 0.4
 
@@ -154,7 +159,7 @@ def _found(matches: ColumnElement[bool], rank: Any, kind: Optional[str]) -> Sele
         .order_by(
             t.c.retired,
             rank,
-            case((t.c.kind == _REPORT, t.c.props["published"].astext), else_=None)
+            case((t.c.kind.in_(_documents()), t.c.props["published"].astext), else_=None)
             .desc()
             .nulls_last(),
             func.length(t.c.label),
@@ -192,7 +197,7 @@ def _by_name(text: str) -> tuple[ColumnElement[bool], Any]:
     )
     same = or_(label == text, _squeezed(t.c.label) == bare) if bare else label == text
     words = and_(*(label.like(_like(w)) for w in text.split()))
-    a_report = t.c.kind == _REPORT
+    a_report = t.c.kind.in_(_documents())
     # "akira ransomware" is on Akira: a whole name that stands in what is asked.
     within = and_(label.in_(_names_in(text)), ~a_report)
     rank = case(

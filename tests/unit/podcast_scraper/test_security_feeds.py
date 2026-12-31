@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from podcast_scraper import security_knowledge as sk
-from podcast_scraper.knowledge_data import DatasetSpec, UnreadableDataset
+from podcast_scraper.knowledge_data import BAD_ROW, DatasetSpec, UnreadableDataset
 
 pytestmark = pytest.mark.unit
 
@@ -140,3 +140,41 @@ def test_a_fingerprint_is_known_by_its_values_and_keeps_its_dates() -> None:
     named = json.dumps({"type": "bundle", "objects": [{**row, "name": "Loader"}]}).encode()
     (one,) = sk.read_stix(named).things
     assert (one.label, one.props["aliases"]) == ("Loader", ["AB", "CD", "it\\'s"])
+
+
+def test_one_advisory_that_is_not_in_the_files_form_is_left_out_and_counted() -> None:
+    """One such file among 150 must not stop the other 149, each day until it ages out."""
+    good = [
+        _advisory("ICSA-26-001-01", "CVE-2026-1001"),
+        _advisory("ICSA-26-002-01", "CVE-2026-1002"),
+    ]
+    bad = {
+        k: v for k, v in _advisory("ICSA-26-003-01", "CVE-2026-1003").items() if k != "product_tree"
+    }
+    got = sk.read_ics(json.dumps({"advisories": [good[0], bad, good[1]], "likely": {}}).encode())
+    assert {t.key for t in got.things if t.kind == "security.weakness"} == {
+        "CVE-2026-1001",
+        "CVE-2026-1002",
+    }
+    assert got.skipped[BAD_ROW] == 1
+    # When most are not, the form has changed: that is an error, not a short list.
+    with pytest.raises(UnreadableDataset, match="2 of 3 rows could not be read"):
+        sk.read_ics(json.dumps({"advisories": [bad, good[0], bad], "likely": {}}).encode())
+
+
+def test_one_object_of_a_bundle_that_cannot_be_read_is_left_out_and_counted() -> None:
+    def malware(n: int, **more: Any) -> dict[str, Any]:
+        return {
+            "type": "malware",
+            "spec_version": "2.1",
+            "id": f"malware--00000000-0000-4000-8000-00000000000{n}",
+            "created": "2026-01-01T00:00:00.000Z",
+            "modified": "2026-01-01T00:00:00.000Z",
+            "name": f"M{n}",
+            **more,
+        }
+
+    odd = malware(3, aliases=5)
+    bundle = {"type": "bundle", "objects": [malware(1), malware(2), odd]}
+    got = sk.read_stix(json.dumps(bundle).encode())
+    assert {t.label for t in got.things} == {"M1", "M2"} and got.skipped[BAD_ROW] == 1

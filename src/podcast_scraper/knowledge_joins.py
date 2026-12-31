@@ -16,19 +16,37 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import combinations
-from typing import Iterable, Mapping, Optional, Sequence
+from typing import Any, Iterable, Mapping, Optional, Sequence
 
 #: The version of these rules. A change of what joins is a new version: the evidence names it.
 RULES = "reference-joins/1"
 
 PERSON, NUMBER, NAME = "person", "number", "name"
 
-#: Kinds that count as one when things are compared: catalogues differ on which is which.
-FAMILIES: Mapping[str, str] = {"security.malware": "software", "security.tool": "software"}
-#: The families whose things may be joined by their main name alone (RFC-152, rule 4).
-NAMED: frozenset[str] = frozenset({"security.group", "software"})
-#: Where malware for phones runs. It is not joined by name with malware that runs on none of them.
-PHONES: frozenset[str] = frozenset({"android", "ios"})
+
+@dataclass(frozen=True)
+class Kinds:
+    """What the declared kinds say of joining (``knowledge_types.ThingType``); none by default."""
+
+    #: Kinds that count as one when things are compared, by the family's name.
+    families: Mapping[str, str] = field(default_factory=dict)
+    #: The families whose things may be joined by their main name alone (rule 4).
+    named: frozenset[str] = frozenset()
+    #: By family, the platforms that set a thing apart from one that runs on none of them.
+    apart_where: Mapping[str, frozenset[str]] = field(default_factory=dict)
+
+    @classmethod
+    def of(cls, things: Iterable[Any]) -> "Kinds":
+        """From the declared kinds of things."""
+        families, named, apart = {}, set(), {}
+        for t in things:
+            if t.family:
+                families[t.name] = t.family
+            if t.joins_by_name:
+                named.add(t.compared_as)
+            if t.apart_where:
+                apart[t.compared_as] = frozenset(w.casefold() for w in t.apart_where)
+        return cls(families, frozenset(named), apart)
 
 
 @dataclass(frozen=True)
@@ -43,11 +61,12 @@ class Member:
     #: The public numbers it goes by, as ``(scheme, value)``.
     numbers: tuple[tuple[str, str], ...] = ()
     platforms: tuple[str, ...] = ()
+    #: Its kind as the rules compare it (``Kinds.families``); its own kind when none is given.
+    family: str = ""
 
-    @property
-    def family(self) -> str:
-        """Its kind as the rules compare it."""
-        return FAMILIES.get(self.kind, self.kind)
+    def __post_init__(self) -> None:
+        if not self.family:
+            object.__setattr__(self, "family", self.kind)
 
     def beside(self, other: "Member") -> Optional[str]:
         """A dataset that states both, or None: two things of one dataset are two things."""
@@ -112,14 +131,15 @@ def _pair(a: str, b: str) -> tuple[str, str]:
     return (a, b) if a < b else (b, a)
 
 
-def _on_phones(m: Member) -> Optional[bool]:
-    """Whether it runs on phones only (True), on none (False), or that cannot be told."""
-    where = {p.casefold() for p in m.platforms}
-    if not where:
+def _set_apart(m: Member, kinds: Kinds) -> Optional[bool]:
+    """Whether it runs only where its family is set apart (True), nowhere there (False), or that
+    cannot be told."""
+    where, apart = {p.casefold() for p in m.platforms}, kinds.apart_where.get(m.family)
+    if not where or not apart:
         return None
-    if where <= PHONES:
+    if where <= apart:
         return True
-    return False if not where & PHONES else None
+    return False if not where & apart else None
 
 
 def _two_numbers(m: Member) -> set[str]:
@@ -150,10 +170,12 @@ def _number_reasons(
     return out
 
 
-def _name_reasons(members: Sequence[Member], proposed: dict[tuple[str, str], str]) -> list[Reason]:
+def _name_reasons(
+    members: Sequence[Member], proposed: dict[tuple[str, str], str], kinds: Kinds
+) -> list[Reason]:
     called: dict[tuple[str, str], list[Member]] = defaultdict(list)
     for m in members:
-        if m.family in NAMED and len(squeezed(m.label)) > 2:
+        if m.family in kinds.named and len(squeezed(m.label)) > 2:
             called[m.family, squeezed(m.label)].append(m)
     out = []
     for (_family, name), who in sorted(called.items()):
@@ -166,8 +188,9 @@ def _name_reasons(members: Sequence[Member], proposed: dict[tuple[str, str], str
                 continue
             if any(per[d] > 1 for d in (*a.datasets, *b.datasets)):
                 proposed.setdefault(_pair(a.id, b.id), "a dataset has two things of this name")
-            elif {_on_phones(a), _on_phones(b)} == {True, False}:
-                proposed.setdefault(_pair(a.id, b.id), "one runs on phones only, the other on none")
+            elif {_set_apart(a, kinds), _set_apart(b, kinds)} == {True, False}:
+                where = ", ".join(sorted(kinds.apart_where[a.family]))
+                proposed.setdefault(_pair(a.id, b.id), f"one runs on {where} only, the other not")
             else:
                 out.append(Reason(a.id, b.id, NAME, name))
     return out
@@ -224,12 +247,14 @@ def plan(
     apart: Iterable[tuple[str, str]] = (),
     parts: Iterable[tuple[str, str]] = (),
     order: Sequence[str] = (),
+    kinds: Kinds = Kinds(),
 ) -> Plan:
     """Which of ``members`` are one thing.
 
     ``accept`` and ``apart`` are pairs of ids a person decided; ``parts`` are pairs of a part and
     its whole, which are kept apart as a person's pair is. ``order`` names the datasets, the one
     whose member is shown first. A pair naming an id that is not among ``members`` is passed over.
+    ``kinds`` says which kinds a name may join: with none given, only numbers and people join.
     """
     by_id = {m.id: m for m in members}
 
@@ -244,12 +269,19 @@ def plan(
     proposed: dict[tuple[str, str], str] = {}
     by_person = [Reason(a, b, PERSON, "accepted") for a, b in sorted(accepted)]
     by_number = _number_reasons(members, proposed)
-    by_name = _name_reasons(members, proposed)
+    by_name = _name_reasons(members, proposed, kinds)
     out = Plan()
     rank = {name: n for n, name in enumerate(order)}
-    for whole in _sets(by_id, cut([*by_person, *by_number, *by_name])):
-        sure = [r for r in cut([*by_person, *by_number]) if r.a in whole]
-        named = [r for r in cut(by_name) if r.a in whole]
+    wholes = _sets(by_id, cut([*by_person, *by_number, *by_name]))
+    at = {i: n for n, whole in enumerate(wholes) for i in whole}
+    sure_of: dict[int, list[Reason]] = defaultdict(list)
+    named_of: dict[int, list[Reason]] = defaultdict(list)
+    for r in cut([*by_person, *by_number]):
+        sure_of[at[r.a]].append(r)
+    for r in cut(by_name):
+        named_of[at[r.a]].append(r)
+    for n, whole in enumerate(wholes):
+        sure, named = sure_of[n], named_of[n]
         why = _breaks(whole, by_id, kept_apart, accepted)
         if why is None:
             candidates = [(whole, [*sure, *named])]
@@ -269,7 +301,7 @@ def plan(
             ordered = tuple(sorted(reasons, key=lambda r: (r.a, r.b, r.rule, r.basis)))
             out.joined.append(Joined(tuple(sorted(ids)), shown, ordered))
     one = out.of()
-    _other_names(members, proposed)
+    _other_names(members, proposed, kinds)
     out.proposed = [
         Proposal(a, b, why)
         for (a, b), why in sorted(proposed.items())
@@ -278,11 +310,13 @@ def plan(
     return out
 
 
-def _other_names(members: Sequence[Member], proposed: dict[tuple[str, str], str]) -> None:
+def _other_names(
+    members: Sequence[Member], proposed: dict[tuple[str, str], str], kinds: Kinds
+) -> None:
     """Two things of different datasets that share any name are proposed, never joined."""
     called: dict[tuple[str, str], list[Member]] = defaultdict(list)
     for m in members:
-        if m.family not in NAMED:
+        if m.family not in kinds.named:
             continue
         for name in {squeezed(n) for n in (m.label, *m.names)}:
             if len(name) > 3:

@@ -8,16 +8,35 @@ from typing import Any
 import pytest
 
 from podcast_scraper import knowledge_joins as kj
-from podcast_scraper.knowledge_joins import Member, plan
+from podcast_scraper.knowledge_joins import Member
+from podcast_scraper.knowledge_types import registry
 
 pytestmark = pytest.mark.unit
 
 GROUP, MALWARE, TOOL = "security.group", "security.malware", "security.tool"
+#: What the shipped kinds declare: groups and software join by name, phones set software apart.
+KINDS = kj.Kinds.of(registry().things.values())
+
+
+def plan(members: Any, **more: Any) -> kj.Plan:
+    return kj.plan(members, kinds=KINDS, **more)
 
 
 def m(key: str, dataset: str, label: str, kind: str = GROUP, **more: Any) -> Member:
     numbers = tuple(("attack", n) for n in more.pop("numbers", ()))
-    return Member(key, tuple(dataset.split("+")), kind, label, numbers=numbers, **more)
+    family = KINDS.families.get(kind, "")
+    return Member(
+        key, tuple(dataset.split("+")), kind, label, numbers=numbers, family=family, **more
+    )
+
+
+def test_what_a_name_may_join_is_what_the_kinds_declare_and_nothing_by_default() -> None:
+    assert KINDS.named == {"security.group", "software"}
+    assert KINDS.families == {MALWARE: "software", TOOL: "software"}
+    assert KINDS.apart_where == {"software": {"android", "ios"}}
+    things = [m("a", "x", "Turla"), m("b", "y", "Turla")]
+    bare = kj.plan(things)
+    assert (bare.joined, bare.proposed) == ([], []) and joined(plan(things)) == [("a", "b")]
 
 
 def joined(found: kj.Plan) -> list[tuple[str, ...]]:
@@ -98,7 +117,7 @@ def test_malware_for_phones_is_not_malware_that_runs_on_none() -> None:
     android = m("a", "x", "LokiBot", MALWARE, platforms=("Android",))
     windows = m("b", "y", "LokiBot", MALWARE, platforms=("Windows",))
     found = plan([android, windows])
-    assert joined(found) == [] and "phones" in found.proposed[0].why
+    assert joined(found) == [] and "android, ios only" in found.proposed[0].why
     # Where one of them runs on both, or says nothing, the name still joins.
     for where in (("Android", "Windows"), ()):
         assert joined(plan([android, m("b", "y", "LokiBot", MALWARE, platforms=where)])) == [

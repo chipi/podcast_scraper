@@ -100,6 +100,17 @@ class Source(BaseModel):
             raise ValueError("keep_days is for a source with keeps: true")
         return self
 
+    @property
+    def reserve(self) -> str:
+        """Why agreeing to all sources at once does not cover this one; empty when it does."""
+        if self.terms is None:
+            return "nobody wrote down its terms"
+        if self.terms.show != "yes":
+            return f"whether its terms allow showing it is {self.terms.show}"
+        if self.terms.commercial == "no":
+            return "its terms do not allow commercial use"
+        return ""
+
     def spec(self) -> DatasetSpec:
         """The dataset this row stands for, with its keys read from the environment."""
         return DatasetSpec(
@@ -117,6 +128,7 @@ class Source(BaseModel):
             matters_days=self.matters_days,
             headers={k: _filled(self.name, v) for k, v in self.headers.items()},
             show=self.show,
+            reserve=self.reserve,
         )
 
 

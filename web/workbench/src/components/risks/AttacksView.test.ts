@@ -74,8 +74,10 @@ const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
     risk('Cat', { sure: false, level: 'maker', named: 'Sun devices', target: 'maker:sun' }),
   ],
   by: ['Gang'],
-  tools: ['Worm'],
-  ways: Array.from({ length: 10 }, (_, i) => `Way ${i}`),
+  used: [
+    { kind: 'Malware', names: ['Worm'] },
+    { kind: 'Techniques', names: Array.from({ length: 10 }, (_, i) => `Way ${i}`) },
+  ],
   measures: [{ label: 'Train people', against: 3 }],
   ...over,
 })
@@ -122,7 +124,7 @@ describe('AttacksView (RFC-151)', () => {
 
   it('says what to do and how it was done', async () => {
     const text = (await open()).get('[data-testid="attack-detail"]').text()
-    for (const part of ['First this', 'a month: raised', 'Update it.', 'Train people', 'helps against 3', 'Worm', 'and 2 more'])
+    for (const part of ['First this', 'a month: raised', 'Update it.', 'Train people', 'helps against 3', 'Malware: Worm', 'Techniques:', 'and 2 more'])
       expect(text).toContain(part)
   })
 

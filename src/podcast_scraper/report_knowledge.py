@@ -17,6 +17,7 @@ from podcast_scraper.knowledge_data import (
     Link,
     Reader,
     Release,
+    Rows,
     Thing,
     UnreadableDataset,
 )
@@ -113,46 +114,52 @@ def read_malpedia(raw: bytes) -> Release:
         ids = {name: f"id:object:misp:{a['uuid']}" for name, a in actors.items()}
         by_url = {e["url"]: key for key, e in library.items() if e.get("url")}
         on: dict[str, set[str]] = {}
+        rows_read = Rows(skipped)
         for key, family in doc["families"].items():
-            label = str(family.get("common_name") or key).strip()
-            runs_on = key.partition(".")[0]
-            props = {
-                "description": str(family.get("description") or "").strip()[:4000],
-                "aliases": sorted(set(family.get("alt_names") or ()) - {"", label}),
-                "platforms": [_RUNS_ON.get(runs_on, runs_on)],
-                "url": f"https://malpedia.caad.fkie.fraunhofer.de/details/{key}",
-            }
-            kept = {k: v for k, v in props.items() if v}
-            things[key] = Thing(key, "malpedia", "security.malware", label, kept)
-            for actor in family.get("attribution") or ():
-                if actor in ids:
-                    link = _link("uses", ids[actor], key)
-                    links[link.key] = link
-                else:
-                    skipped["group that is not in the list of groups"] += 1
-            for report in family.get("library_entries") or ():
-                on.setdefault(report, set()).add(key)
+            with rows_read.one():
+                label = str(family.get("common_name") or key).strip()
+                runs_on = key.partition(".")[0]
+                props = {
+                    "description": str(family.get("description") or "").strip()[:4000],
+                    "aliases": sorted(set(family.get("alt_names") or ()) - {"", label}),
+                    "platforms": [_RUNS_ON.get(runs_on, runs_on)],
+                    "url": f"https://malpedia.caad.fkie.fraunhofer.de/details/{key}",
+                }
+                kept = {k: v for k, v in props.items() if v}
+                things[key] = Thing(key, "malpedia", "security.malware", label, kept)
+                for actor in family.get("attribution") or ():
+                    if actor in ids:
+                        link = _link("uses", ids[actor], key)
+                        links[link.key] = link
+                    else:
+                        skipped["group that is not in the list of groups"] += 1
+                for report in family.get("library_entries") or ():
+                    on.setdefault(report, set()).add(key)
+        rows_read.check()
         for actor, row in actors.items():
             for url in (row.get("meta") or {}).get("refs") or ():
                 if url in by_url:
                     on.setdefault(by_url[url], set()).add(ids[actor])
+        rows_read = Rows(skipped)
         for key, subjects in on.items():
-            entry = library.get(key)
-            if entry is None:
-                skipped["report that is not in the library"] += 1
-                continue
-            things[key] = _report(
-                key,
-                "malpedia-library",
-                entry["title"].strip("{}").strip() or key,
-                entry.get("url", ""),
-                entry.get("date", ""),
-                _written(entry),
-                entry.get("language", ""),
-            )
-            for subject in subjects:
-                link = _link("covers", key, subject)
-                links[link.key] = link
+            with rows_read.one():
+                entry = library.get(key)
+                if entry is None:
+                    skipped["report that is not in the library"] += 1
+                    continue
+                things[key] = _report(
+                    key,
+                    "malpedia-library",
+                    entry["title"].strip("{}").strip() or key,
+                    entry.get("url", ""),
+                    entry.get("date", ""),
+                    _written(entry),
+                    entry.get("language", ""),
+                )
+                for subject in subjects:
+                    link = _link("covers", key, subject)
+                    links[link.key] = link
+        rows_read.check()
         skipped["report on no malware and no group"] = len(library.keys() - on.keys())
         version, when = doc["version"]["version"], doc["version"]["date"]
         released = datetime.fromisoformat(when.replace("Z", "+00:00"))
@@ -222,24 +229,27 @@ def read_orkl(raw: bytes) -> Release:
     try:
         doc = json.loads(raw)
         groups: Mapping[str, str] = doc["groups"]
+        rows_read = Rows(skipped)
         for row in doc["reports"]:
-            key, title = row["sha1_hash"], " ".join(str(row["title"] or "").split())
-            if not title:
-                skipped["report without a title"] += 1
-                continue
-            day = row["file_creation_date"][:10]
-            latest = max(latest, day)
-            url = next((r for r in row.get("references") or () if r.startswith("http")), "")
-            by, language = str(row.get("authors") or ""), str(row.get("language") or "")
-            pdf = str(row.get("pdf") or "")
-            things[key] = _report(key, "orkl", title, url or pdf, day, by[:200], language, pdf)
-            known = [n for n in row["named"] if n in groups]
-            told = {groups[n] for n in _in_title(known, title)}
-            for group in told:
-                link = _link("covers", key, f"id:object:misp:{group}")
-                links[link.key] = link
-            if known and not told:
-                skipped["report whose title names none of the groups found in its text"] += 1
+            with rows_read.one():
+                key, title = row["sha1_hash"], " ".join(str(row["title"] or "").split())
+                if not title:
+                    skipped["report without a title"] += 1
+                    continue
+                day = row["file_creation_date"][:10]
+                latest = max(latest, day)
+                url = next((r for r in row.get("references") or () if r.startswith("http")), "")
+                by, language = str(row.get("authors") or ""), str(row.get("language") or "")
+                pdf = str(row.get("pdf") or "")
+                things[key] = _report(key, "orkl", title, url or pdf, day, by[:200], language, pdf)
+                known = [n for n in row["named"] if n in groups]
+                told = {groups[n] for n in _in_title(known, title)}
+                for group in told:
+                    link = _link("covers", key, f"id:object:misp:{group}")
+                    links[link.key] = link
+                if known and not told:
+                    skipped["report whose title names none of the groups found in its text"] += 1
+        rows_read.check()
         released: Optional[datetime] = None
         if latest:
             released = datetime.fromisoformat(latest).replace(tzinfo=timezone.utc)

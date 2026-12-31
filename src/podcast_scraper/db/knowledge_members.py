@@ -15,9 +15,12 @@ from podcast_scraper.db.schema import (
     dataset_releases,
     datasets,
     entities,
+    link_releases,
+    links,
     reference_identifiers,
     reference_things,
 )
+from podcast_scraper.knowledge_types import registry
 
 #: How many of each list a report names.
 SOME = 12
@@ -51,6 +54,7 @@ def members(conn: Connection) -> list[kj.Member]:
     )
     for entity_id, scheme, value in conn.execute(held):
         numbers.setdefault(int(entity_id), set()).add((str(scheme), str(value)))
+    families = kj.Kinds.of(registry().things.values()).families
     found: dict[str, dict[str, Any]] = {}
     for row in rows:
         props = row.props or {}
@@ -71,9 +75,40 @@ def members(conn: Connection) -> list[kj.Member]:
             names=tuple(sorted(one["names"])),
             numbers=tuple(sorted(one["numbers"])),
             platforms=tuple(sorted(one["on"])),
+            family=families.get(one["kind"], ""),
         )
         for key, one in found.items()
     ]
+
+
+def parts(conn: Connection) -> list[tuple[str, str]]:
+    """Each part and its whole, as ids, by the links that shown datasets state now and whose type
+    says so: the rules keep the two apart."""
+    types = sorted(n for n, t in registry().links.items() if t.part)
+    if not types:
+        return []
+    k, s, d = links, link_releases, datasets
+    a, b = entities.alias("part"), entities.alias("whole")
+    rows = conn.execute(
+        select(a.c.natural_id, b.c.natural_id)
+        .select_from(
+            s.join(k, k.c.link_id == s.c.link_id)
+            .join(d, d.c.dataset_pk == s.c.dataset_pk)
+            .join(a, a.c.entity_id == k.c.from_id)
+            .join(b, b.c.entity_id == k.c.to_id)
+        )
+        .where(k.c.type.in_(types), s.c.until_ordinal.is_(None), _shown(d))
+        .distinct()
+    )
+    return sorted((str(x), str(y)) for x, y in rows)
+
+
+def found(conn: Connection, order: Sequence[str] = ()) -> tuple[list[kj.Member], kj.Plan]:
+    """The things and what the rules make of them. A person's decisions are the identity
+    build's to keep (RFC-152) and are not read here yet."""
+    things = members(conn)
+    kinds = kj.Kinds.of(registry().things.values())
+    return things, kj.plan(things, parts=parts(conn), order=order, kinds=kinds)
 
 
 def evidence(conn: Connection, order: Sequence[str] = ()) -> dict[str, Any]:
@@ -86,10 +121,10 @@ def evidence(conn: Connection, order: Sequence[str] = ()) -> dict[str, Any]:
         .where(_shown(d), r.c.state == "current")
     )
     releases = {f"{p}/{i}": f"{ordinal}:{version}" for p, i, version, ordinal in current}
-    things = members(conn)
+    things, plan = found(conn, order)
     return {
         "version": 1,
-        "groups": kj.evidence(kj.plan(things, order=order), things, releases),
+        "groups": kj.evidence(plan, things, releases),
         "alias_rule": {**kj.NAME_RULE_MEASURED, "rule": kj.RULES},
     }
 
@@ -100,8 +135,7 @@ def _texts(value: Any) -> list[str]:
 
 def report(conn: Connection, order: Sequence[str] = ()) -> dict[str, Any]:
     """What the rules join, hold and propose on the loaded datasets, in numbers and examples."""
-    things = members(conn)
-    found = kj.plan(things, order=order)
+    things, made = found(conn, order)
     by_id = {m.id: m for m in things}
 
     def named(ids: Sequence[str]) -> list[str]:
@@ -109,24 +143,24 @@ def report(conn: Connection, order: Sequence[str] = ()) -> dict[str, Any]:
 
     rules: Counter[str] = Counter()
     kinds: Counter[str] = Counter()
-    for one in found.joined:
+    for one in made.joined:
         rules["+".join(sorted({r.rule for r in one.reasons}))] += 1
         kinds[by_id[one.shown].family] += 1
     return {
         "rules": kj.RULES,
         "things": len(things),
-        "joined_sets": len(found.joined),
-        "things_in_them": sum(len(j.ids) for j in found.joined),
+        "joined_sets": len(made.joined),
+        "things_in_them": sum(len(j.ids) for j in made.joined),
         "by_rule": dict(sorted(rules.items())),
         "by_kind": dict(sorted(kinds.items())),
-        "largest": [named(j.ids) for j in sorted(found.joined, key=lambda j: -len(j.ids))[:SOME]],
+        "largest": [named(j.ids) for j in sorted(made.joined, key=lambda j: -len(j.ids))[:SOME]],
         "held": {
-            "count": len(found.held),
-            "such_as": [{"things": named(h.ids), "why": h.why} for h in found.held[:SOME]],
+            "count": len(made.held),
+            "such_as": [{"things": named(h.ids), "why": h.why} for h in made.held[:SOME]],
         },
         "proposed": {
-            "count": len(found.proposed),
-            "by_reason": dict(Counter(p.why.split(",")[0] for p in found.proposed).most_common()),
-            "such_as": [{"things": named((p.a, p.b)), "why": p.why} for p in found.proposed[:SOME]],
+            "count": len(made.proposed),
+            "by_reason": dict(Counter(p.why.split(",")[0] for p in made.proposed).most_common()),
+            "such_as": [{"things": named((p.a, p.b)), "why": p.why} for p in made.proposed[:SOME]],
         },
     }

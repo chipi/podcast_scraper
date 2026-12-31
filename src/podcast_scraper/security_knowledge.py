@@ -7,7 +7,6 @@ because two of its catalogues use them.
 
 from __future__ import annotations
 
-import gzip
 import html
 import json
 import re
@@ -19,9 +18,11 @@ from urllib.parse import quote
 
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
+    gunzip,
     Link,
     Reader,
     Release,
+    Rows,
     Thing,
     UnreadableDataset,
 )
@@ -32,6 +33,15 @@ name = "security"
 _REFERENCE = frozenset({REFERENCE})
 
 
+#: Catalogues differ on whether a program is malware or a tool, and one name is one program; but
+#: not one for phones and one for none: LokiBot is two.
+_SOFTWARE: Mapping[str, Any] = {
+    "family": "software",
+    "joins_by_name": True,
+    "apart_where": frozenset({"android", "ios"}),
+}
+
+
 def _kind(
     short: str,
     label: str,
@@ -40,7 +50,7 @@ def _kind(
     is_not: str,
     *examples: str,
     but: str,
-    event: bool = False,
+    **says: Any,
 ) -> ThingType:
     return ThingType(
         name=f"security.{short}",
@@ -52,7 +62,7 @@ def _kind(
         origins=_REFERENCE,
         examples=examples,
         counter_examples=(but,),
-        event=event,
+        **says,
     )
 
 
@@ -86,6 +96,7 @@ _THINGS = (
         "SUNBURST",
         "BlackCat",
         but="PsExec, a tool",
+        **_SOFTWARE,
     ),
     _kind(
         "tool",
@@ -96,6 +107,7 @@ _THINGS = (
         "Mimikatz",
         "AdFind",
         but="SUNBURST, malware",
+        **_SOFTWARE,
     ),
     _kind(
         "group",
@@ -106,6 +118,7 @@ _THINGS = (
         "APT29",
         "Scattered Spider",
         but="SolarWinds Compromise, a campaign",
+        joins_by_name=True,
     ),
     _kind(
         "campaign",
@@ -178,6 +191,7 @@ _THINGS = (
         "AA23-353A #StopRansomware: ALPHV Blackcat",
         "APT1, the example report of OASIS",
         but="BlackCat, malware",
+        document=True,
     ),
     _kind(
         "identity",
@@ -213,7 +227,7 @@ _THINGS = (
 
 
 def _link(
-    short: str, label: str, inverse: str, definition: str, is_not: str, strikes: bool = False
+    short: str, label: str, inverse: str, definition: str, is_not: str, **says: Any
 ) -> LinkType:
     return LinkType(
         name=f"security.{short}",
@@ -223,13 +237,18 @@ def _link(
         definition=definition,
         is_not=is_not,
         origins=_REFERENCE,
-        strikes=strikes,
+        **says,
     )
 
 
 _LINKS = (
     _link(
-        "uses", "uses", "is used by", "The publisher says the first uses the second.", "Owns it."
+        "uses",
+        "uses",
+        "is used by",
+        "The publisher says the first uses the second.",
+        "Owns it.",
+        role="done_with",
     ),
     _link(
         "mitigates",
@@ -237,6 +256,7 @@ _LINKS = (
         "is countered by",
         "The first works against the second.",
         "Finds it.",
+        role="counters",
     ),
     _link("detects", "detects", "is detected by", "The first notices the second.", "Stops it."),
     _link("targets", "targets", "is targeted by", "The first is aimed at the second.", "Uses it."),
@@ -253,6 +273,7 @@ _LINKS = (
         "is said to be behind",
         "The publisher names who did it.",
         "A proof.",
+        role="done_by",
     ),
     _link(
         "part_of",
@@ -260,6 +281,7 @@ _LINKS = (
         "has the part",
         "The first is a part, or a more exact form, of the second.",
         "Uses it.",
+        part=True,
     ),
     _link(
         "serves",
@@ -521,13 +543,16 @@ def read_stix(raw: bytes) -> Release:
         raise UnreadableDataset("the bundle holds no object")
     skipped: Counter[str] = Counter()
     things: dict[str, Thing] = {}
+    rows_read = Rows(skipped)
     for obj in objects:
-        if obj["type"] == "relationship":
-            continue
-        if obj["type"] not in STIX_KINDS:
-            skipped[f"object {obj['type']}"] += 1
-        else:
-            things[obj["id"]] = _thing(obj)
+        with rows_read.one():
+            if obj["type"] == "relationship":
+                continue
+            if obj["type"] not in STIX_KINDS:
+                skipped[f"object {obj['type']}"] += 1
+            else:
+                things[obj["id"]] = _thing(obj)
+    rows_read.check()
     links: dict[str, Link] = {}
 
     relationships = {o["id"] for o in objects if o["type"] == "relationship"}
@@ -598,42 +623,45 @@ def read_kev(raw: bytes) -> Release:
     things: dict[str, Thing] = {}
     links: dict[str, Link] = {}
     skipped: Counter[str] = Counter()
+    rows_read = Rows(skipped)
     for row in rows:
-        cve = str(row.get("cveID") or "").strip()
-        vendor = str(row.get("vendorProject") or "").strip()
-        product = str(row.get("product") or "").strip()
-        if not (_CVE.fullmatch(cve) and vendor and product):
-            skipped["row with no number, vendor or product"] += 1
-            continue
-        key = f"{vendor}|{product}".lower()
-        things.setdefault(
-            key,
-            Thing(
-                key=key,
+        with rows_read.one():
+            cve = str(row.get("cveID") or "").strip()
+            vendor = str(row.get("vendorProject") or "").strip()
+            product = str(row.get("product") or "").strip()
+            if not (_CVE.fullmatch(cve) and vendor and product):
+                skipped["row with no number, vendor or product"] += 1
+                continue
+            key = f"{vendor}|{product}".lower()
+            things.setdefault(
+                key,
+                Thing(
+                    key=key,
+                    scheme="cisa-kev",
+                    kind="product",
+                    label=product if vendor.lower() in product.lower() else f"{vendor} {product}",
+                    props={"vendor": vendor, "product": product},
+                ),
+            )
+            props = {
+                "description": _text(row.get("shortDescription")),
+                "number": cve,
+                "url": f"https://nvd.nist.gov/vuln/detail/{cve}",
+                "listed_on": str(row.get("dateAdded") or ""),
+                "used_by_ransomware": str(row.get("knownRansomwareCampaignUse") or ""),
+                "action": _text(row.get("requiredAction")),
+            }
+            things[cve] = Thing(
+                key=cve,
                 scheme="cisa-kev",
-                kind="product",
-                label=product if vendor.lower() in product.lower() else f"{vendor} {product}",
-                props={"vendor": vendor, "product": product},
-            ),
-        )
-        props = {
-            "description": _text(row.get("shortDescription")),
-            "number": cve,
-            "url": f"https://nvd.nist.gov/vuln/detail/{cve}",
-            "listed_on": str(row.get("dateAdded") or ""),
-            "used_by_ransomware": str(row.get("knownRansomwareCampaignUse") or ""),
-            "action": _text(row.get("requiredAction")),
-        }
-        things[cve] = Thing(
-            key=cve,
-            scheme="cisa-kev",
-            kind="security.weakness",
-            label=str(row.get("vulnerabilityName") or cve).strip(),
-            props={k: v for k, v in props.items() if v},
-            identifiers=(("cve", cve),),
-        )
-        link = f"{cve}|in|{key}"
-        links[link] = Link(key=link, type="security.weakness_in", from_key=cve, to_key=key)
+                kind="security.weakness",
+                label=str(row.get("vulnerabilityName") or cve).strip(),
+                props={k: v for k, v in props.items() if v},
+                identifiers=(("cve", cve),),
+            )
+            link = f"{cve}|in|{key}"
+            links[link] = Link(key=link, type="security.weakness_in", from_key=cve, to_key=key)
+    rows_read.check()
     if not things:
         raise UnreadableDataset("the list holds no weakness")
     released = _time(doc.get("dateReleased"))
@@ -710,38 +738,43 @@ def read_misp_actors(raw: bytes) -> Release:
         rows, version = doc["values"], str(doc["version"])
         things, links = [], []
         skipped: Counter[str] = Counter()
+        rows_read = Rows(skipped)
         for row in rows:
-            key, label, meta = str(row["uuid"]), _text(row["value"]), row.get("meta") or {}
-            if not label:
-                skipped["actor without a name"] += 1
-                continue
-            refs = [r for r in meta.get("refs") or () if str(r).startswith("http")]
-            props = {
-                "description": _text(row.get("description")),
-                "aliases": sorted({_text(n) for n in meta.get("synonyms") or ()} - {"", label})[
-                    :40
-                ],
-                "url": refs[0] if refs else "",
-                "said_to_be_from": _text(meta.get("country")),
-                "targets": [_text(v) for v in (meta.get("cfr-suspected-victims") or ())][:30],
-            }
-            kept = {k: v for k, v in props.items() if v}
-            # Its number in ATT&CK stands among its other names, and is what joins the two.
-            numbers = tuple(
-                ("mitre-attack", n) for n in kept.get("aliases", ()) if re.fullmatch(r"G\d{4}", n)
-            )
-            things.append(Thing(key, "misp", "security.group", label, kept, numbers))
-            for other in {
-                r["dest-uuid"] for r in row.get("related") or () if r["type"] == "similar"
-            }:
-                links.append(
-                    Link(
-                        key=f"{key}|like|{other}",
-                        type="security.related_to",
-                        from_key=key,
-                        to_key=f"id:object:stix:intrusion-set--{other}",
-                    )
+            with rows_read.one():
+                key, label, meta = str(row["uuid"]), _text(row["value"]), row.get("meta") or {}
+                if not label:
+                    skipped["actor without a name"] += 1
+                    continue
+                refs = [r for r in meta.get("refs") or () if str(r).startswith("http")]
+                props = {
+                    "description": _text(row.get("description")),
+                    "aliases": sorted({_text(n) for n in meta.get("synonyms") or ()} - {"", label})[
+                        :40
+                    ],
+                    "url": refs[0] if refs else "",
+                    "said_to_be_from": _text(meta.get("country")),
+                    "targets": [_text(v) for v in (meta.get("cfr-suspected-victims") or ())][:30],
+                }
+                kept = {k: v for k, v in props.items() if v}
+                # Its number in ATT&CK stands among its other names, and is what joins the two.
+                numbers = tuple(
+                    ("mitre-attack", n)
+                    for n in kept.get("aliases", ())
+                    if re.fullmatch(r"G\d{4}", n)
                 )
+                things.append(Thing(key, "misp", "security.group", label, kept, numbers))
+                for other in {
+                    r["dest-uuid"] for r in row.get("related") or () if r["type"] == "similar"
+                }:
+                    links.append(
+                        Link(
+                            key=f"{key}|like|{other}",
+                            type="security.related_to",
+                            from_key=key,
+                            to_key=f"id:object:stix:intrusion-set--{other}",
+                        )
+                    )
+        rows_read.check()
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise UnreadableDataset(f"not the galaxy's list of threat actors: {exc!r}") from exc
     if not things:
@@ -755,6 +788,8 @@ _ICS_NEWEST = 150
 _ICS_FILE = re.compile(r"csaf_files/OT/white/\d{4}/(icsm?a)-(\d{2}-\d{3}-\d{2})\.json")
 _ICS_RAW = "https://raw.githubusercontent.com/cisagov/CSAF/develop/"
 _EPSS = "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
+#: Some 10 MB unpacked in 2026.
+_EPSS_BYTES = 128 * 1024 * 1024
 
 
 def gather_ics(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
@@ -772,7 +807,7 @@ def gather_ics(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
         advisories = [json.loads(raw) for raw in pool.map(lambda p: fetch(_ICS_RAW + p), paths)]
     wanted = {v.get("cve") for a in advisories for v in a.get("vulnerabilities") or ()}
     likely = {}
-    for line in gzip.decompress(fetch(_EPSS)).decode("utf-8").splitlines():
+    for line in gunzip(fetch(_EPSS), _EPSS_BYTES).decode("utf-8").splitlines():
         cve, _, rest = line.partition(",")
         if cve in wanted:
             likely[cve] = _likely(float(rest.partition(",")[0]))
@@ -792,47 +827,55 @@ def read_ics(raw: bytes) -> Release:
     latest = ""
     try:
         doc = json.loads(raw)
+        rows_read = Rows(skipped)
         for advisory in doc["advisories"]:
-            about = advisory["document"]
-            number, day = about["tracking"]["id"], about["tracking"]["initial_release_date"][:10]
-            latest = max(latest, about["tracking"]["current_release_date"][:10])
-            title = _text(about["title"])
-            products = _ics_products(advisory["product_tree"].get("branches") or ())
-            url = f"{_CISA}/news-events/ics-advisories/{number.lower()}"
-            for fault in advisory.get("vulnerabilities") or ():
-                cve = str(fault.get("cve") or "")
-                hit = {
-                    products[p]
-                    for p in (fault.get("product_status") or {}).get("known_affected") or ()
-                    if p in products
-                }
-                if not _CVE.fullmatch(cve) or not hit:
-                    skipped["weakness with no number or product"] += 1
-                    continue
-                kind = _text((fault.get("cwe") or {}).get("name"))
-                fixes = [_text(f.get("details")) for f in fault.get("remediations") or ()]
-                said = [_text(n["text"]) for n in fault.get("notes") or () if n.get("text")]
-                props = {
-                    "description": said[0] if said else "",
-                    "number": cve,
-                    "url": url,
-                    "listed_on": day,
-                    "advisory": f"{number} {title}",
-                    "action": fixes[0] if fixes else "",
-                    "likely_to_be_attacked": doc["likely"].get(cve, ""),
-                }
-                label = f"{title}: {kind or 'weakness'} ({cve})"
-                held = {k: v for k, v in props.items() if v}
-                things.setdefault(
-                    cve, Thing(cve, "cve", "security.weakness", label, held, (("cve", cve),))
+            with rows_read.one():
+                about = advisory["document"]
+                number, day = (
+                    about["tracking"]["id"],
+                    about["tracking"]["initial_release_date"][:10],
                 )
-                for vendor, product in sorted(hit):
-                    key = f"{vendor}|{product}".lower()
-                    name = product if vendor.lower() in product.lower() else f"{vendor} {product}"
-                    names = {"vendor": vendor, "product": product}
-                    things.setdefault(key, Thing(key, "cisa-ics", "product", name, names))
-                    link = f"{cve}|in|{key}"
-                    links[link] = Link(link, "security.weakness_in", cve, key)
+                latest = max(latest, about["tracking"]["current_release_date"][:10])
+                title = _text(about["title"])
+                products = _ics_products(advisory["product_tree"].get("branches") or ())
+                url = f"{_CISA}/news-events/ics-advisories/{number.lower()}"
+                for fault in advisory.get("vulnerabilities") or ():
+                    cve = str(fault.get("cve") or "")
+                    hit = {
+                        products[p]
+                        for p in (fault.get("product_status") or {}).get("known_affected") or ()
+                        if p in products
+                    }
+                    if not _CVE.fullmatch(cve) or not hit:
+                        skipped["weakness with no number or product"] += 1
+                        continue
+                    kind = _text((fault.get("cwe") or {}).get("name"))
+                    fixes = [_text(f.get("details")) for f in fault.get("remediations") or ()]
+                    said = [_text(n["text"]) for n in fault.get("notes") or () if n.get("text")]
+                    props = {
+                        "description": said[0] if said else "",
+                        "number": cve,
+                        "url": url,
+                        "listed_on": day,
+                        "advisory": f"{number} {title}",
+                        "action": fixes[0] if fixes else "",
+                        "likely_to_be_attacked": doc["likely"].get(cve, ""),
+                    }
+                    label = f"{title}: {kind or 'weakness'} ({cve})"
+                    held = {k: v for k, v in props.items() if v}
+                    things.setdefault(
+                        cve, Thing(cve, "cve", "security.weakness", label, held, (("cve", cve),))
+                    )
+                    for vendor, product in sorted(hit):
+                        key = f"{vendor}|{product}".lower()
+                        name = (
+                            product if vendor.lower() in product.lower() else f"{vendor} {product}"
+                        )
+                        names = {"vendor": vendor, "product": product}
+                        things.setdefault(key, Thing(key, "cisa-ics", "product", name, names))
+                        link = f"{cve}|in|{key}"
+                        links[link] = Link(link, "security.weakness_in", cve, key)
+        rows_read.check()
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise UnreadableDataset(f"not CISA's industrial advisories: {exc!r}") from exc
     if not things:
@@ -888,32 +931,37 @@ def read_flows(raw: bytes) -> Release:
     skipped: Counter[str] = Counter()
     latest = ""
     try:
+        rows_read = Rows(skipped)
         for path, objects in json.loads(raw).items():
-            flow = next((o for o in objects or () if o.get("id") == "flow"), None)
-            about = _fields(flow) if flow else {}
-            label = _text(about.get("name")) or path.rpartition("/")[2].removesuffix(".afb")
-            steps = [_fields(o) for o in objects or () if o.get("id") == "action"]
-            if flow is None or not steps or about.get("scope") == "attack-tree":
-                skipped["file that is not the flow of an attack"] += 1
-                continue
-            # The editor writes a date as a text, and since its third version as an object.
-            day = re.search(r"\d{4}-\d{2}-\d{2}", json.dumps(about.get("created")))
-            made = day[0] if day else ""
-            latest = max(latest, made)
-            sources = [
-                _fields({"properties": r[1]}) for r in about.get("external_references") or ()
-            ]
-            key = path.rpartition("/")[2].removesuffix(".afb").casefold()
-            props = {
-                "description": _text(about.get("description")),
-                "url": next((str(r["url"]) for r in sources if r.get("url")), ""),
-                "steps": [_text(s.get("name")) for s in steps if s.get("name")][:60],
-            }
-            kept = {k: v for k, v in props.items() if v}
-            things.append(Thing(key, "attack-flow", "security.campaign", f"{label} (flow)", kept))
-            for number in {_technique(s) for s in steps} - {""}:
-                link = f"{key}|uses|{number}"
-                links[link] = Link(link, "security.uses", key, f"number:mitre-attack:{number}")
+            with rows_read.one():
+                flow = next((o for o in objects or () if o.get("id") == "flow"), None)
+                about = _fields(flow) if flow else {}
+                label = _text(about.get("name")) or path.rpartition("/")[2].removesuffix(".afb")
+                steps = [_fields(o) for o in objects or () if o.get("id") == "action"]
+                if flow is None or not steps or about.get("scope") == "attack-tree":
+                    skipped["file that is not the flow of an attack"] += 1
+                    continue
+                # The editor writes a date as a text, and since its third version as an object.
+                day = re.search(r"\d{4}-\d{2}-\d{2}", json.dumps(about.get("created")))
+                made = day[0] if day else ""
+                latest = max(latest, made)
+                sources = [
+                    _fields({"properties": r[1]}) for r in about.get("external_references") or ()
+                ]
+                key = path.rpartition("/")[2].removesuffix(".afb").casefold()
+                props = {
+                    "description": _text(about.get("description")),
+                    "url": next((str(r["url"]) for r in sources if r.get("url")), ""),
+                    "steps": [_text(s.get("name")) for s in steps if s.get("name")][:60],
+                }
+                kept = {k: v for k, v in props.items() if v}
+                things.append(
+                    Thing(key, "attack-flow", "security.campaign", f"{label} (flow)", kept)
+                )
+                for number in {_technique(s) for s in steps} - {""}:
+                    link = f"{key}|uses|{number}"
+                    links[link] = Link(link, "security.uses", key, f"number:mitre-attack:{number}")
+        rows_read.check()
     except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         raise UnreadableDataset(f"not the corpus of attack flows: {exc!r}") from exc
     if not things:

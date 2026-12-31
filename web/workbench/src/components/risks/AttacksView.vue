@@ -370,10 +370,11 @@ onMounted(() => {
           </ol>
         </section>
 
-        <section v-if="attack.tools.length || attack.ways.length" aria-labelledby="risk-how">
+        <section v-if="attack.used.length" aria-labelledby="risk-how">
           <h3 id="risk-how" class="font-semibold text-surface-foreground">How it was done</h3>
-          <p v-if="attack.tools.length"><span class="text-muted">With:</span> {{ brief(attack.tools) }}</p>
-          <p v-if="attack.ways.length"><span class="text-muted">Methods:</span> {{ brief(attack.ways) }}</p>
+          <p v-for="group in attack.used" :key="group.kind">
+            <span class="text-muted">{{ group.kind }}:</span> {{ brief(group.names) }}
+          </p>
         </section>
       </article>
       <p v-else-if="!opening && !error" class="text-sm text-muted">Choose an event.</p>

@@ -120,10 +120,24 @@ def test_who_is_at_risk_and_how_sure_it_is(world: Connection) -> None:
     assert _risk(world, "w2") == {}
 
 
+def test_a_decision_on_a_name_is_about_the_things_written_id(world: Connection) -> None:
+    """Not about its row: an undo and a load give the thing another row, and the word must hold."""
+    got = exposure.attack(world, "object:test:camp", **ADMIN)
+    assert {r["who"]: r["target"] for r in got["at_risk"]} == {
+        "Ann": "thing:object:test:orion",
+        "Bob": "maker:sun",
+        "Dan": "thing:object:test:orion",
+        "Cat": "maker:sun",
+    }
+
+
 def test_an_attack_says_what_it_struck_how_and_what_helps(world: Connection) -> None:
     got = exposure.attack(world, "object:test:camp", **ADMIN)
     assert [s["label"] for s in got["struck"]] == ["Sun Orion"] and got["known_on"] == "2020-12"
-    assert (got["by"], got["tools"], got["ways"]) == (["Gang"], ["Worm"], ["Phish"])
+    assert got["by"] == ["Gang"] and got["used"] == [
+        {"kind": "Malware", "names": ["Worm"]},
+        {"kind": "Techniques", "names": ["Phish"]},
+    ]
     assert got["measures"] == [{"label": "Train people", "against": 1}]
     first = got["at_risk"][0]
     assert first["impact"] == "we would stop" and first["words"][0]["quote"] == "ann runs on orion"
@@ -205,7 +219,9 @@ def test_only_an_attack_is_one(world: Connection) -> None:
 def test_what_a_name_in_a_text_leads_to(named: str, product: str, level: Any) -> None:
     index = exposure.Index()
     index.add(exposure.Need("Ann", None, named, None, ()))
-    struck = exposure.Struck(1, product, "microsoft", frozenset({f"microsoft {product}".lower()}))
+    struck = exposure.Struck(
+        1, "object:test:x", product, "microsoft", frozenset({f"microsoft {product}".lower()})
+    )
     got = [(found, sure) for _need, found, sure, _target in index.at_risk(struck)]
     assert got == ([] if level is None else [level])
 
@@ -214,7 +230,7 @@ def test_a_country_is_not_the_company_named_after_it() -> None:
     index = exposure.Index()
     for name in ("Taiwan", "Taiwan Semiconductor"):
         index.add(exposure.Need(name, None, name, None, ()))
-    land = exposure.Struck(1, "Taiwan", "", frozenset({"taiwan"}), whole=True)
+    land = exposure.Struck(1, "object:test:x", "Taiwan", "", frozenset({"taiwan"}), whole=True)
     assert [n.who for n, _l, _s, _t in index.at_risk(land)] == ["Taiwan"]
 
 
@@ -231,7 +247,7 @@ def test_a_country_is_not_the_company_named_after_it() -> None:
 def test_a_maker_called_by_its_short_name(maker: str, named: str, sure: Any) -> None:
     index = exposure.Index()
     index.add(exposure.Need("Ann", None, named, None, ()))
-    struck = exposure.Struck(1, "PAN-OS", maker, frozenset({f"{maker} pan-os"}))
+    struck = exposure.Struck(1, "object:test:x", "PAN-OS", maker, frozenset({f"{maker} pan-os"}))
     got = [found for _need, _level, found, _target in index.at_risk(struck)]
     assert got == ([] if sure is None else [sure])
 
@@ -239,7 +255,9 @@ def test_a_maker_called_by_its_short_name(maker: str, named: str, sure: Any) -> 
 def test_a_name_that_is_the_makers_too_is_not_the_product() -> None:
     index = exposure.Index()
     index.add(exposure.Need("Ann", None, "Drupal", None, ()))
-    struck = exposure.Struck(1, "Drupal Drupal", "drupal", frozenset({"drupal drupal"}))
+    struck = exposure.Struck(
+        1, "object:test:x", "Drupal Drupal", "drupal", frozenset({"drupal drupal"})
+    )
     assert [(level, sure) for _n, level, sure, _t in index.at_risk(struck)] == [("maker", True)]
 
 

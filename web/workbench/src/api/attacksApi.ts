@@ -48,8 +48,8 @@ export interface Attack {
   struck: { label: string; proof: Words[] }[]
   at_risk: AtRisk[]
   by: string[]
-  tools: string[]
-  ways: string[]
+  /** What it was done with, by kind of thing as the kinds are declared. */
+  used: { kind: string; names: string[] }[]
   measures: { label: string; against: number }[]
 }
 

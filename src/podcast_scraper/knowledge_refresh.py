@@ -4,8 +4,11 @@ It fetches each source on the list (``knowledge_sources``), and those that a pub
 out (``Reader.discover``), and loads what changed. The same bytes write nothing. A file that is
 refused, older or much smaller than the one held, is reported and leaves the one held in place.
 What is loaded is shown only when an operator says so: for one dataset (``knowledge show``), or once
-for all the sources that are kept up to date, by setting ``PODCAST_KNOWLEDGE_SHOW`` to who agreed to
-them and when. What somebody decided on a dataset stands: one set to ``no`` stays hidden.
+for the sources that are kept up to date, by setting ``PODCAST_KNOWLEDGE_SHOW`` to who agreed to
+them and when. That covers the sources whose terms, as written down in the list, allow showing and
+commercial use. One whose terms are unclear or do not allow commercial use is shown only when it is
+named too, in ``PODCAST_KNOWLEDGE_SHOW_ALSO`` (names with commas between), by somebody who read its
+terms. What somebody decided on a dataset stands: one set to ``no`` stays hidden.
 
 The jobs worker has the job only when its schedule names it::
 
@@ -23,7 +26,9 @@ import os
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Mapping, Optional
+from urllib.parse import urlsplit
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.engine import Connection, Engine
 
@@ -35,29 +40,51 @@ logger = logging.getLogger(__name__)
 KIND = "knowledge"
 #: Set where an operator agreed to these sources beforehand; its value is kept as the reason.
 ENV_SHOW = "PODCAST_KNOWLEDGE_SHOW"
+#: The sources that the operator agreed to by name, although their terms hold them back.
+ENV_SHOW_ALSO = "PODCAST_KNOWLEDGE_SHOW_ALSO"
 #: A dataset's file is read whole into memory.
 MAX_BYTES = 256 * 1024 * 1024
+_CHUNK = 1024 * 1024
 
 Fetch = Callable[..., bytes]
 
 
 def fetch(url: str, headers: Optional[Mapping[str, str]] = None) -> bytes:
-    """The bytes at ``url``; :class:`UnreadableDataset` when it does not answer or is too large."""
+    """The bytes at ``url``; :class:`UnreadableDataset` when it does not answer or is too large.
+    No more than the limit is read: the answer is taken in pieces."""
     from podcast_scraper.rss.downloader import fetch_url
 
-    answer = fetch_url(url, "podcast-scraper", 120, extra_headers=dict(headers or {}) or None)
+    answer = fetch_url(
+        url, "podcast-scraper", 120, stream=True, extra_headers=dict(headers or {}) or None
+    )
     if answer is None:
         raise UnreadableDataset(f"{url} could not be fetched")
-    if len(answer.content) > MAX_BYTES:
-        raise UnreadableDataset(f"{url} is larger than {MAX_BYTES} bytes")
-    return bytes(answer.content)
+    parts, size = [], 0
+    try:
+        for part in answer.iter_bytes(chunk_size=_CHUNK):
+            size += len(part)
+            if size > MAX_BYTES:
+                raise UnreadableDataset(f"{url} is larger than {MAX_BYTES} bytes")
+            parts.append(part)
+    except (httpx.HTTPError, OSError) as exc:
+        raise UnreadableDataset(f"{url} could not be read: {type(exc).__name__}") from exc
+    finally:
+        answer.close()
+    return b"".join(parts)
+
+
+def _host(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower()
 
 
 def fetched(reader: Reader, spec: DatasetSpec, fetching: Fetch = fetch) -> bytes:
-    """A dataset's file, or its parts as one, asked for with what a private source needs."""
+    """A dataset's file, or its parts as one, asked for with what a private source needs. That is
+    sent to the source's own host only: a reader may also ask another publisher, who is not to see
+    the key."""
 
     def ask(url: str, headers: Optional[Mapping[str, str]] = None) -> bytes:
-        carried = {**spec.headers, **(headers or {})}
+        own = spec.headers if _host(url) == _host(spec.url) else {}
+        carried = {**own, **(headers or {})}
         return fetching(url, carried) if carried else fetching(url)
 
     return reader.gather(ask, spec) if reader.gather is not None else ask(spec.url)
@@ -95,22 +122,30 @@ class RefreshReport:
     failed: dict[str, str] = field(default_factory=dict)
     #: Those that this run showed for the first time.
     shown: list[str] = field(default_factory=list)
+    #: Those that stay hidden although all were agreed to, and why: each is shown by its name.
+    held_back: dict[str, str] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         """The report as plain values."""
-        return {"datasets": self.datasets, "failed": self.failed, "shown": self.shown}
+        return {
+            "datasets": self.datasets,
+            "failed": self.failed,
+            "shown": self.shown,
+            "held_back": self.held_back,
+        }
 
 
-def _wanted(fetching: Fetch, report: RefreshReport) -> dict[str, tuple[Reader, DatasetSpec]]:
-    """The datasets to look at, by ``provider/dataset`` and in the order of the list. A source that
-    is a publisher's list stands for the datasets on it, not for one itself."""
-    out: dict[str, tuple[Reader, DatasetSpec]] = {}
-    for reader, spec in known().values():
+def _wanted(fetching: Fetch, report: RefreshReport) -> dict[str, tuple[Reader, DatasetSpec, str]]:
+    """The datasets to look at, by ``provider/dataset`` and in the order of the list, each with the
+    name it is listed under. A source that is a publisher's list stands for the datasets on it, not
+    for one itself."""
+    out: dict[str, tuple[Reader, DatasetSpec, str]] = {}
+    for listed, (reader, spec) in known().items():
         name = f"{spec.provider}/{spec.dataset_id}"
         if not spec.refresh:
             continue
         if reader.discover is None:
-            out[name] = (reader, spec)
+            out[name] = (reader, spec, listed)
             continue
         try:
             found = reader.discover(fetching, spec)
@@ -119,7 +154,8 @@ def _wanted(fetching: Fetch, report: RefreshReport) -> dict[str, tuple[Reader, D
             report.failed[name] = str(exc) or type(exc).__name__
             continue
         for each in found.values():
-            out[f"{each.provider}/{each.dataset_id}"] = (reader, replace(each, show=spec.show))
+            mine = replace(each, show=spec.show, reserve=spec.reserve)
+            out[f"{each.provider}/{each.dataset_id}"] = (reader, mine, listed)
     return out
 
 
@@ -141,13 +177,18 @@ def dated(release: Release, spec: DatasetSpec) -> Release:
     return replace(release, things=tuple(things))
 
 
-def _show_agreed(conn: Connection, spec: DatasetSpec, basis: str) -> bool:
-    """Show a dataset that nobody has decided on yet. Whether it did."""
-    from podcast_scraper.db import knowledge_store as store
+def _undecided(conn: Connection, spec: DatasetSpec) -> bool:
     from podcast_scraper.db.schema import datasets as d
 
     here = (d.c.provider == spec.provider, d.c.dataset_id == spec.dataset_id)
-    if conn.execute(select(d.c.show).where(*here)).scalar_one_or_none() != "to_verify":
+    return conn.execute(select(d.c.show).where(*here)).scalar_one_or_none() == "to_verify"
+
+
+def _show_agreed(conn: Connection, spec: DatasetSpec, basis: str) -> bool:
+    """Show a dataset that nobody has decided on yet. Whether it did."""
+    from podcast_scraper.db import knowledge_store as store
+
+    if not _undecided(conn, spec):
         return False
     stated = {"licence": spec.licence, "licence_url": spec.licence_url}
     store.set_show(
@@ -175,14 +216,26 @@ def refresh(
 
     report, types = RefreshReport(), registry()
     agreed = os.environ.get(ENV_SHOW, "").strip()
-    for name, (reader, spec) in _wanted(fetching, report).items():
+    also = {n.strip() for n in os.environ.get(ENV_SHOW_ALSO, "").split(",") if n.strip()}
+    wanted = _wanted(fetching, report)
+    unknown = sorted(also - wanted.keys() - {listed for _r, _s, listed in wanted.values()})
+    if unknown:
+        report.failed[ENV_SHOW_ALSO] = f"no source is named {', '.join(unknown)}"
+    for name, (reader, spec, listed) in wanted.items():
+        by_name = bool(also & {name, listed})
         try:
             raw = fetched(reader, spec, fetching)
             release = dated(reader.read(raw), spec)
             file = store.Fetched(raw, spec.url, datetime.now(timezone.utc))
             with engine.begin() as conn:
                 done = store.load_release(conn, spec, release, file, types)
-                basis = agreed or ("agreed where the source is listed" if spec.show else "")
+                basis = "agreed where the source is listed" if spec.show else ""
+                if agreed and by_name and spec.reserve:
+                    basis = f"{agreed}; named although {spec.reserve}"
+                elif agreed and not spec.reserve:
+                    basis = agreed
+                elif agreed and not basis and _undecided(conn, spec):
+                    report.held_back[name] = spec.reserve
                 if basis and _show_agreed(conn, spec, basis):
                     report.shown.append(name)
         except Exception as exc:  # noqa: BLE001 - reported by dataset; the run then fails as one
@@ -205,6 +258,7 @@ def _run(run: JobRun) -> None:
             "loaded": sum(v == "loaded" for v in report.datasets.values()),
             "unchanged": sum(v == "unchanged" for v in report.datasets.values()),
             "failed": len(report.failed),
+            "held_back": len(report.held_back),
         }
     )
     if report.failed:

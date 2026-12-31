@@ -39,8 +39,6 @@ from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.knowledge_types import registry
 
 LEVELS = ("product", "maker", "kind")
-#: Links by which somebody depends on a thing.
-DEPENDS = ("needs", "connected_to")
 #: Words that make a company's name formal and say nothing of what it makes.
 _FORMAL = frozenset("inc corp corporation co company ltd limited llc plc gmbh ag sa group".split())
 #: Words that name no product by themselves.
@@ -95,13 +93,16 @@ class Struck:
     """A thing an attack can strike, with what it goes by."""
 
     id: int
+    #: Its written id: what a person's decision on a name is tied to, since a row's number changes
+    #: when a release is undone and loaded again.
+    key: str
     label: str
     maker: str
     #: Its own names, as ``name_key`` gives them.
     names: frozenset[str]
     makers: frozenset[int] = frozenset()
     kinds: frozenset[int] = frozenset()
-    #: A country: a name that only holds it ("Taiwan Semiconductor") is something else.
+    #: A name that only holds its name is something else (``ThingType.whole_name``).
     whole: bool = False
 
 
@@ -161,7 +162,7 @@ class Index:
             if held is None or rank < (LEVELS.index(held[1]), not held[2]):
                 found[id(need)] = row
 
-        thing, maker = f"thing:{struck.id}", f"maker:{struck.maker}"
+        thing, maker = f"thing:{struck.key}", f"maker:{struck.maker}"
         for need in self.by_thing.get(struck.id, ()):
             take(need, "product", True, thing)
         for name in struck.names:
@@ -185,16 +186,30 @@ class Index:
         return list(found.values())
 
 
-def _current(conn: Connection, types: Iterable[str]) -> list[Any]:
-    """The links of these types that shown datasets state now."""
+def _current(
+    conn: Connection,
+    types: Iterable[str],
+    *,
+    from_ids: Optional[Iterable[int]] = None,
+    to_ids: Optional[Iterable[int]] = None,
+) -> list[Any]:
+    """The links of these types that shown datasets state now; with ``from_ids`` or ``to_ids``,
+    only those that leave or reach one of them."""
     k, s, d = links, link_releases, datasets
+    where = [k.c.type.in_(list(types)), s.c.until_ordinal.is_(None), _shown(d)]
+    for column, ids in ((k.c.from_id, from_ids), (k.c.to_id, to_ids)):
+        if ids is not None:
+            wanted = sorted(set(ids))
+            if not wanted:
+                return []
+            where.append(column == func.any(wanted))
     return list(
         conn.execute(
             select(k.c.from_id, k.c.type, k.c.to_id, s.c.props)
             .select_from(
                 s.join(k, k.c.link_id == s.c.link_id).join(d, d.c.dataset_pk == s.c.dataset_pk)
             )
-            .where(k.c.type.in_(list(types)), s.c.until_ordinal.is_(None), _shown(d))
+            .where(*where)
             .order_by(k.c.link_id, s.c.dataset_pk)
         )
     )
@@ -223,7 +238,7 @@ def _index(conn: Connection, viewer: Viewer) -> Index:
         select(w.c.name_key, w.c.target, w.c.kind).where(w.c.withdrawn_at.is_(None))
     ):
         out.said[(row.name_key, row.target)] = row.kind
-    stated = [r for r in _current(conn, DEPENDS) if r.props.get("proof")]
+    stated = [r for r in _current(conn, registry().playing("depends")) if r.props.get("proof")]
     known = _labels(conn, (i for r in stated for i in (r.from_id, r.to_id)))
     for r in stated:
         who, thing = known.get(int(r.from_id)), known.get(int(r.to_id))
@@ -232,30 +247,22 @@ def _index(conn: Connection, viewer: Viewer) -> Index:
         words = tuple(p for p in r.props["proof"] if isinstance(p, dict) and p.get("quote"))
         impact = str(r.props.get("impact") or "")
         out.add(Need(who.label, who.natural_id, thing.label, int(r.to_id), words, impact))
-    offset = 0
-    while True:
-        page = item_facts_store.list_facts(
-            conn, viewer=viewer, limit=item_facts_store.MAX_LISTED, offset=offset
-        )
-        for f in page["facts"]:
-            when = (f["item"]["published_at"] or "")[:10]
-            title = f"{f['source']['title']}: {f['item']['title']}"
-            words = ({"quote": f["quote"], "document": title, "date": when, "url": ""},)
-            out.add(Need(f["from"], None, f["to"], None, words))
-        offset += len(page["facts"])
-        if not page["facts"] or offset >= page["total"]:
-            return out
+    for f in item_facts_store.shown_words(conn, viewer):
+        when = f.published_at.isoformat()[:10] if f.published_at else ""
+        title = f"{f.source_title}: {f.item_title}"
+        words = ({"quote": f.quote, "document": title, "date": when, "url": ""},)
+        out.add(Need(f.from_text, None, f.to_text, None, words))
+    return out
 
 
 def _struck(conn: Connection, ids: Iterable[int]) -> dict[int, Struck]:
-    known = _labels(conn, ids)
+    known, types = _labels(conn, ids), registry()
     makers: dict[int, set[int]] = defaultdict(set)
     kinds: dict[int, set[int]] = defaultdict(set)
-    for r in _current(conn, ("makes", "kind_of")):
-        if r.type == "makes":
-            makers[int(r.to_id)].add(int(r.from_id))
-        else:
-            kinds[int(r.from_id)].add(int(r.to_id))
+    for r in _current(conn, types.playing("makes"), to_ids=known):
+        makers[int(r.to_id)].add(int(r.from_id))
+    for r in _current(conn, types.playing("kind_of"), from_ids=known):
+        kinds[int(r.from_id)].add(int(r.to_id))
     out = {}
     for pk, row in known.items():
         vendor, product = (str(row.props.get(k) or "") for k in ("vendor", "product"))
@@ -268,12 +275,13 @@ def _struck(conn: Connection, ids: Iterable[int]) -> dict[int, Struck]:
         names.discard(maker)
         out[pk] = Struck(
             pk,
+            row.natural_id,
             row.label,
             maker,
             frozenset(names),
             frozenset(makers[pk]),
             frozenset(kinds[pk]),
-            whole=row.kind == "country",
+            whole=row.kind in types.things and types.things[row.kind].whole_name,
         )
     return out
 
@@ -362,7 +370,7 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
     if pk is None or pk not in known or known[pk]["kind"] not in _events():
         raise NoSuchAttack(natural_id)
     me = known[pk]
-    rows = [r for r in _current(conn, _strikes()) if int(r.from_id) == pk]
+    rows = _current(conn, _strikes(), from_ids=[int(pk)])
     struck = _struck(conn, {int(r.to_id) for r in rows})
     index = _index(conn, viewer)
     best: dict[tuple[str, str], dict[str, Any]] = {}
@@ -406,30 +414,26 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
 
 
 def _how(conn: Connection, pk: int) -> dict[str, Any]:
-    """Who did it, with what, and the measures that work against most of its ways, by the attack
-    datasets' own links."""
-    out = [
-        r for r in _current(conn, ("security.uses", "security.attributed_to")) if r.from_id == pk
-    ]
-    ways = {int(r.to_id) for r in out if r.type == "security.uses"}
+    """Who did it, what with, and what works against most of that, by the links that its
+    sources state and whose types say so (``LinkType.role``). What it was done with comes by kind
+    of thing, as the kinds are declared."""
+    types = registry()
+    by = {int(r.to_id) for r in _current(conn, types.playing("done_by"), from_ids=[pk])}
+    ways = {int(r.to_id) for r in _current(conn, types.playing("done_with"), from_ids=[pk])}
     against: dict[int, int] = defaultdict(int)
-    if ways:
-        for r in _current(conn, ("security.mitigates",)):
-            if int(r.to_id) in ways:
-                against[int(r.from_id)] += 1
-    known = _labels(conn, [*(int(r.to_id) for r in out), *against])
-
-    def named(ids: Iterable[int], *kinds: str) -> list[str]:
-        return sorted({known[i].label for i in ids if i in known and known[i].kind in kinds})
-
+    for r in _current(conn, types.playing("counters"), to_ids=ways):
+        against[int(r.from_id)] += 1
+    known = _labels(conn, [*by, *ways, *against])
+    used: dict[str, set[str]] = defaultdict(set)
+    for i in ways:
+        if i in known and known[i].kind in types.things:
+            used[types.things[known[i].kind].plural].add(known[i].label)
     measures = sorted(
         ((n, known[i].label) for i, n in against.items() if i in known), key=lambda m: (-m[0], m[1])
     )
-    by = [int(r.to_id) for r in out if r.type == "security.attributed_to"]
     return {
         "by": sorted({known[i].label for i in by if i in known}),
-        "tools": named(ways, "security.malware", "security.tool"),
-        "ways": named(ways, "security.technique"),
+        "used": [{"kind": kind, "names": sorted(names)} for kind, names in sorted(used.items())],
         "measures": [{"label": label, "against": n} for n, label in measures[:6]],
     }
 
