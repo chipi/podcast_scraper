@@ -209,7 +209,7 @@ looked up; the kind of interest in a place; answers that fit a place; places fro
 **Packages, so that an SBOM is watched.** The first run showed that an SBOM of packages was almost blind: 150
 of 166 components had no identifier a catalogue lists. A new source, `osv-exploited`, reads the vulnerability
 records of seven package ecosystems (Maven, PyPI, Go, NuGet, RubyGems, crates.io, Packagist) and keeps those
-about a vulnerability CISA lists as exploited: 140 vulnerabilities in 170 packages, 248 statements. A component
+about a vulnerability CISA lists as exploited: 140 vulnerabilities in 166 packages, 244 statements. A component
 is matched by its package identifier (PURL), written the one way its ecosystem compares names.
 
 | Decision | Why |
