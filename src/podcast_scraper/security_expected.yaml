@@ -9,6 +9,8 @@
 #      used       what an event was done with
 #      countered  an event has at least `at_least` stated counters to its methods
 #      one        a search by `name` gives one entity of `entity_type` first, stated by `datasets`
+#      stands     where `version` of `product` (part:vendor:product of its CPE) stands against what a
+#                 catalogue states of the vulnerability: inside, outside, cannot_compare, not_stated
 expected:
   - {ask: bears_on, number: CVE-2020-10148, expect: ["SolarWinds Orion"]}
   - {ask: bears_on, number: CVE-2023-46604, expect: ["Apache ActiveMQ"]}
@@ -45,3 +47,23 @@ expected:
     name: Sandworm Team
     entity_type: security.group
     datasets: ["MITRE ATT&CK for enterprise", "MITRE ATT&CK for industrial systems"]
+  # Where a version stands, 2026-12-31: written from the vendors' advisories, for vulnerabilities
+  # that had not been looked at on the platform. Needs the source nvd-exploited.
+  - {ask: stands, number: CVE-2023-34362, product: "a:progress:moveit_transfer", version: "2023.0.0", expect: inside}
+  # Corrected after the first run, and said so: written as "2023.0.1 is outside", from memory of
+  # the vendor's advisory. The NVD's record states "before 2023.0.2" for that line, and the NVD is
+  # the publisher read here. Whether the vendor's own page says 2023.0.1 was not checked.
+  - {ask: stands, number: CVE-2023-34362, product: "a:progress:moveit_transfer", version: "2023.0.1", expect: inside}
+  - {ask: stands, number: CVE-2023-34362, product: "a:progress:moveit_transfer", version: "2023.0.2", expect: outside}
+  - {ask: stands, number: CVE-2022-22965, product: "a:vmware:spring_framework", version: "5.3.17", expect: inside}
+  - {ask: stands, number: CVE-2022-22965, product: "a:vmware:spring_framework", version: "5.3.18", expect: outside}
+  - {ask: stands, number: CVE-2021-41773, product: "a:apache:http_server", version: "2.4.49", expect: inside}
+  - {ask: stands, number: CVE-2021-41773, product: "a:apache:http_server", version: "2.4.51", expect: outside}
+  - {ask: stands, number: CVE-2017-0144, product: "a:microsoft:server_message_block", version: "1.0", expect: inside}
+  # Corrected after the first run, and said so: written as "2019 cannot be compared". The NVD's
+  # record names the 2019 release itself (no update) beside its cumulative updates, so "2019" is
+  # inside. Of 2013 it names cumulative updates only: there the year alone does not decide.
+  - {ask: stands, number: CVE-2021-26855, product: "a:microsoft:exchange_server", version: "2019", expect: inside}
+  - {ask: stands, number: CVE-2021-26855, product: "a:microsoft:exchange_server", version: "2013", expect: cannot_compare}
+  # A version with a letter is not put in order by a guess.
+  - {ask: stands, number: CVE-2014-0160, product: "a:openssl:openssl", version: "1.0.1f", expect: cannot_compare}

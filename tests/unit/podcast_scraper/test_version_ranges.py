@@ -98,7 +98,12 @@ def test_a_condition_stays_with_the_range_it_was_stated_for() -> None:
     box = ["Acme Box"]
     both = [{**paid, "only_with": box}, {"to_excluding": "9.5", "only_with": box}]
     assert vr.conditions(both) == (box, [])
-    assert vr.conditions([paid, {"to_excluding": "9.5", "only_with": box}]) == ([], [])
+    differing = [paid, {"to_excluding": "9.5", "only_with": box}]
+    assert vr.conditions(differing) == ([], [])
+    # Then no one condition can be said, and yet none of the ranges holds without one.
+    assert vr.conditions_vary(differing) is True
+    assert vr.conditions_vary(both) is False and vr.conditions_vary([paid, BEFORE_2]) is False
+    assert vr.conditions_vary([]) is False
 
 
 def test_no_version_stated_beside_a_range_is_not_outside() -> None:
@@ -129,3 +134,23 @@ def test_a_statement_that_was_cut_short_is_never_read_as_outside() -> None:
 def test_a_fixed_version_that_another_range_states_as_affected_is_not_named() -> None:
     assert vr.fixed_in("1.0", [BEFORE_2, {"to": "3.0"}]) == []
     assert vr.fixed_in("1.0", [BEFORE_2, {"from": "2.5", "to": "3.0"}]) == ["2.0"]
+
+
+def test_an_update_limits_whatever_it_is_stated_with() -> None:
+    # "Every version, service pack 2" is not every version, and a range with an update is not
+    # the range: a version does not say which update is run.
+    for stated in ({"any": True, "update": "sp2"}, {"to_excluding": "9.0", "update": "sp2"}):
+        assert vr.stand("5.0", [stated]) == (vr.CANNOT_COMPARE, [stated])
+    assert vr.stand("9.5", [{"to_excluding": "9.0", "update": "sp2"}])[0] == vr.OUTSIDE
+    assert vr.stand("", [{"any": True, "update": "sp2"}])[0] == vr.UNKNOWN
+    assert vr.stand("5.0", [{"unstated": True, "update": "sp2"}])[0] == vr.NOT_STATED
+
+
+def test_a_fixed_version_is_named_only_when_every_range_leaves_it_outside() -> None:
+    # Another range that cannot be compared, or names an update of it, may still hold it.
+    assert vr.fixed_in("1.0", [BEFORE_2, {"from": "2.0", "to_excluding": "3.0a"}]) == []
+    assert vr.fixed_in("1.0", [BEFORE_2, {"exact": "2.0", "update": "sp1"}]) == []
+    assert vr.fixed_in("1.0", [BEFORE_2, {"unstated": True}]) == []
+    # A statement that was cut may hold it in the part that is not kept.
+    assert vr.fixed_in("1.0", [BEFORE_2], truncated=True) == []
+    assert vr.fixed_in("1.0", [BEFORE_2, {"from": "3.0", "to": "4.0"}]) == ["2.0"]

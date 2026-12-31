@@ -51,6 +51,7 @@ const mine = (asset: number, subject: string, over: Partial<Finding> = {}): Find
   every_version: false,
   only_with: [],
   only_for: [],
+  conditions_vary: false,
   truncated: false,
   path: [],
   status: null,
@@ -65,6 +66,7 @@ const held = (over: Partial<Findings> = {}): Findings => ({
   findings: [mine(1, 'a')],
   open: 1,
   outside: [{ asset: { id: 2, name: 'Broker', version: '6.2.3' }, subject_id: 'a' }],
+  reached_by: [],
   not_affected_by_version: 1,
   ...over,
 })
@@ -386,30 +388,133 @@ describe('AttacksView', () => {
     expect(view.emitted('go-assets')).toHaveLength(1)
   })
 
-  it('reaches my assets through what an event bears on, and names the step between', async () => {
-    // A campaign that goes through a vulnerability: the finding is about the vulnerability.
-    inventory.mockResolvedValue(held({ findings: [mine(1, 'object:test:orion')], outside: [] }))
-    const view = await open()
-    expect(view.get('[data-testid="attack-asset-1"]').text()).toContain(
-      'Broker 5.1 · affected by version (N-object:test:orion)',
+  it('says "not reached" of an asset that the vulnerability of an event leaves outside', async () => {
+    // A campaign that targets a vulnerability of a product I run, in a version it does not reach.
+    const storm = {
+      id: 'storm',
+      label: 'Storm',
+      entity_type: 'security.campaign',
+      number: null,
+      known_on: '2025-02-02',
+      relationship: 'targets',
+      sources: CATALOGUE,
+      through: 'flaw',
+    }
+    list.mockResolvedValue({ total: 1, attacks: [row('storm')] })
+    one.mockImplementation(async (id) => detail(id, { label: 'Storm', struck: [] }))
+    inventory.mockResolvedValue(
+      held({
+        findings: [],
+        outside: [{ asset: { id: 2, name: 'Broker', version: '6.2.3' }, subject_id: 'flaw' }],
+        reached_by: [storm],
+      }),
     )
+    const view = await open()
+    expect(view.get('[data-testid="attack-assets-outside"]').text()).toBe('Not reached, by version: Broker 6.2.3')
+    expect(view.find('[data-testid="attack-assets-none"]').exists()).toBe(false)
+    // It concerns none of my assets: it is not marked so, and is not among my own events.
+    expect(view.find('[data-testid="attack-mine-storm"]').exists()).toBe(false)
+    await view.get('[data-testid="attacks-mine"]').setValue(true)
+    await flushPromises()
+    expect(view.get('[data-testid="attacks-count"]').text()).toBe('0 events that concern your assets, latest first')
+  })
+
+  it('does not mark an event as concerning my assets beside a past day', async () => {
+    inventory.mockResolvedValue(held())
+    const view = await open()
+    expect(view.find('[data-testid="attack-mine-a"]').exists()).toBe(true)
+    await view.get('[data-testid="attacks-as-of"]').setValue('2024-06-01')
+    await flushPromises()
+    expect(view.find('[data-testid="attack-mine-a"]').exists()).toBe(false)
+  })
+
+  it('does not switch to my own events over what the person asked for meanwhile', async () => {
+    // The first list is still on its way when the person asks for every event, and the answer
+    // to that comes last.
+    type Answer = { total: number; attacks: AttackRow[] }
+    const arrive: ((answer: Answer) => void)[] = []
+    list.mockImplementation(() => new Promise<Answer>((resolve) => arrive.push(resolve)))
+    inventory.mockResolvedValue(held())
+    const view = mount(AttacksView)
+    await flushPromises()
+    await view.get('[data-testid="attacks-touching"]').setValue(false)
+    await flushPromises()
+    arrive[0]({ total: 0, attacks: [] })
+    await flushPromises()
+    arrive[1]({ total: 2, attacks: [row('a'), row('b')] })
+    await flushPromises()
+    expect((view.get('[data-testid="attacks-mine"]').element as HTMLInputElement).checked).toBe(false)
+    expect(view.get('[data-testid="attacks-count"]').text()).toBe('2 events, latest first')
+    // Nor when the catalogue could not be read at all: that is said, not papered over.
+    list.mockReset()
+    list.mockRejectedValue(new Error('HTTP 503'))
+    const failed = await open()
+    expect((failed.get('[data-testid="attacks-mine"]').element as HTMLInputElement).checked).toBe(false)
+    expect(failed.get('[role="alert"]').text()).toBe('HTTP 503')
+  })
+
+  it('lists an event that reaches my assets through what a finding is about', async () => {
+    // A campaign through two vulnerabilities, one of which two of my assets have.
+    const storm = {
+      id: 'storm',
+      label: 'Storm',
+      entity_type: 'security.campaign',
+      number: null,
+      known_on: '2025-02-02',
+      relationship: 'targets',
+      sources: CATALOGUE,
+    }
+    one.mockImplementation(async (id) => detail(id, { label: id === 'storm' ? 'Storm' : `Attack ${id}`, struck: [] }))
+    inventory.mockResolvedValue(
+      held({
+        findings: [mine(1, 'flaw'), mine(2, 'flaw'), mine(1, 'other')],
+        reached_by: [
+          { ...storm, through: 'flaw' },
+          { ...storm, through: 'other' },
+        ],
+      }),
+    )
+    const view = await open()
+    await view.get('[data-testid="attacks-mine"]').setValue(true)
+    await flushPromises()
+    expect(view.get('[data-testid="attacks-count"]').text()).toBe('3 events that concern your assets, latest first')
+    expect(view.findAll('li > button[data-testid^="attack-"]')[0].attributes('data-testid')).toBe('attack-storm')
+    // Two assets, however many of its vulnerabilities each has.
+    expect(view.get('[data-testid="attack-mine-storm"]').text()).toBe('concerns 2 of your assets')
+    expect(view.get('[data-testid="attack-storm"]').text()).toContain('Storm')
+    // Its page names my assets through what it is stated of, in the catalogue's word, and
+    // says what is not stated.
+    expect(one).toHaveBeenLastCalledWith('storm', '')
+    const first = view.get('[data-testid="attack-asset-1"]')
+    expect(first.text()).toContain('Broker 5.1 · affected by version (N-flaw)')
+    expect(first.get('[data-testid="attack-asset-via"]').text()).toBe(
+      'Storm targets N-flaw (Catalogue, version 7 (2026-12-30)). That it affects whoever has it is not stated.',
+    )
+    expect(view.findAll('[data-testid="attack-asset-via"]')).toHaveLength(3)
   })
 
   it('names an asset as not reached only when nothing of the event reaches it, and once', async () => {
-    // An event through two vulnerabilities: asset 1 is inside one and outside the other, asset 2
-    // is outside both.
-    const other = 'object:test:other'
-    one.mockImplementation(async (id) =>
-      detail(id, { struck: [...detail(id).struck, { ...detail(id).struck[0], id: other }] }),
-    )
+    // An event stated of two vulnerabilities: asset 1 is inside one and outside the other,
+    // asset 2 is outside both.
+    const through = (subject: string) => ({
+      id: 'a',
+      label: 'Attack a',
+      entity_type: 'security.campaign',
+      number: null,
+      known_on: '2025-02-02',
+      relationship: 'targets',
+      sources: CATALOGUE,
+      through: subject,
+    })
     const out = (asset: number, subject: string) => ({
       asset: { id: asset, name: 'Broker', version: `v${asset}` },
       subject_id: subject,
     })
     inventory.mockResolvedValue(
       held({
-        findings: [mine(1, 'object:test:orion', { only_for: ['enterprise'] })],
-        outside: [out(1, other), out(2, other), out(2, 'object:test:orion')],
+        findings: [mine(1, 'flaw', { only_for: ['enterprise'] })],
+        outside: [out(1, 'other'), out(2, 'other'), out(2, 'flaw')],
+        reached_by: [through('flaw'), through('other')],
       }),
     )
     const view = await open()

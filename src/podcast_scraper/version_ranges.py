@@ -31,7 +31,16 @@ def plain(version: str) -> Optional[tuple[int, ...]]:
 
 def _in_one(mine: str, stated: Mapping[str, Any]) -> str:
     """Where ``mine`` stands against one stated range: an exact version, bounds each of which is
-    included or excluded, every version, or no version at all."""
+    included or excluded, every version, or no version at all. A range stated for one update
+    (a service pack, a hotfix) never holds a version outright: a version does not say which
+    update is run."""
+    where = _by_version(mine, stated)
+    if where == INSIDE and stated.get("update"):
+        return CANNOT_COMPARE if mine.strip() else UNKNOWN
+    return where
+
+
+def _by_version(mine: str, stated: Mapping[str, Any]) -> str:
     if stated.get("any"):
         return INSIDE
     bounds = {
@@ -46,8 +55,7 @@ def _in_one(mine: str, stated: Mapping[str, Any]) -> str:
         a, b = plain(mine), plain(exact)
         same = mine.strip().lower() == exact.strip().lower() or (a is not None and a == b)
         if same:
-            # The record names one update of this version: a version does not say which is run.
-            return CANNOT_COMPARE if stated.get("update") else INSIDE
+            return INSIDE
         return CANNOT_COMPARE if a is None or b is None else OUTSIDE
     at = plain(mine)
     read = {k: plain(v) for k, v in bounds.items()}
@@ -103,12 +111,24 @@ def conditions(deciding: Sequence[Mapping[str, Any]]) -> tuple[list[str], list[s
     )
 
 
-def fixed_in(version: str, ranges: Sequence[Mapping[str, Any]]) -> list[str]:
+def conditions_vary(deciding: Sequence[Mapping[str, Any]]) -> bool:
+    """Every range that decides is stated under a condition, and they share none: no one
+    condition can be named, and it would be wrong to name none."""
+    if not deciding or any(not r.get("only_with") and not r.get("only_for") for r in deciding):
+        return False
+    return conditions(deciding) == ([], [])
+
+
+def fixed_in(
+    version: str, ranges: Sequence[Mapping[str, Any]], *, truncated: bool = False
+) -> list[str]:
     """The first fixed versions that the ranges holding ``version`` name: the end of a range that
-    is stated as excluded is the first version that is not affected. None when a range states
-    every version, and never a version that another range states as affected."""
+    is stated as excluded is the first version that is not affected. Named only when the whole
+    statement leaves it outside: none when a range states every version, when another range
+    holds it, could not be compared with it or states no version, or when the statement was cut
+    short (``truncated``)."""
     holding = [stated for stated in ranges if _in_one(version, stated) == INSIDE]
-    if any(stated.get("any") for stated in holding):
+    if truncated or any(stated.get("any") for stated in holding):
         return []
     ends = {str(stated["to_excluding"]) for stated in holding if stated.get("to_excluding")}
-    return sorted(end for end in ends if all(_in_one(end, r) != INSIDE for r in ranges))
+    return sorted(end for end in ends if all(_in_one(end, r) == OUTSIDE for r in ranges))

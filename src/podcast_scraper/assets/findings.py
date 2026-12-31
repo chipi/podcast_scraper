@@ -88,7 +88,7 @@ def _finding(
 ) -> dict[str, Any]:
     version = asset["version"]
     fixed = (
-        vr.fixed_in(version, hit["versions"])
+        vr.fixed_in(version, hit["versions"], truncated=hit["truncated"])
         if level == "affected_by_version"
         else sorted({str(r["to_excluding"]) for r in hit["versions"] if r.get("to_excluding")})
     )
@@ -122,6 +122,8 @@ def _finding(
         # What the ranges that decide are stated only together with, and only for.
         "only_with": only_with,
         "only_for": only_for,
+        # Every deciding range has a condition and they share none: the ranges say which.
+        "conditions_vary": vr.conditions_vary(deciding),
         # The source's statement was cut when it was read: more ranges than are kept.
         "truncated": hit["truncated"],
         # From what is yours to what a catalogue states, each step with who says it.
@@ -163,6 +165,18 @@ def findings(app: Connection, corpus: Connection) -> dict[str, Any]:
                 outside.append({"asset": mine, "subject_id": hit["id"]})
             else:
                 found.append(_finding(asset, entry, hit, level, deciding))
+    # The events that a catalogue states of what a finding is about, in the catalogue's own
+    # word: a campaign that "targets" a vulnerability. Named beside the finding, and no more.
+    reached = [
+        {**event, "through": subject}
+        # Of what an asset's product has, whether or not it reaches the asset's version: an
+        # event's page can then say "not reached", where it would say "not matched".
+        for subject, events in exposure.events_stated_of(
+            corpus, {f["subject"]["id"] for f in found} | {o["subject_id"] for o in outside}
+        ).items()
+        for event in events
+    ]
+    reached.sort(key=lambda r: (r["known_on"] or "", r["label"], r["through"]), reverse=True)
     found.sort(key=lambda f: f["subject"]["label"])
     found.sort(key=lambda f: f["subject"]["known_on"] or "", reverse=True)
     found.sort(key=lambda f: LEVELS.index(f["level"]))
@@ -182,5 +196,6 @@ def findings(app: Connection, corpus: Connection) -> dict[str, Any]:
         "findings": found,
         "open": sum((f["status"] or {}).get("status") in OPEN for f in found),
         "outside": outside,
+        "reached_by": reached,
         "not_affected_by_version": len(outside),
     }

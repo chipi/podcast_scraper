@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Optional, Sequence
 from urllib.parse import quote
 
+from podcast_scraper import cpe_names
 from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
@@ -737,6 +738,7 @@ MAX_RANGES = 400
 MAX_STATED_BYTES = 12_000
 #: The most names kept of what a product is affected only together with.
 MAX_ONLY_WITH = 12
+_TOO_MANY_NAMES = f"names a product is stated together with, beyond {MAX_ONLY_WITH}"
 
 
 def gather_nvd(ask: Callable[..., bytes], spec: DatasetSpec) -> bytes:
@@ -764,47 +766,78 @@ def _cpe_words(vendor: str, product: str) -> str:
     return name if maker.lower() in name.lower() else f"{maker} {name}"
 
 
-_CPE_FIELD_END = re.compile(r"(?<!\\):")
-_CPE_NO_VALUE = ("*", "-", "")
-
-
-def _cpe_fields(criteria: Any) -> list[str]:
-    """The fields of a CPE name, by position. A colon that is part of a value is escaped."""
-    fields = _CPE_FIELD_END.split(str(criteria))
-    return fields + ["*"] * (13 - len(fields))
-
-
 def _nvd_range(match: Mapping[str, Any], fields: Sequence[str]) -> dict[str, Any]:
     """One affected range as the record states it: bounds, each included or excluded; one exact
-    version, with its update when the record names one; every version ("*"); or no version at
-    all ("-"). With it, the edition or platform the record states it for."""
+    version; every version ("*"); or no version at all ("-"). With it, what the record states it
+    for: the update, and the edition, language or platform."""
     names = {
         "versionStartIncluding": "from",
         "versionStartExcluding": "from_excluding",
         "versionEndIncluding": "to",
         "versionEndExcluding": "to_excluding",
     }
-    found = {
+    said: dict[str, Any] = {
         ours: str(match[theirs]).replace("\\", "")
         for theirs, ours in names.items()
         if match.get(theirs)
     }
-    said: dict[str, Any] = dict(found)
-    version, update = fields[5], fields[6]
+    version, update = fields[cpe_names.VERSION], fields[cpe_names.UPDATE]
     if not said:
         if version == "*":
             said = {"any": True}
-        elif version in _CPE_NO_VALUE:
+        elif version in cpe_names.NO_VALUE:
             said = {"unstated": True}
         else:
             said = {"exact": version.replace("\\", "")}
-            if update not in _CPE_NO_VALUE:
-                said["update"] = update.replace("\\", "").replace("_", " ")
-    # Edition, software edition, target software and target hardware, where the record has them.
-    only_for = [fields[i] for i in (7, 9, 10, 11) if fields[i] not in _CPE_NO_VALUE]
+    if update not in cpe_names.NO_VALUE:
+        # Whatever it is stated with: "every version, service pack 2" is not every version.
+        said["update"] = cpe_names.words(update)
+    only_for = [fields[i] for i in cpe_names.QUALIFIERS if fields[i] not in cpe_names.NO_VALUE]
     if only_for:
-        said["only_for"] = ", ".join(f.replace("\\", "").replace("_", " ") for f in only_for)
+        said["only_for"] = ", ".join(cpe_names.words(f) for f in only_for)
     return said
+
+
+def _beside(
+    nodes: Sequence[Sequence[Mapping[str, Any]]], at: int, skipped: Counter[str]
+) -> list[str]:
+    """The products that the node ``at`` of an "AND" configuration is stated together with:
+    those of its other nodes, vulnerable themselves or not. A record that names firmware on
+    certain hardware, or one program on a system where both are at fault, says of each side
+    that it holds together with the other."""
+    others = [
+        cpe_names.fields(m["criteria"]) for n, node in enumerate(nodes) if n != at for m in node
+    ]
+    names = sorted({_cpe_words(f[cpe_names.VENDOR], f[cpe_names.PRODUCT]) for f in others})
+    more = len(names) - MAX_ONLY_WITH
+    if more > 0:
+        # Said, so that whoever runs one that is left out does not read the list as whole.
+        skipped[_TOO_MANY_NAMES] += more
+        names = names[:MAX_ONLY_WITH] + [f"and {more} more"]
+    return names
+
+
+def _fitted(
+    ranges: list[dict[str, Any]], names: list[list[str]], skipped: Counter[str], cut: bool
+) -> dict[str, Any]:
+    """What a statement says, small enough to be stored: its ranges, and once each the names
+    that ranges are stated together with. Cut from the end until it fits, and marked so (as it
+    is when ``cut`` says ranges were left out before). The store refuses a larger statement
+    whole, and a statement that is not there reads as "nothing known"."""
+    while True:
+        used = sorted({r["with"] for r in ranges if "with" in r})
+        said: dict[str, Any] = {
+            "versions": [{**r, "with": used.index(r["with"])} if "with" in r else r for r in ranges]
+        }
+        if used:
+            said["only_with"] = [names[i] for i in used]
+        if cut:
+            said["truncated"] = True
+        if not ranges or len(json.dumps(said)) <= MAX_STATED_BYTES:
+            return said
+        kept = len(ranges) * 3 // 4
+        skipped["version ranges cut to fit one statement"] += len(ranges) - kept
+        ranges, cut = ranges[:kept], True
 
 
 def read_nvd(raw: bytes) -> Release:
@@ -853,18 +886,16 @@ def read_nvd(raw: bytes) -> Release:
             )
             matches = []
             for conf in record.get("configurations") or []:
-                held = [m for node in conf.get("nodes") or [] for m in node.get("cpeMatch") or []]
-                beside: set[str] = set()
-                if str(conf.get("operator") or "").upper() == "AND":
-                    for other in held:
-                        if not other.get("vulnerable"):
-                            maker, made = _cpe_fields(other["criteria"])[3:5]
-                            beside.add(_cpe_words(maker, made))
-                matches += [(m, beside) for m in held if m.get("vulnerable")]
+                nodes = [node.get("cpeMatch") or [] for node in conf.get("nodes") or []]
+                together = str(conf.get("operator") or "").upper() == "AND"
+                for at, held in enumerate(nodes):
+                    vulnerable = [m for m in held if m.get("vulnerable")]
+                    beside = _beside(nodes, at, skipped) if together and vulnerable else []
+                    matches += [(m, beside) for m in vulnerable]
             if not matches:
                 skipped["record that names no product"] += 1
             for match, beside in matches:
-                fields = _cpe_fields(match["criteria"])
+                fields = cpe_names.fields(match["criteria"])
                 part, vendor, product = fields[2:5]
                 key = f"{part}:{vendor}:{product}"
                 if key not in things:
@@ -887,10 +918,9 @@ def read_nvd(raw: bytes) -> Release:
                 one = _nvd_range(match, fields)
                 if beside:
                     # Kept once for the statement: many ranges are named with the same others.
-                    names = sorted(beside)[:MAX_ONLY_WITH]
-                    if names not in found["with"]:
-                        found["with"].append(names)
-                    one["with"] = found["with"].index(names)
+                    if beside not in found["with"]:
+                        found["with"].append(beside)
+                    one["with"] = found["with"].index(beside)
                 if one not in found["versions"]:
                     found["versions"].append(one)
     rows_read.check()
@@ -904,17 +934,8 @@ def read_nvd(raw: bytes) -> Release:
                 len(ranges) - MAX_RANGES
             )
             ranges = ranges[:MAX_RANGES]
-        said: dict[str, Any] = {"versions": ranges}
-        if found["with"]:
-            said["only_with"] = found["with"]
         # Whoever holds a version against a cut statement must not read "outside" from it.
-        if len(ranges) < len(found["versions"]):
-            said["truncated"] = True
-        while ranges and len(json.dumps(said)) > MAX_STATED_BYTES:
-            kept = len(ranges) * 3 // 4
-            skipped["version ranges cut to fit one statement"] += len(ranges) - kept
-            ranges = said["versions"] = ranges[:kept]
-            said["truncated"] = True
+        said = _fitted(ranges, found["with"], skipped, cut=len(ranges) < len(found["versions"]))
         links.append(
             Relationship(
                 key=key,

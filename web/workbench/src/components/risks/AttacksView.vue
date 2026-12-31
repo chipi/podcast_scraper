@@ -37,7 +37,11 @@ const lists = new StaleGeneration()
 const details = new StaleGeneration()
 
 /** Another day: the list is read again, and the event that is open when the list still has it. */
+/** The person has not asked for anything yet: only then may the page choose a list itself. */
+let untouched = true
+
 function onDay(): void {
+  untouched = false
   // The inventory is as it is now, so its own list is not offered beside a past day.
   mineOnly.value = false
   void load(false, true)
@@ -70,7 +74,7 @@ async function readInventory(): Promise<void> {
     const got = await fetchFindings()
     // Read only when it is an inventory: anything else must not take the event page down.
     const whole = Array.isArray(got?.assets) && Array.isArray(got.findings)
-    inventory.value = whole ? { ...got, outside: got.outside ?? [] } : null
+    inventory.value = whole ? { ...got, outside: got.outside ?? [], reached_by: got.reached_by ?? [] } : null
   } catch {
     // The inventory is a feature of its own: without it this page says what it always said.
     inventory.value = null
@@ -83,24 +87,38 @@ async function readInventory(): Promise<void> {
   }
 }
 
-/** The findings of my assets, by the event or condition each is about. */
+/**
+ * The findings of my assets, by the event each concerns: the event or condition a finding is
+ * about, and every event that a catalogue says goes through that.
+ */
 const mineBy = computed(() => {
   const by = new Map<string, Finding[]>()
-  for (const f of inventory.value?.findings ?? []) by.set(f.subject.id, [...(by.get(f.subject.id) ?? []), f])
+  const add = (id: string, found: Finding[]) => {
+    // An event stated of what leaves all my assets outside concerns none of them.
+    if (found.length) by.set(id, [...new Set([...(by.get(id) ?? []), ...found])])
+  }
+  for (const f of inventory.value?.findings ?? []) add(f.subject.id, [f])
+  for (const r of inventory.value?.reached_by ?? []) {
+    add(r.id, (inventory.value?.findings ?? []).filter((f) => f.subject.id === r.through))
+  }
   return by
 })
 
 /** The events that concern my assets, the latest first, in the shape of the list's rows. */
 const mineRows = computed<AttackRow[]>(() => {
   const wanted = q.value.trim().toLowerCase()
-  return [...mineBy.value.values()]
-    .map((found) => ({
-      id: found[0].subject.id,
-      label: found[0].subject.label,
-      entity_type: found[0].subject.entity_type,
-      number: found[0].subject.number,
-      known_on: found[0].subject.known_on,
-      struck: [...new Set(found.map((f) => f.matched.label))],
+  const direct = (inventory.value?.findings ?? []).map((f) => f.subject)
+  const through = inventory.value?.reached_by ?? []
+  const events = new Map([...through, ...direct].map((e) => [e.id, e]))
+  return [...events.values()]
+    .filter((e) => mineBy.value.has(e.id))
+    .map((e) => ({
+      id: e.id,
+      label: e.label,
+      entity_type: e.entity_type,
+      number: e.number,
+      known_on: e.known_on,
+      struck: [...new Set((mineBy.value.get(e.id) ?? []).map((f) => f.matched.label))],
       at_risk: 0,
       maybe: 0,
     }))
@@ -115,7 +133,9 @@ const concerned = computed(() => {
   const mine = inventory.value
   // The inventory is as it is now: beside a past day it would mix two times.
   if (!of || !mine || of.as_of) return null
-  const ids = new Set([of.id, ...of.struck.map((s) => s.id)])
+  // What a catalogue states this event of, in its own word: "targets" a vulnerability.
+  const via = new Map(mine.reached_by.filter((r) => r.id === of.id).map((r) => [r.through, r]))
+  const ids = new Set([of.id, ...via.keys()])
   const findings = mine.findings.filter((f) => ids.has(f.subject.id))
   // An asset is "not reached" only when nothing of this event reaches it, and is named once.
   const reached = new Set(findings.map((f) => f.asset.id))
@@ -125,6 +145,7 @@ const concerned = computed(() => {
     return true
   })
   return {
+    via,
     findings,
     outside,
     assets: mine.assets.length,
@@ -133,11 +154,18 @@ const concerned = computed(() => {
 })
 
 function find(): void {
+  untouched = false
   // My own events are filtered as the words are typed: only the catalogue's list is asked for.
   if (!mineOnly.value) void load()
 }
 
+function onTouching(): void {
+  untouched = false
+  void load()
+}
+
 function onMine(): void {
+  untouched = false
   if (!mineOnly.value) return void load()
   const first = mineRows.value[0]
   if (first && !mineRows.value.some((r) => r.id === chosen.value)) void open(first.id)
@@ -325,9 +353,10 @@ onMounted(() => {
   void Promise.all([load(), readInventory()]).then(() => {
     // No source names anybody at risk, and events concern my own assets: open on those,
     // not on an empty list.
-    if (!rows.value.length && mineRows.value.length && !asOf.value) {
+    if (untouched && !error.value && !rows.value.length && mineRows.value.length) {
       mineOnly.value = true
-      onMine()
+      const first = mineRows.value[0]
+      if (first) void open(first.id)
     }
   })
   // The names of the kinds come with the declared types.
@@ -350,7 +379,7 @@ onMounted(() => {
         <button type="submit" class="rounded border border-border px-2 py-1 hover:bg-overlay">Find</button>
       </form>
       <label class="flex items-center gap-2 text-xs text-muted">
-        <input v-model="touching" type="checkbox" data-testid="attacks-touching" @change="load()">
+        <input v-model="touching" type="checkbox" data-testid="attacks-touching" @change="onTouching()">
         Only where someone may be at risk
       </label>
       <label v-if="inventory?.assets.length && !asOf" class="flex items-center gap-2 text-xs text-muted">
@@ -386,7 +415,7 @@ onMounted(() => {
             <span class="block text-xs text-muted">{{ [knowledge.kindLabel(r.entity_type), r.known_on, r.number].filter(Boolean).join(' · ') }}</span>
             <span class="block text-xs" :class="r.at_risk ? 'text-danger' : 'text-muted'">{{ count(r) }}</span>
             <span
-              v-if="mineBy.get(r.id)"
+              v-if="!asOf && mineBy.get(r.id)"
               class="block text-xs font-medium text-danger"
               :data-testid="`attack-mine-${r.id}`"
               >concerns {{ new Set(mineBy.get(r.id)?.map((f) => f.asset.id)).size }} of your assets</span
@@ -465,6 +494,11 @@ onMounted(() => {
                   <span class="text-muted"> · </span>{{ LEVEL[f.level]
                   }}<template v-if="f.subject.id !== attack.id"> ({{ f.subject.number || f.subject.label }})</template>
                 </p>
+                <p v-if="concerned.via.get(f.subject.id)" class="text-xs text-muted" data-testid="attack-asset-via">
+                  {{ attack.label }} {{ concerned.via.get(f.subject.id)?.relationship }}
+                  {{ f.subject.number || f.subject.label }} ({{ said(concerned.via.get(f.subject.id)?.sources ?? []) }}).
+                  That it affects whoever has it is not stated.
+                </p>
                 <p v-if="f.fixed_in.length" class="text-xs">
                   <span class="font-medium text-surface-foreground">{{
                     f.level === 'affected_by_version' ? 'First version not affected:' : 'The stated ranges end before:'
@@ -476,6 +510,9 @@ onMounted(() => {
                 </p>
                 <p v-if="f.only_for.length" class="text-xs text-muted">
                   The source states this only for: {{ f.only_for.join(', ') }}
+                </p>
+                <p v-if="f.conditions_vary" class="text-xs text-muted" data-testid="attack-asset-conditions-vary">
+                  The source states this under conditions that differ from range to range: My assets shows them.
                 </p>
                 <p class="text-xs text-muted">
                   Watched as {{ f.matched.label }} ({{ f.matched.how === 'picked' ? 'picked' : 'by its identifier'

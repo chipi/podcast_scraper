@@ -63,9 +63,14 @@ Other events, to see the edges: CVE-2022-0543 says of Redis 7.2.4 "the source st
 "compare the version by hand", because the record names "2020.2.1 hotfix1", and of Orion 2023.4 "not reached";
 CVE-2024-3400 (PAN-OS) says "None of the assets you recorded is matched to what this event bears on".
 
-Not walked on real data: an event that reaches an asset through another entity (a campaign through a
-vulnerability). The three campaigns that name a vulnerability name ones in products the examples do not hold;
-a component test covers the join.
+**A campaign that "targets" a vulnerability.** In the ontology "targets" is not a relationship from an event to
+what it bears on, so a campaign's page never led to a product through a vulnerability. Nothing of the ontology
+was changed for it. The page shows the two statements as they are, each with its source, and says what is not
+stated. Walked on real data with two Microsoft Office assets added: the page of the campaign "admin@338" says
+"Microsoft Office 2010 · affected by version (CVE-2012-0158)", "admin@338 targets CVE-2012-0158 (Example
+report: Poison Ivy …). That it affects whoever has it is not stated", "only for: x86", and "Not reached, by
+version: Microsoft Office 2019". Whether "an event exploits a condition" should be a core relationship, and
+part of the exposure rule, is a question for the design.
 
 **What the MVP showed that the RFC did not say:**
 
@@ -75,21 +80,43 @@ a component test covers the join.
   small example's 25 findings are of this kind.
 - **A record's conditions belong to each range, not to the product.** The first run in a browser on the real
   data showed a Redis vulnerability as "affected by version" that is a fault of one system's package: the reader
-  had taken a version written `-` (none stated) for "every version" (`*`), for 41% of all statements. An
-  independent review then found four more of the same kind, each a way to say more or less than the record:
-  a condition of one range spread over the others, or dropped; "no version stated" lost beside a real range,
-  which read as "not reached"; the update of a version dropped ("2019.4 hotfix5" read as "2019.4"); the edition
-  dropped ("for the enterprise edition"); and a statement cut at 400 ranges read as "not reached" for a version
-  in the part that was cut. The cause was one: what the record says beside the bounds was flattened onto the
-  product. Now every stated range keeps its own: every version, no version, the update, the edition or
-  platform, and what the product is named only together with. Measured on the 11,942 statements (34,051
-  ranges): 110 state every version; 4,838 state no version for some range, 296 of them beside a real range;
-  4,723 hold only together with something else, and 17 more for some ranges only; 774 name an update of a
-  version; 1,296 name an edition or platform; 4 are cut short and say so.
+  had taken a version written `-` (none stated) for "every version" (`*`), for 41% of all statements. Two
+  independent reviews, and one more look at a real record, then found more of the same kind, each a way to say
+  more or less than the record: a condition of one range spread over the others, or dropped; "no version
+  stated" lost beside a real range, which read as "not reached"; the update of a version dropped ("2019.4
+  hotfix5" read as "2019.4", and "every version, service pack 4" read as "every version"); the edition and
+  the language dropped; a statement cut at 400 ranges read as "not reached" for a version in the part that was
+  cut; a list of "only together with" cut at twelve names with no word of it; and two products that the record
+  names as both at fault, and only together (DirectX on Windows), each read as at fault alone. The cause was
+  one: what the record says beside the bounds was flattened onto the product. Now every stated range keeps
+  its own: every version, no version, the update, the edition, language or platform, and what the product is
+  named only together with (the other side of the record's "AND", vulnerable itself or not). Measured on the
+  11,942 statements (34,679 ranges): 115 ranges state every version; 5,250 state no version; 10,916 name an
+  update; 3,185 an edition, language or platform; 7,491 hold only together with something else, and for 1,688
+  of them the names beyond twelve are counted ("and 22 more"); 4 statements are cut short and say so. The
+  NVD's "AND" comes in one shape in this set: two nodes, in 2 of 5,015 with both sides at fault, never nested
+  or negated.
+- **The reading is held against the records, read a second time and another way.** A test reads the records
+  without the reader's code and compares the whole answer, range by range. On the real set, 11,938 statements
+  are the same as the records and the 4 that are cut keep only what the record has. The second reading is by
+  the same author, so it shares his understanding of the format: it catches what is merged, moved or left out,
+  not a wrong idea of what a field means.
 - **"Outside" is the last answer, never a default.** A wrong "not reached" hides a finding. A version is "not
   reached" only when every stated range could be compared and none holds it. Anything else is a finding: "check
   by hand" (a form that is not ordered by a guess, an update the version does not tell, a statement that was
   cut) or "versions not stated".
+  The same holds on the asset's side: an identifier that names a release candidate or a service pack keeps it
+  in the version ("1.0 rc1"), so it is not compared as the plain release. And a fixed version is named only
+  when the whole statement leaves it outside: none when another range holds it, cannot be compared with it,
+  states no version, or the statement was cut. On the two examples, 20 of 33 "affected" findings name one.
+- **Two people at once.** Two files added at the same moment doubled the inventory, and two answers to one
+  finding made one of them fail. Every change to the inventory now waits for the one before it (one lock: one
+  inventory, few writers), and an asset that is there already is not added again.
+- **The check on real data.** `knowledge expect` can ask where a version stands. Nine rows were written from
+  the vendors' advisories for vulnerabilities that had not been looked at; two failed, and both were the
+  expectation: the NVD states "before 2023.0.2" for MOVEit Transfer where the vendor's fix was remembered as
+  2023.0.1 (not checked on the vendor's page), and it names Exchange 2019 itself beside its cumulative updates.
+  The rows say what was corrected and why. 33 of 33 hold.
 - **The store refuses a statement over 16,384 bytes whole.** With a condition on every range, 11 statements
   grew past that and were dropped at the load, which reads as "nothing known". The names a product is stated
   together with are now kept once per statement, and a statement that is still too large is cut and marked,

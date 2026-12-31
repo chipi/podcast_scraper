@@ -16,6 +16,7 @@ from typing import Any, Callable, Optional
 import yaml
 from sqlalchemy.engine import Connection
 
+from podcast_scraper import version_ranges
 from podcast_scraper.db import exposure, knowledge
 from podcast_scraper.db.viewer import Viewer
 
@@ -96,12 +97,26 @@ def _one(conn: Connection, row: dict[str, Any]) -> tuple[bool, Any]:
     return len(exact) == 1 and set(row["datasets"]) <= set(exact[0]["datasets"]), seen
 
 
+def _stands(conn: Connection, row: dict[str, Any]) -> tuple[bool, Any]:
+    """Where a version of a product stands against what a catalogue states of a vulnerability:
+    ``product`` is the part, vendor and product of its identifier (``a:apache:activemq``)."""
+    number, version, expect = str(row["number"]), str(row["version"]), str(row["expect"])
+    product = f"object:cpe:{row['product']}"
+    hits = exposure.bearing_on(conn, [product]).get(product, [])
+    hit = next((h for h in hits if h["number"] == number), None)
+    if hit is None:
+        return False, "no shown catalogue states it of this product"
+    where, _ = version_ranges.stand(version, hit["versions"], truncated=hit["truncated"])
+    return where == expect, where
+
+
 _ASKS: dict[str, Callable[[Connection, dict[str, Any]], tuple[bool, Any]]] = {
     "bears_on": _bears_on,
     "behind": _behind,
     "used": _used,
     "countered": _countered,
     "one": _one,
+    "stands": _stands,
 }
 
 

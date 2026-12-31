@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -20,8 +21,13 @@ def test_each_vulnerability_names_its_products_by_identifier_with_the_affected_v
     got = sk.read_nvd(CUT.read_bytes())
     assert (got.version, dict(got.skipped)) == ("2026-12-31", {})
     by_key = {e.key: e for e in got.entities}
-    assert sum(e.entity_type == "security.weakness" for e in got.entities) == 28
-    assert sum(e.entity_type == "product" for e in got.entities) == 8
+    assert sum(e.entity_type == "security.weakness" for e in got.entities) == 34
+    assert {e.props["vendor"] for e in got.entities if e.entity_type == "product"} >= {
+        "apache",
+        "citrix",
+        "redis",
+        "jenkins",
+    }
     broker = by_key["a:apache:activemq"]
     assert (broker.natural_id, broker.label) == ("object:cpe:a:apache:activemq", "Apache Activemq")
     assert broker.identifiers == (("cpe", "cpe:2.3:a:apache:activemq"),)
@@ -55,6 +61,106 @@ def test_each_vulnerability_names_its_products_by_identifier_with_the_affected_v
     ]
     odd = stated["CVE-2022-27518|in|o:citrix:application_delivery_controller_firmware"]
     assert {"from": "13.0", "to_excluding": "13.0-58.32"} in odd.props["versions"]
+
+
+_FIELD_END = re.compile(r"(?<!\\):")
+_BOUNDS = {
+    "versionStartIncluding": "from",
+    "versionStartExcluding": "from_excluding",
+    "versionEndIncluding": "to",
+    "versionEndExcluding": "to_excluding",
+}
+
+
+def _plain(text: str) -> str:
+    return text.replace("\\", "").replace("_", " ")
+
+
+def _name(vendor: str, product: str) -> str:
+    made = " ".join(w.capitalize() for w in _plain(product).split())
+    maker = " ".join(w.capitalize() for w in _plain(vendor).split())
+    return made if maker.lower() in made.lower() else f"{maker} {made}"
+
+
+def _stated_by_the_records(raw: bytes) -> dict[str, set[str]]:
+    """What each record states of each product, read here a second time and another way: every
+    vulnerable match with its own bounds or version, update, edition, language and the products
+    it is named only together with. The reader's answer is held against this, whole."""
+    out: dict[str, set[str]] = {}
+    for row in json.loads(raw)["vulnerabilities"]:
+        for conf in row["cve"]["configurations"]:
+            nodes = [node["cpeMatch"] for node in conf["nodes"]]
+            together = (conf.get("operator") or "") == "AND"
+            for at, node in enumerate(nodes):
+                # "AND": what is in one node, together with what is in the others.
+                rest = [m for n, other in enumerate(nodes) if n != at for m in other]
+                others = [_FIELD_END.split(m["criteria"]) for m in rest] if together else []
+                beside = sorted({_name(f[3], f[4]) for f in others})
+                for m in (m for m in node if m["vulnerable"]):
+                    _one_match(out, row["cve"]["id"], m, beside)
+    return out
+
+
+def _one_match(out: dict[str, set[str]], cve: str, m: dict[str, Any], beside: list[str]) -> None:
+    f = _FIELD_END.split(m["criteria"])
+    # A bound is written with the same escapes as a name's fields.
+    said: dict[str, Any] = {
+        ours: m[theirs].replace("\\", "") for theirs, ours in _BOUNDS.items() if theirs in m
+    }
+    if not said:
+        word = {"*": "any", "-": "unstated"}.get(f[5])
+        said = {word: True} if word else {"exact": f[5].replace("\\", "")}
+    if f[6] not in ("*", "-"):
+        said["update"] = _plain(f[6])
+    only_for = [_plain(f[i]) for i in (7, 8, 9, 10, 11, 12) if f[i] not in ("*", "-")]
+    if only_for:
+        said["only_for"] = ", ".join(only_for)
+    if beside:
+        said["only_with"] = beside
+    out.setdefault(f"{cve}|in|{f[2]}:{f[3]}:{f[4]}", set()).add(json.dumps(said, sort_keys=True))
+
+
+def test_every_vulnerable_match_of_a_record_is_one_range_of_the_reading_as_it_was_stated() -> None:
+    """Nothing of a record is merged away, left out, or moved from one range to another."""
+    raw = CUT.read_bytes()
+    expected = _stated_by_the_records(raw)
+    got = {}
+    for stated in sk.read_nvd(raw).relationships:
+        assert not stated.props.get("truncated")
+        names = stated.props.get("only_with") or []
+        got[stated.key] = {
+            json.dumps(
+                {
+                    **{k: v for k, v in one.items() if k != "with"},
+                    **({"only_with": names[one["with"]]} if "with" in one else {}),
+                },
+                sort_keys=True,
+            )
+            for one in stated.props["versions"]
+        }
+    assert got == expected
+    # The six records kept for their form, each by what it must not lose.
+    said = {k: [json.loads(one) for one in sorted(v)] for k, v in got.items()}
+    on_two = ["Canonical Ubuntu Linux", "Debian Linux"]
+    assert said["CVE-2022-0543|in|a:redis:redis"] == [{"only_with": on_two, "unstated": True}]
+    mixed = said["CVE-2018-0172|in|o:cisco:ios"]
+    assert {"unstated": True} in mixed and any("only_with" in one for one in mixed)
+    assert {"unstated": True, "update": "sp2"} in said["CVE-2004-0210|in|o:microsoft:windows_2000"]
+    # Two products that are both vulnerable, and only together: each names the other.
+    (windows,) = said["CVE-2009-1537|in|o:microsoft:windows_2000"]
+    assert (windows["any"], windows["update"], windows["only_with"]) == (
+        True,
+        "sp4",
+        ["Microsoft Directx"],
+    )
+    assert all(
+        "Microsoft Windows 2000" in one["only_with"]
+        for one in said["CVE-2009-1537|in|a:microsoft:directx"]
+    )
+    assert "CVE-2019-1003030|in|a:jenkins:pipeline\\:_groovy" in said
+    assert {"exact": "sp3", "only_for": "ja"} in said[
+        "CVE-2014-4077|in|a:microsoft:office_2007_ime"
+    ]
 
 
 def _record(cve: str, *matches: dict[str, Any]) -> dict[str, Any]:
@@ -197,6 +303,40 @@ def test_a_statement_too_large_to_store_is_cut_and_says_so_and_is_never_dropped(
     # The names it is stated together with are kept once, however many ranges point at them.
     assert one.props["only_with"] == [["Microsoft Windows"]]
     assert {r["with"] for r in one.props["versions"]} == {0}
+
+
+def _beside(count: int, tag: str = "") -> list[dict[str, Any]]:
+    """``count`` other products a product is named together with, none of them vulnerable."""
+    return [
+        {"vulnerable": False, "criteria": f"cpe:2.3:h:acme:box{tag}_{n:02}:*:*:*:*:*:*:*:*"}
+        for n in range(count)
+    ]
+
+
+def test_more_names_than_are_kept_are_counted_and_not_dropped_in_silence() -> None:
+    gate = {"vulnerable": True, "criteria": "cpe:2.3:o:acme:gate_os:*:*:*:*:*:*:*:*"}
+    got = sk.read_nvd(_answer(_together("CVE-2026-0001", [gate], _beside(20))))
+    (names,) = got.relationships[0].props["only_with"]
+    # Whoever runs the thirteenth must not read that the list is whole.
+    assert len(names) == sk.MAX_ONLY_WITH + 1 and names[-1] == "and 8 more"
+    assert got.skipped["names a product is stated together with, beyond 12"] == 8
+
+
+def test_a_statement_whose_conditions_alone_are_too_large_is_still_there() -> None:
+    # Sixty configurations, each naming the product together with twelve others: no range is
+    # left to cut, and the statement must not be lost to the store's limit.
+    gate = {"vulnerable": True, "criteria": "cpe:2.3:o:acme:gate_os:*:*:*:*:*:*:*:*"}
+    record = _together("CVE-2026-0001", [gate], _beside(12, "a" * 30))
+    for n in range(1, 60):
+        more = _together("x", [gate], _beside(12, f"{n:02}" + "b" * 30))
+        record["cve"]["configurations"] += more["cve"]["configurations"]
+    got = sk.read_nvd(_answer(record))
+    (one,) = got.relationships
+    assert len(json.dumps(one.props)) <= sk.MAX_STATED_BYTES
+    assert one.props["truncated"] is True
+    # What is kept still points at names that are kept.
+    names = one.props.get("only_with") or []
+    assert all(r["with"] < len(names) for r in one.props["versions"] if "with" in r)
 
 
 def test_the_answer_is_asked_for_page_by_page_until_it_is_whole() -> None:

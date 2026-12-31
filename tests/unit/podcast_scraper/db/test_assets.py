@@ -232,6 +232,101 @@ def test_an_event_can_be_asked_which_assets_it_concerns_and_which_it_does_not_re
     assert found["not_affected_by_version"] == 4
 
 
+def test_an_event_that_reaches_an_asset_through_a_vulnerability_is_named_with_it(
+    app: Connection, corpus: Connection
+) -> None:
+    """A campaign that another catalogue says goes through a vulnerability: the finding is about
+    the vulnerability, and the campaign is named as what reaches the asset through it, so a list
+    of the events that concern my assets can hold the campaign too."""
+    from datetime import datetime, timezone
+
+    from podcast_scraper.knowledge_data import Entity, Relationship, Release
+
+    campaign = Entity("storm", "test", "security.campaign", "Storm", {"last_seen": "2024-03-05"})
+    through = Relationship("storm|cve", "security.targets", "storm", "id:object:cve:CVE-2023-46604")
+    # A way of doing things is not an event: it is not something that reaches an asset.
+    way = Entity("phish", "test", "security.technique", "Phishing")
+    also = Relationship("phish|cve", "security.targets", "phish", "id:object:cve:CVE-2023-46604")
+    actors = replace(NVD, provider="test", dataset_id="actors", title="Actors")
+    stated = Release(
+        "1", datetime(2026, 1, 1, tzinfo=timezone.utc), (campaign, way), (through, also)
+    )
+    report = _load(corpus, stated, spec=actors)
+    assert not report.skipped, report.skipped
+    _show(corpus, spec=actors)
+    asset = store.add(
+        app, {"name": "Broker", "version": "5.15.3", "cpe": "cpe:2.3:a:apache:activemq"}, by="ann"
+    )
+    found = af.findings(app, corpus)
+    assert [f["subject"]["number"] for f in found["findings"]] == [
+        "CVE-2026-34197",
+        "CVE-2023-46604",
+    ]
+    assert found["reached_by"] == [
+        {
+            "id": "object:test:storm",
+            "label": "Storm",
+            "entity_type": "security.campaign",
+            "number": None,
+            "known_on": "2024-03-05",
+            "through": "object:cve:CVE-2023-46604",
+            # In the catalogue's own word for it, with who states it: not "affects".
+            "relationship": "targets",
+            "sources": [{"dataset": "Actors", "version": "1", "released_at": "2026-01-01"}],
+        }
+    ]
+    # An asset the vulnerability does not reach by version is still an asset of that product:
+    # the campaign is named through it too, so its page can say "not reached", not "not matched".
+    store.remove(app, asset)
+    store.add(
+        app, {"name": "Broker", "version": "6.2.3", "cpe": "cpe:2.3:a:apache:activemq"}, by="ann"
+    )
+    found = af.findings(app, corpus)
+    assert found["findings"] == []
+    assert [(r["label"], r["through"]) for r in found["reached_by"]] == [
+        ("Storm", "object:cve:CVE-2023-46604")
+    ]
+    # Nothing is named when no asset is of the product at all.
+    store.add(app, {"name": "Other", "version": "1"}, by="ann")
+    for held in store.listed(app):
+        if held["name"] == "Broker":
+            store.remove(app, held["id"])
+    assert af.findings(app, corpus)["reached_by"] == []
+
+
+def test_an_expected_answer_can_say_where_a_version_stands(corpus: Connection) -> None:
+    """The check on real data can ask it of the loaded platform: of this vulnerability and this
+    product, where does this version stand."""
+    from podcast_scraper import knowledge_expect as kx
+
+    def row(version: str, expect: str, product: str = "a:apache:activemq") -> dict[str, Any]:
+        return {
+            "ask": "stands",
+            "number": "CVE-2023-46604",
+            "product": product,
+            "version": version,
+            "expect": expect,
+        }
+
+    got = kx.check(
+        corpus,
+        [
+            row("5.15.3", "inside"),
+            row("5.15.16", "outside"),
+            row("5.15.3", "outside"),
+            row("5.15.3", "inside", product="a:apache:nothing"),
+        ],
+    )
+    assert [(r["holds"], r["found"]) for r in got["rows"]] == [
+        (True, "inside"),
+        (True, "outside"),
+        (False, "inside"),
+        (False, "no shown catalogue states it of this product"),
+    ]
+    with pytest.raises(kx.BadExpectation, match="has no 'version'"):
+        kx.check(corpus, [{"ask": "stands", "number": "CVE-1", "product": "a:b:c"}])
+
+
 def test_a_finding_claims_no_more_than_its_source_states(
     app: Connection, corpus: Connection
 ) -> None:
@@ -296,6 +391,7 @@ def test_a_finding_claims_no_more_than_its_source_states(
         True,
     )
     paid = by["CVE-2026-0004"]
+    assert paid["conditions_vary"] is False
     assert (paid["level"], paid["only_for"], paid["fixed_in"]) == (
         "affected_by_version",
         ["enterprise"],
@@ -303,6 +399,70 @@ def test_a_finding_claims_no_more_than_its_source_states(
     )
     # Nothing of the five is counted as not reached.
     assert found["outside"] == []
+
+
+def test_two_catalogues_that_state_one_thing_keep_each_its_own_conditions(
+    app: Connection, corpus: Connection
+) -> None:
+    """The same vulnerability in the same product, stated by two catalogues under different
+    conditions: read as one statement, and each range keeps the names its own catalogue gave."""
+
+    def stated(system: str, *bounds: str) -> bytes:
+        gate = [
+            {
+                "vulnerable": True,
+                "criteria": "cpe:2.3:a:acme:gate:*:*:*:*:*:*:*:*",
+                "versionEndExcluding": b,
+            }
+            for b in bounds
+        ]
+        on = [{"vulnerable": False, "criteria": f"cpe:2.3:o:acme:{system}:*:*:*:*:*:*:*:*"}]
+        nodes = [{"operator": "OR", "cpeMatch": gate}, {"operator": "OR", "cpeMatch": on}]
+        record = {"id": "CVE-2026-0007", "configurations": [{"operator": "AND", "nodes": nodes}]}
+        doc = {"timestamp": "2027-01-01T10:00:00.000", "vulnerabilities": [{"cve": record}]}
+        return json.dumps(doc).encode()
+
+    for name, raw in (("one", stated("windows", "2.0")), ("two", stated("linux", "2.0", "5.0"))):
+        spec = replace(NVD, dataset_id=f"nvd-{name}", title=f"NVD {name}")
+        _load(corpus, sk.read_nvd(raw), spec=spec)
+        _show(corpus, spec=spec)
+    store.add(app, {"name": "Gate", "version": "4.0", "cpe": "cpe:2.3:a:acme:gate"}, by="ann")
+    (one,) = af.findings(app, corpus)["findings"]
+    assert one["level"] == "affected_by_version"
+    # 4.0 is inside "before 5.0", which only the second catalogue states, and for its system.
+    assert one["only_with"] == ["Acme Linux"]
+    assert {"to_excluding": "2.0", "only_with": "Acme Windows"} in one["stated_versions"]
+    assert {"to_excluding": "2.0", "only_with": "Acme Linux"} in one["stated_versions"]
+
+
+def test_an_assets_own_identifier_keeps_what_it_says_of_the_version(app: Connection) -> None:
+    # A release candidate is not the release: the update is part of what is run.
+    store.add(app, {"name": "Gate", "cpe": "cpe:2.3:a:acme:gate:1.0:rc1:*:*:*:*:*:*"}, by="ann")
+    store.add(
+        app, {"name": "Door", "version": "1.0", "cpe": "cpe:2.3:a:acme:door:1.0:rc1"}, by="ann"
+    )
+    store.add(
+        app, {"name": "Wall", "version": "1.0 RC1", "cpe": "cpe:2.3:a:acme:wall:1.0:rc1"}, by="ann"
+    )
+    # A colon that is part of a name is not the end of a field.
+    store.add(app, {"name": "Pipe", "cpe": r"cpe:2.3:a:jenkins:pipeline\:_groovy:2.6:*"}, by="ann")
+    held = {a["name"]: a for a in store.listed(app)}
+    assert [held[n]["version"] for n in ("Gate", "Door", "Wall", "Pipe")] == [
+        "1.0 rc1",
+        "1.0 rc1",
+        "1.0 RC1",
+        "2.6",
+    ]
+    assert store.product_identifier(held["Pipe"]["cpe"]) == r"cpe:2.3:a:jenkins:pipeline\:_groovy"
+    from podcast_scraper import version_ranges as vr
+
+    # Held against "before 1.0", it is not said to be outside.
+    assert vr.stand(held["Gate"]["version"], [{"to_excluding": "1.0"}])[0] == vr.CANNOT_COMPARE
+    # Two of the same software on two hosts are two assets: the note tells them apart.
+    for host in ("web-1", "web-2"):
+        store.add(app, {"name": "nginx", "version": "1.24.0", "note": host}, by="ann")
+    with pytest.raises(store.Refused, match="there already"):
+        store.add(app, {"name": "nginx", "version": "1.24.0", "note": "web-2"}, by="ann")
 
 
 def test_a_catalogue_that_is_not_shown_says_nothing(app: Connection, corpus: Connection) -> None:
@@ -331,13 +491,20 @@ def test_the_big_company_comes_from_one_file_and_most_of_it_is_not_watched(
     assert Counter(f["level"] for f in found["findings"]) == {
         "affected_by_version": 11,
         "check_by_hand": 4,
+        # Redis, whose one record states no version, and states it only on two systems.
+        "versions_not_stated": 1,
     }
     assert found["not_affected_by_version"] == 18
     assert Counter(a["not_watched"] for a in found["assets"]) == {
-        None: 10,
-        af._NOT_LISTED: 6,
+        None: 11,
+        af._NOT_LISTED: 5,
         af._NO_IDENTIFIER: 150,
     }
+    (redis,) = [f for f in found["findings"] if f["asset"]["name"] == "Redis"]
+    assert (redis["subject"]["number"], redis["only_with"]) == (
+        "CVE-2022-0543",
+        ["Canonical Ubuntu Linux", "Debian Linux"],
+    )
     # The version came with the identifier: the file gave it in both places.
     assert _held(found, "Apache ActiveMQ", "5.18.2") == {
         "CVE-2026-34197": ["5.19.4"],
@@ -483,3 +650,89 @@ def test_the_routes_take_an_inventory_from_a_file_to_an_answered_finding(
             conn.execute(text("DELETE FROM corpus.claims"))
             conn.execute(text("DELETE FROM corpus.entities WHERE natural_id LIKE 'object:c%'"))
         engine.dispose()
+
+
+def test_the_inventory_tables_go_with_their_revision_and_come_back(
+    url: str,  # noqa: F811
+) -> None:
+    """The step down of the module's one revision, and up again, in the plane the tests run in."""
+    from alembic import command
+    from sqlalchemy import text
+
+    from podcast_scraper import assets as module
+    from podcast_scraper.db import migrate
+
+    history = migrate.module_history(module.EXTENSION.database)
+    there = text(
+        "SELECT (to_regclass('player.assets_asset') IS NOT NULL)::int"
+        " + (to_regclass('player.assets_status') IS NOT NULL)::int"
+    )
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            assert c.execute(there).scalar_one() == 2
+            try:
+                command.downgrade(migrate._config("player", c, history), "base")
+                c.commit()
+                assert c.execute(there).scalar_one() == 0
+            finally:
+                c.rollback()
+                command.upgrade(migrate._config("player", c, history), "head")
+                c.commit()
+            assert c.execute(there).scalar_one() == 2
+            assert migrate.current_revision(c, "player", history) == "assets_0001_inventory"
+    finally:
+        engine.dispose()
+
+
+def test_two_people_at_once_do_not_double_the_inventory_or_break_an_answer() -> None:
+    """One person's change is still open when another's arrives: the second waits for the first.
+    Committed for real, since two connections must see each other, and removed after."""
+    import threading
+
+    from podcast_scraper.assets.tables import assets as assets_table
+
+    rows = store.read_file(SMALL.read_text(encoding="utf-8"))
+    failed: list[BaseException] = []
+
+    def meanwhile(work: Any) -> threading.Thread:
+        def run() -> None:
+            try:
+                with rw_engine().begin() as other:
+                    work(other)
+            except BaseException as exc:  # noqa: B036 - handed to the test's own thread
+                failed.append(exc)
+
+        thread = threading.Thread(target=run)
+        thread.start()
+        # Long enough for the other to finish if nothing holds it back.
+        thread.join(timeout=1.0)
+        return thread
+
+    try:
+        with rw_engine().connect() as first:
+            store.add_all(first, rows, by="ann")
+            second = meanwhile(lambda other: store.add_all(other, rows, by="bob"))
+            first.commit()
+            second.join(timeout=20)
+            assert not failed, failed
+            held = store.listed(first)
+            assert len(held) == 12 and {a["created_by"] for a in held} == {"ann"}
+            # The same asset typed in twice is there once.
+            with pytest.raises(store.Refused, match="there already"):
+                store.add(first, dict(rows[0]), by="bob")
+            first.rollback()
+            # Two answers to one finding: the later one stands, and neither fails.
+            asset, subject = held[0]["id"], "object:cve:CVE-2023-46604"
+            store.answer(first, asset, subject, "fixed", by="ann")
+            second = meanwhile(
+                lambda other: store.answer(other, asset, subject, "affected", by="bob")
+            )
+            first.commit()
+            second.join(timeout=20)
+            assert not failed, failed
+            said = first.execute(select(statuses.c.status, statuses.c.decided_by)).all()
+            assert [tuple(row) for row in said] == [("affected", "bob")]
+    finally:
+        with rw_engine().begin() as conn:
+            conn.execute(assets_table.delete())

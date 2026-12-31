@@ -277,6 +277,7 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
             every_version: false,
             only_with: [],
             only_for: [],
+            conditions_vary: false,
             truncated: false,
             path: [],
             status: null,
@@ -284,6 +285,7 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
         ],
         open: 1,
         outside: [{ asset: { id: 2, name: 'Back gate', version: '4.0' }, subject_id: EVENT_ID }],
+        reached_by: [],
         not_affected_by_version: 1,
       }),
     )
@@ -329,6 +331,7 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
       every_version: false,
       only_with: [],
             only_for: [],
+            conditions_vary: false,
             truncated: false,
       path: [
         { from: 'Broker 5.15.3', relationship: 'is matched to', to: 'Apache Activemq', sources: [{ dataset: 'Your inventory', version: 'by its identifier', released_at: null }] },

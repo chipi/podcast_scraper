@@ -135,6 +135,7 @@ class Finding(BaseModel):
     every_version: bool
     only_with: list[str]
     only_for: list[str]
+    conditions_vary: bool
     truncated: bool
     path: list[Step]
     status: Optional[Answer] = None
@@ -147,6 +148,20 @@ class Outside(BaseModel):
     subject_id: str
 
 
+class ReachedBy(BaseModel):
+    """An event that a catalogue states of what a finding is about, in the catalogue's word for
+    the relationship (a campaign "targets" a vulnerability). Stated, and nothing concluded."""
+
+    id: str
+    label: str
+    entity_type: str
+    number: Optional[str] = None
+    known_on: str
+    through: str
+    relationship: str
+    sources: list[Stated]
+
+
 class FindingsOut(BaseModel):
     """The inventory held against the catalogues."""
 
@@ -154,6 +169,7 @@ class FindingsOut(BaseModel):
     findings: list[Finding]
     open: int
     outside: list[Outside]
+    reached_by: list[ReachedBy]
     not_affected_by_version: int
 
 

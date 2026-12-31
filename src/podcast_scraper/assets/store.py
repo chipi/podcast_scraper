@@ -12,9 +12,10 @@ import json
 from collections.abc import Iterator
 from typing import Any, Mapping, Optional, Sequence
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.engine import Connection
 
+from podcast_scraper import cpe_names
 from podcast_scraper.assets.tables import assets, BY_IDENTIFIER, PICKED, statuses, STATUSES
 
 #: The most assets one file may bring, and the most one inventory holds.
@@ -33,18 +34,27 @@ class Refused(ValueError):
 def product_identifier(cpe: str) -> str:
     """The product a CPE names, without its version: ``cpe:2.3:a:apache:activemq``. Empty for
     text that is not a CPE 2.3 name of a product."""
-    parts = cpe.strip().lower().split(":")
-    if len(parts) < 5 or parts[:2] != ["cpe", "2.3"] or parts[2] not in ("a", "o", "h"):
+    parts = cpe_names.fields(cpe.lower())
+    if parts[:2] != ["cpe", "2.3"] or parts[cpe_names.PART] not in ("a", "o", "h"):
         return ""
-    if "*" in parts[3:5] or not all(parts[3:5]):
+    if any(parts[i] in cpe_names.NO_VALUE for i in (cpe_names.VENDOR, cpe_names.PRODUCT)):
         return ""
     return ":".join(parts[:5])
 
 
-def _version_of(cpe: str) -> str:
-    parts = cpe.strip().split(":")
-    version = parts[5] if len(parts) > 5 else ""
-    return "" if version in ("*", "-") else version.replace("\\", "")
+def _version(typed: str, cpe: str) -> str:
+    """The version an asset is held by: what the person gave, else what the identifier carries,
+    with the update the identifier names (a release candidate, a service pack) where it speaks
+    of the same version. An update is part of what is run, and a version without it would be
+    compared as the plain release."""
+    parts = cpe_names.fields(cpe)
+    carried, update = parts[cpe_names.VERSION], parts[cpe_names.UPDATE]
+    carried = "" if carried in cpe_names.NO_VALUE else carried.replace("\\", "")
+    version = typed or carried
+    if update in cpe_names.NO_VALUE or version != carried:
+        return version
+    update = cpe_names.words(update)
+    return version if update.lower() in version.lower() else f"{version} {update}".strip()
 
 
 def _clean(row: Mapping[str, Any]) -> dict[str, str]:
@@ -52,11 +62,11 @@ def _clean(row: Mapping[str, Any]) -> dict[str, str]:
     version that only the identifier carries is taken from it."""
     name = " ".join(str(row.get("name") or "").split())[:MAX_TEXT]
     cpe = str(row.get("cpe") or "").strip()[:MAX_TEXT]
-    version = str(row.get("version") or "").strip()[:MAX_TEXT] or _version_of(cpe)
     if not name:
         raise Refused("an asset has a name")
     if cpe and not product_identifier(cpe):
         raise Refused(f"{cpe!r} is not a product identifier (cpe:2.3:a:vendor:product)")
+    version = _version(str(row.get("version") or "").strip(), cpe)[:MAX_TEXT]
     note = " ".join(str(row.get("note") or "").split())[:MAX_TEXT]
     return {"name": name, "version": version, "cpe": cpe, "note": note}
 
@@ -91,9 +101,39 @@ def listed(conn: Connection) -> list[dict[str, Any]]:
     ]
 
 
+def _alone(conn: Connection) -> None:
+    """Wait until no other change to the inventory is open, and hold it to the transaction's
+    end. One inventory and few writers: one lock for all of them keeps "read, then write" true
+    (what is there already, the answer there was) when two people act at once."""
+    conn.execute(select(func.pg_advisory_xact_lock(func.hashtext("assets.inventory"))))
+
+
+def _key(row: Mapping[str, Any]) -> tuple[str, str, str, str]:
+    """What makes two assets the same one: name, version, identifier and note. The note tells
+    two of the same software apart (two hosts, two groups of a file)."""
+    return (
+        str(row["name"]).lower(),
+        str(row["version"]),
+        str(row["cpe"]).lower(),
+        str(row["note"]),
+    )
+
+
+def _held(conn: Connection) -> set[tuple[str, str, str, str]]:
+    rows = conn.execute(select(assets.c.name, assets.c.version, assets.c.cpe, assets.c.note))
+    return {
+        _key({"name": r.name, "version": r.version, "cpe": r.cpe, "note": r.note}) for r in rows
+    }
+
+
 def add(conn: Connection, row: Mapping[str, Any], *, by: str) -> int:
-    """Add one asset and return its id."""
-    made = insert(assets).values(**_clean(row), created_by=by).returning(assets.c.asset_id)
+    """Add one asset and return its id. One with the same name, version and identifier is
+    there already, and is not added again."""
+    clean = _clean(row)
+    _alone(conn)
+    if _key(clean) in _held(conn):
+        raise Refused("this asset is there already")
+    made = insert(assets).values(**clean, created_by=by).returning(assets.c.asset_id)
     return int(conn.execute(made).scalar_one())
 
 
@@ -102,14 +142,12 @@ def add_all(conn: Connection, rows: Sequence[Mapping[str, Any]], *, by: str) -> 
     version and identifier is there already and is left as it is."""
     if len(rows) > MAX_FILE_ROWS:
         raise Refused(f"{len(rows)} assets are more than {MAX_FILE_ROWS} in one file")
-    held = {
-        (r.name.lower(), r.version, r.cpe.lower())
-        for r in conn.execute(select(assets.c.name, assets.c.version, assets.c.cpe))
-    }
+    cleaned = [_clean(row) for row in rows]
+    _alone(conn)
+    held = _held(conn)
     added = 0
-    for row in rows:
-        clean = _clean(row)
-        key = (clean["name"].lower(), clean["version"], clean["cpe"].lower())
+    for clean in cleaned:
+        key = _key(clean)
         if key in held:
             continue
         held.add(key)
@@ -120,6 +158,7 @@ def add_all(conn: Connection, rows: Sequence[Mapping[str, Any]], *, by: str) -> 
 
 def remove(conn: Connection, asset_id: int) -> bool:
     """Take an asset out, with its answers; whether it was there."""
+    _alone(conn)
     return bool(conn.execute(delete(assets).where(assets.c.asset_id == asset_id)).rowcount)
 
 
@@ -135,6 +174,7 @@ def match(
         if entity_id is None
         else {"matched_id": entity_id, "matched_how": how, "matched_by": by}
     )
+    _alone(conn)
     done = conn.execute(update(assets).where(assets.c.asset_id == asset_id).values(**values))
     return bool(done.rowcount)
 
@@ -150,6 +190,7 @@ def answer(
 ) -> bool:
     """Record a person's answer to a finding, in place of the one there was; with ``status``
     None, take it back. Whether the asset is there."""
+    _alone(conn)
     there = conn.execute(select(assets.c.asset_id).where(assets.c.asset_id == asset_id)).first()
     if there is None:
         return False

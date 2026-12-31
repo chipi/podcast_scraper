@@ -250,7 +250,7 @@ class _Read:
                 "released_at": row.released_at.date().isoformat() if row.released_at else None,
             }
             props, sources = found.setdefault(key, ({}, []))
-            _add(props, row.props or {})
+            _add(props, _spoken(row.props or {}))
             if source not in sources:
                 sources.append(source)
         return [Stated(a, t, b, props, tuple(src)) for (a, t, b), (props, src) in found.items()]
@@ -476,6 +476,55 @@ def attacks(
     return {"total": len(out), "attacks": out[start : start + size]}
 
 
+def events_stated_of(
+    conn: Connection, natural_ids: Iterable[str]
+) -> dict[str, list[dict[str, Any]]]:
+    """For each of the entities ``natural_ids``: every event that a shown dataset states now in
+    a relationship to it, whatever the relationship, in the relationship's own words and with who
+    states it. A campaign that "targets" a vulnerability is one. Nothing is concluded from it:
+    that the campaign affects whoever has the vulnerability is not stated, and is not said."""
+    read = _Read(conn)
+    asked = sorted(set(natural_ids))
+    if not asked:
+        return {}
+    rows = conn.execute(
+        select(entities.c.natural_id, entities.c.entity_id).where(entities.c.natural_id.in_(asked))
+    ).all()
+    head_of = {str(r.natural_id): read.head(int(r.entity_id)) for r in rows}
+    types = registry()
+    stated = read.current(types.relationship_types, to_ids=sorted(set(head_of.values())))
+    known = read.labels({s.from_id for s in stated})
+    happening = {name for name, kind in types.entity_types.items() if kind.core == "event"}
+    found: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for said in stated:
+        what = known.get(said.from_id)
+        if what is None or what.entity_type not in happening:
+            continue
+        day, _ = _when(what.props, [said.props])
+        kind = types.relationship_types.get(said.type)
+        found[said.to_id].append(
+            {
+                "id": what.natural_id,
+                "label": what.label,
+                "entity_type": what.entity_type,
+                "number": what.props.get("number"),
+                "known_on": day,
+                "relationship": kind.label if kind else said.type,
+                "sources": list(said.sources),
+            }
+        )
+    return {natural_id: found.get(head, []) for natural_id, head in head_of.items()}
+
+
+def _spoken(props: Mapping[str, Any]) -> Mapping[str, Any]:
+    """What one dataset says of a relationship, with nothing that only has a meaning beside the
+    rest of it: the ranges of a statement point at names by their place in the statement's own
+    list, so the names are put on the ranges before two datasets' words are read as one."""
+    if "versions" not in props:
+        return props
+    return {**{k: v for k, v in props.items() if k != "only_with"}, "versions": _ranges(props)}
+
+
 def _ranges(props: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The ranges a statement gives, each with the names it is stated only together with: a
     statement keeps those names once, and a range points at them."""
@@ -526,7 +575,7 @@ def bearing_on(conn: Connection, natural_ids: Iterable[str]) -> dict[str, list[d
                 "url": what.props.get("url"),
                 "on": on.label,
                 "relationship": kind.label if kind else said.type,
-                "versions": _ranges(said.props),
+                "versions": list(said.props.get("versions") or []),
                 "truncated": bool(said.props.get("truncated")),
                 "sources": list(said.sources),
             }

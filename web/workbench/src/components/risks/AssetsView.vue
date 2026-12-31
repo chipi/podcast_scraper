@@ -95,7 +95,12 @@ function range(r: Record<string, string>): string {
       : r.exact
         ? `exactly ${[r.exact, r.update].filter(Boolean).join(' ')}`
         : bounds.join(', ')
-  const only = [r.only_for && `only for ${r.only_for}`, r.only_with && `only with ${r.only_with}`].filter(Boolean)
+  const only = [
+    // An update beside anything but one exact version limits it: "every version, with sp2".
+    !r.exact && r.update && `with ${r.update}`,
+    r.only_for && `only for ${r.only_for}`,
+    r.only_with && `only with ${r.only_with}`,
+  ].filter(Boolean)
   return only.length ? `${what} (${only.join('; ')})` : what
 }
 
@@ -381,6 +386,9 @@ onMounted(() => void load())
             <p v-if="f.only_for.length" class="text-xs" data-testid="finding-only-for">
               <span class="font-medium text-surface-foreground">The source states this only for:</span>
               {{ f.only_for.join(', ') }}
+            </p>
+            <p v-if="f.conditions_vary" class="text-xs" data-testid="finding-conditions-vary">
+              The source states this under conditions that differ from range to range: see the ranges above.
             </p>
             <p v-if="f.truncated" class="text-xs" data-testid="finding-truncated">
               The source states more ranges than are kept here: compare your version with the source itself.

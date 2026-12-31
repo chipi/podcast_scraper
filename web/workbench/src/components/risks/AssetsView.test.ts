@@ -49,6 +49,7 @@ const finding = (over: Partial<Finding> = {}): Finding => ({
   every_version: false,
   only_with: [],
   only_for: [],
+  conditions_vary: false,
   truncated: false,
   path: [
     {
@@ -77,17 +78,20 @@ const state = (over: Partial<Findings> = {}): Findings => ({
       fixed_in: ['9.0'],
       only_with: ['Debian Linux', 'Canonical Ubuntu Linux'],
       only_for: ['enterprise'],
+      conditions_vary: true,
       truncated: true,
       stated_versions: [
         { exact: '2019.4', update: 'hotfix5' },
         { any: 'yes', only_with: 'Microsoft Windows' },
         { unstated: 'yes' },
+        { any: 'yes', update: 'sp2' },
         { to_excluding: '9.0', only_for: 'enterprise' },
       ],
       more_versions: 0,
     }),
   ],
   open: 2,
+  reached_by: [],
   not_affected_by_version: 3,
   ...over,
 })
@@ -125,13 +129,15 @@ describe('AssetsView', () => {
     // Each stated range is worded with what the source states beside it.
     const odd = view.get('[data-testid="findings-check_by_hand"]')
     expect(odd.text()).toContain(
-      'stated as affected: exactly 2019.4 hotfix5; every version (only with Microsoft Windows); no version stated; before 9.0 (only for enterprise)',
+      'stated as affected: exactly 2019.4 hotfix5; every version (only with Microsoft Windows); no version stated; every version (with sp2); before 9.0 (only for enterprise)',
     )
     expect(odd.get('[data-testid="finding-only-for"]').text()).toBe('The source states this only for: enterprise')
     // Where the version could not be compared, the ends of the ranges are not called its fix.
     expect(odd.get('[data-testid="finding-fixed-in"]').text()).toBe('The stated ranges end before: 9.0')
     expect(one.get('[data-testid="finding-fixed-in"]').text()).toBe('First version not affected: 5.15.16')
     expect(odd.get('[data-testid="finding-truncated"]').text()).toContain('more ranges than are kept')
+    expect(odd.get('[data-testid="finding-conditions-vary"]').text()).toContain('differ from range to range')
+    expect(one.find('[data-testid="finding-conditions-vary"]').exists()).toBe(false)
     expect(one.find('[data-testid="finding-truncated"]').exists()).toBe(false)
     // A condition the source states is shown where there is one, and only there.
     expect(one.find('[data-testid="finding-only-with"]').exists()).toBe(false)

@@ -56,6 +56,8 @@ export interface Finding {
   only_with: string[]
   /** The edition or platform the deciding ranges are stated for, when all of them are. */
   only_for: string[]
+  /** Every deciding range has a condition and they share none: the ranges themselves say which. */
+  conditions_vary: boolean
   /** The source states more ranges than are kept: what was cut may hold the version. */
   truncated: boolean
   path: { from: string; relationship: string; to: string; sources: AssetStated[] }[]
@@ -68,6 +70,20 @@ export interface Findings {
   open: number
   /** Assets whose version is outside what a source states of their product, by what it is about. */
   outside: { asset: { id: number; name: string; version: string }; subject_id: string }[]
+  /**
+   * Events that a catalogue states of what a finding is about, in the catalogue's own word for the
+   * relationship (a campaign "targets" a vulnerability); `through` is that finding's subject.
+   */
+  reached_by: {
+    id: string
+    label: string
+    entity_type: string
+    number: string | null
+    known_on: string
+    through: string
+    relationship: string
+    sources: AssetStated[]
+  }[]
   not_affected_by_version: number
 }
 
