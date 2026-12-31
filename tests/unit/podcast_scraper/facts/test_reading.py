@@ -137,3 +137,87 @@ def test_an_answer_from_another_model_is_refused_and_paid_for():
     with pytest.raises(r.UnreadableAnswer, match="asked small, answered by large-2"):
         meter("hello")
     assert meter.spent_usd > 0
+
+
+def _careful(steps: str, *roles: str):
+    """A checker that answers the steps with ``steps`` and each order's question with the letter
+    of ``roles`` in turn (a word that is no role: no letter)."""
+    asked: list[str] = []
+
+    def ask(prompt):
+        asked.append(prompt)
+        if "VERDICT" in prompt:
+            return r.Reply(f"1. so\nVERDICT: {steps}" if steps else "who knows")
+        want = roles[len([p for p in asked if "ANSWER:" in p]) - 1]
+        listed = [line for line in prompt.splitlines() if line[1:3] == ". "]
+        text = r.prompts.ROLES.get(want, "none of them")
+        letter = next((line[0] for line in listed if "the mill" in line and _same(line, text)), "")
+        return r.Reply(f"It says so.\nANSWER: {letter}" if letter else "It says so.")
+
+    return ask, asked
+
+
+def _same(line: str, role: str) -> bool:
+    return line[3:] == role % {"a": "the mill", "b": "river water"}
+
+
+@pytest.mark.parametrize(
+    "steps, roles, verdict, questions",
+    [
+        ("right", ("uses", "uses", "uses"), "right", 4),
+        ("wrong", (), "wrong", 1),
+        ("right", ("uses", "affects", "uses"), "wrong", 3),
+        ("right", ("uses", "uses", "nothing"), "wrong", 4),
+        ("RIGHT", ("has",), "wrong", 2),
+    ],
+)
+def test_a_weak_checker_is_asked_step_by_step_and_then_three_times_what_it_is(
+    steps, roles, verdict, questions
+):
+    found = r.find(BODY, "A show", _finder({"river": MILL}))
+    ask, asked = _careful(steps, *roles)
+    done = r.check(found, BODY, "A show", ask, careful=True)
+    assert [f.verdict for f in done.facts] == [verdict] and len(asked) == questions
+    assert done.counts[f"checked: {verdict}"] == 1
+
+
+def test_the_roles_come_in_three_orders_that_are_the_facts_own():
+    found = r.find(BODY, "A show", _finder({"river": MILL}))
+    (fact,), passage = found.facts, r.cut(BODY)[0]
+    orders = [r.roles_prompt(fact, passage, "A show", n)[1] for n in range(3)]
+    assert len({tuple(o) for o in orders}) == 3 and all(
+        set(o) == set(r.prompts.ROLES) for o in orders
+    )
+    assert orders == [r.roles_prompt(fact, passage, "A show", n)[1] for n in range(3)]
+    prompt, order = r.roles_prompt(fact, passage, "A show", 0)
+    assert f"A. {r.prompts.ROLES[order[0]] % {'a': 'the mill', 'b': 'river water'}}" in prompt
+    assert "(A show)" not in prompt and "A show:" in prompt and fact.quote in prompt
+
+
+def test_a_weak_checker_without_a_verdict_ends_the_reading():
+    found = r.find(BODY, "A show", _finder({"river": MILL}))
+    ask, asked = _careful("")
+    with pytest.raises(r.UnreadableAnswer):
+        r.check(found, BODY, "A show", ask, careful=True)
+    assert len(asked) == 2
+
+
+def test_what_a_method_that_only_proposes_kept_is_unsure():
+    found = r.find(BODY, "A show", _finder({"river": MILL}))
+    flour = r.Fact("p001", "a", "b", "q", 0, 1, "wrong")
+    done = r.Reading([r.Fact("p001", "the mill", "river water", "q", 0, 1, "right"), flour])
+    done.counts["found"] = 2
+    said = done.proposed()
+    assert [f.verdict for f in said.facts] == ["unsure", "wrong"] and said.kept == []
+    assert said.counts == done.counts and [f.verdict for f in done.facts] == ["right", "wrong"]
+    assert found.proposed().facts == found.facts
+
+
+@pytest.mark.parametrize("form", ["%s", "[%s]", "Here it is:\n[%s]\nDone.", "So: %s"])
+def test_one_row_alone_is_an_answer_for_one_passage(form):
+    """A model asked of one passage leaves the list out about two times in three."""
+    row = json.dumps({"p": "p001", "facts": [MILL]})
+    one = "The mill can't run without river water."
+    assert len(r.cut(one)) == 1
+    got = r.find(one, "A show", lambda _p: r.Reply(form % row))
+    assert [f.a for f in got.facts] == ["the mill"]

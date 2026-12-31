@@ -39,7 +39,7 @@ def link_types() -> Sequence[LinkType]:
     return ()
 
 
-def _address(url: str) -> str:
+def address(url: str) -> str:
     """The address without what differs between two copies of one link."""
     return re.sub(r"^https?://(www\.)?", "", url.partition("#")[0]).rstrip("/")
 
@@ -48,7 +48,7 @@ def _report(
     key: str, scheme: str, title: str, url: str, day: str, by: str, language: str, pdf: str = ""
 ) -> Thing:
     props = {"url": url, "published": day, "publisher": by, "language": language, "file": pdf}
-    where = _address(url)
+    where = address(url)
     # One report in two catalogues has one address, and that is what joins them.
     numbers = (("url", where),) if 0 < len(where.encode()) <= 1024 else ()
     return Thing(

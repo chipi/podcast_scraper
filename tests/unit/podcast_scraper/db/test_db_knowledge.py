@@ -852,7 +852,9 @@ def test_equal_names_stay_two_things(conn: Connection) -> None:
     assert len(knowledge.find(conn, "code signing")) == 2
 
 
-def test_a_release_leaves_the_identity_builds_inputs_unchanged(conn: Connection) -> None:
+def test_a_release_writes_no_identifier_of_the_identity_build(conn: Connection) -> None:
+    """Its public numbers go to ``reference_identifiers``. What the rows it adds to ``entities``
+    do to a build's input hash is the build's to say: that is not tested here."""
     before = _count(conn, entity_identifiers)
     _load(conn, _release([replace(A, identifiers=(("mitre-attack", "T9996"),))]))
     assert _count(conn, entity_identifiers) == before
@@ -918,6 +920,38 @@ def test_the_migration_holds_the_registrys_name_pattern() -> None:
     assert module._NAME == NAME_PATTERN
 
 
+def test_the_commands_that_only_read_ask_as_a_reader_does(
+    url: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]  # noqa: F811
+) -> None:
+    engine = create_engine(normalize_url(url))
+    monkeypatch.setattr("podcast_scraper.db.engines.corpus_ro_engine", lambda: engine)
+
+    def never() -> None:
+        raise AssertionError("a command that only reads opened the pipeline's engine")
+
+    monkeypatch.setattr("podcast_scraper.db.engines.pipeline_rw_engine", never)
+    log = logging.getLogger("test")
+    try:
+        with engine.begin() as c:
+            _load(c, _release([_thing("g", "Turla", "security.group")]))
+            _show(c)
+            _load(c, _release([_thing("h", "TURLA", "security.group")]), spec=OTHER)
+            _show(c, spec=OTHER)
+        assert run_knowledge_cli(parse_knowledge_argv(["list"]), log) == 0
+        assert [d["title"] for d in json.loads(capsys.readouterr().out)] == ["Catalogue", "Other"]
+        assert run_knowledge_cli(parse_knowledge_argv(["joins"]), log) == 0
+        assert json.loads(capsys.readouterr().out)["by_rule"] == {"name": 1}
+        assert run_knowledge_cli(parse_knowledge_argv(["joins", "--evidence"]), log) == 0
+        (entry,) = json.loads(capsys.readouterr().out)["groups"]
+        assert entry["source"] == "alias" and entry["kind"] == "security.group"
+    finally:
+        with engine.begin() as c:
+            for table in ("reference_things", "dataset_releases", "datasets"):
+                c.execute(text(f"DELETE FROM corpus.{table}"))  # nosec B608
+            c.execute(text("DELETE FROM corpus.entities WHERE natural_id LIKE 'object:test:%'"))
+        engine.dispose()
+
+
 def test_a_dataset_whose_reader_is_gone_can_still_be_hidden(
     url: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]  # noqa: F811
 ) -> None:
@@ -940,3 +974,23 @@ def test_a_dataset_whose_reader_is_gone_can_still_be_hidden(
                 c.execute(text(f"DELETE FROM corpus.{table}"))  # nosec B608
             c.execute(text("DELETE FROM corpus.entities WHERE natural_id LIKE 'object:test:%'"))
         engine.dispose()
+
+
+def test_a_thing_is_found_by_its_public_number_only_while_its_dataset_is_shown(
+    conn: Connection,
+) -> None:
+    report = _thing("r", "A report", identifiers=(("url", "lab.test/a"),))
+    _load(conn, _release([report, _thing("s", identifiers=(("url", "lab.test/b"),))]))
+    assert knowledge.numbered(conn, "url", "lab.test/a") is None
+    _show(conn, licence="CC0")
+    assert knowledge.numbered(conn, "url", "lab.test/a") == {
+        "id": "object:test:r",
+        "label": "A report",
+        "dataset": "Catalogue",
+        "licence": "CC0",
+        "licence_url": None,
+        "credit": "C",
+    }
+    assert knowledge.numbered(conn, "cve", "lab.test/a") is None
+    _load(conn, _release([_thing("s", identifiers=(("url", "lab.test/b"),))]), allow_loss=True)
+    assert knowledge.numbered(conn, "url", "lab.test/a") is None

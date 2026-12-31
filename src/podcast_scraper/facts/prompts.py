@@ -68,3 +68,51 @@ Passage (%s):
 CAREFUL = """
 Go through every sentence of every passage before you answer. Ask of each: does it say that one thing uses, relies on or needs another, or was hurt by trouble with it? Then hold each find against the rules above and drop the weak ones.
 """
+
+#: A weak checker's first question (``check: careful``): the claim, taken apart step by step.
+STEPS = (
+    """\
+A reader took the claim below from a passage of a podcast transcript. Most such claims are wrong. Find out whether this one is, step by step.
+
+Rules:
+"""
+    + _RULES
+    + """
+%s
+Work in this order, one short line each:
+1. WHO SAYS WHAT: say in your own words what the quoted words state.
+2. A: is "%s" a thing that can be named, and does the passage say so itself?
+3. B: is "%s" a thing that can be named, and is it really the thing that is used or needed?
+4. LINK: do the words state that A uses, relies on or needs B? Affecting, causing, wanting, having, being or being mentioned together is not enough.
+5. DIRECTION: could it be B that uses or needs A?
+6. FACT: is it stated as true now or in the past, not as a plan, advice, a guess, a question or a joke?
+Then the last line: VERDICT: right, only if every step holds, or VERDICT: wrong.
+"""
+)
+
+#: Its second: what the second thing is to the first, as one of these, asked in several orders.
+#: Only ``uses`` keeps the fact.
+ROLES = {
+    "uses": "%(a)s uses, relies on or needs %(b)s, or was hurt by trouble with %(b)s: the words state it as a fact, of now or of the past",
+    "reverse": "the other way round: it is %(b)s that uses or needs %(a)s",
+    "affects": "%(b)s only affects, causes, raises, drives or changes %(a)s: no use and no need is stated",
+    "wants": "a wish, a plan, a promise, advice, a guess, a question or a joke: not a fact of now or the past",
+    "has": "%(a)s has, owns, makes, sells, is, or includes %(b)s",
+    "vague": "one of the two is no particular thing that can be named, or it is about one person's private life",
+    "together": "the two are only mentioned together: the words do not say what %(b)s is to %(a)s",
+    "ad": "an advertisement or a sponsor's message",
+}
+KEEPS = "uses"
+#: In how many orders the roles are asked: all must give ``KEEPS``.
+ORDERS = 3
+
+ROLE_ASK = """\
+These words are from a podcast, %(show)s:
+
+%(text)s
+
+Somebody claims, from the words "%(q)s", something about "%(a)s" and "%(b)s".
+What do the words of the passage state that "%(b)s" is to "%(a)s"? Judge only the words, not what you know.
+%(list)s
+
+First write one short line: what the quoted words say, in your own words. Then a last line: ANSWER: and one letter."""

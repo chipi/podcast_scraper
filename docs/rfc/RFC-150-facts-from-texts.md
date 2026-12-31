@@ -87,6 +87,13 @@ After the check, the checker is asked about each kept fact whether the sentence 
 `past`, or as `ended`. Steps 1 to 4 do not change, so their measurement stands. The answer has its own mark, and
 until it is met the page shows "when not known".
 
+**The pipeline's own model.** A method's endpoint `configured` is the model that the pipeline's settings name for
+summaries (`summary_provider: vllm`, its address and its model), read from the file that `facts read --config`
+names. Other providers are not asked yet.
+
+**A method that proposes** (`proposes: true`) stores what its checker kept with the verdict `unsure`. The page lists
+those with what nobody has decided, and only a person's "right" shows one.
+
 ### 2. The job
 
 A data job (`DataJob`, with `writes_corpus`), on a schedule, like the others. A failure or a slow provider never
@@ -270,9 +277,29 @@ that verdict; for the other 94 two blind readers had to agree. They refused all 
 | Haiku 5.5 | 115 | 76 (66%) | Haiku 5.5 | 91 | 65 (71%) | $0.11 |
 
 **None of these rows is the method to run at scale:** each needs a paid model (G0). They show what a good answer looks
-like, and are the yardstick for a local method, which is not found yet.
+like, and are the yardstick for a local method. None of them is shipped.
 
-**The best of them is the first row, `speech-2`:** a cheap finder that misses less, and a stronger checker. It keeps
+**The shipped method, `local-1`, asks only the pipeline's own model** (in production the DGX's, Qwen3 30B), for
+nothing. That model finds a fact in most passages and says yes too easily, so `local-1` checks in the way that
+suits it and **only proposes**:
+
+1. **Find,** one passage a request.
+2. **Check step by step:** what the words say, whether each of the two is a thing, the link, its direction, and
+   whether it is a fact.
+3. **Ask what the second is to the first,** as one of eight things it could be, three times with the eight in
+   another order. Only "uses or needs", all three times, keeps the fact.
+4. What is kept is stored as `unsure`. **Nothing of it is shown until a person says that it is right.**
+
+Measured on 2026-12-31, on the ten episodes used before and so not as a gate: of 52 right facts the two checks kept
+37, and of 142 wrong ones they removed 101. With right and wrong in the share the finder gives, about 3 in 10 of what
+is kept is right. Asking for the role alone kept 155 of 340 with 37 right; asked of a company's yearly report about
+one named supplier, the same question was right 23 times in 26. It is the open talk that this model cannot judge.
+A first run on three episodes of a security podcast took 71 seconds and proposed 6 facts of 17 found.
+
+So the free method saves a person most of the reading and decides nothing. A stronger local model, or one trained
+on the facts people confirm, takes its place under a new name when it passes the mark.
+
+**The best of the paid rows is the first, called `speech-2` here:** a cheap finder that misses less, and a stronger checker. It keeps
 more right facts than any pair before it, needs one provider, and passes the mark. Two weak points: the finder and
 the checker are of one family, and so were the two readers; and the episodes had been used before. Gate C decides,
 on fresh episodes and with judges of other families.

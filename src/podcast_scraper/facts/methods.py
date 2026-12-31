@@ -9,6 +9,7 @@ reached through an ``endpoint``, whose address and key are read from the environ
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -30,7 +31,9 @@ class _Strict(BaseModel):
 class ModelSpec(_Strict):
     """One model in one role. ``options`` go into the request as they are."""
 
+    #: ``configured``: the model the pipeline itself is set up with (:func:`configured`).
     endpoint: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    #: With that endpoint, ``configured`` for the pipeline's own model.
     model: str = Field(min_length=1)
     #: Whether the text leaves the operator's own machines.
     outside: bool
@@ -49,6 +52,12 @@ class Method(_Strict):
     language: Literal["en"] = "en"
     per_request: int = Field(default=5, ge=1, le=50)
     careful: bool = False
+    #: How the checker is asked: for one verdict, or ``careful`` as a weak model needs it, step by
+    #: step and then several times what the one thing is to the other.
+    check: Literal["verdict", "careful"] = "verdict"
+    #: Its facts are proposals: none is shown before a person says that it is right. For a method
+    #: that does not pass the mark by itself.
+    proposes: bool = False
     finder: ModelSpec
     checker: ModelSpec
     measured: Optional[str] = None
@@ -57,6 +66,11 @@ class Method(_Strict):
     def outside(self) -> bool:
         """Whether either model runs outside the operator's machines."""
         return self.finder.outside or self.checker.outside
+
+    @property
+    def asks_configured(self) -> bool:
+        """Whether it asks the pipeline's own model."""
+        return CONFIGURED in (self.finder.endpoint, self.checker.endpoint)
 
 
 class _File(_Strict):
@@ -76,16 +90,64 @@ def load_methods(path: Optional[Path] = None) -> dict[str, Method]:
     return _File.model_validate(yaml.safe_load(chosen.read_text(encoding="utf-8"))).methods
 
 
+CONFIGURED = "configured"
+#: The summary providers whose model runs on the operator's own machines.
+_AT_HOME = frozenset({"vllm"})
+
+
+@dataclass(frozen=True)
+class Configured:
+    """The model the pipeline is set up with: its summary provider's."""
+
+    url: str
+    key: str
+    model: str
+    #: Whether a text sent to it leaves the operator's machines.
+    outside: bool
+
+
+def configured(cfg: Any) -> Configured:
+    """The pipeline's own model, from its settings: where a method's ``configured`` endpoint
+    leads. Only a provider that speaks the chat form and whose address the settings hold."""
+    provider = str(getattr(cfg, "summary_provider", "") or "")
+    url = str(getattr(cfg, "vllm_api_base", "") or "").strip().rstrip("/")
+    model = str(getattr(cfg, "vllm_summary_model", "") or "").strip()
+    if provider != "vllm" or not url or not model:
+        raise ValueError(
+            f"the configured summary provider {provider or 'none'!r} is not one that facts can ask:"
+            " it needs summary_provider vllm with vllm_api_base and vllm_summary_model"
+        )
+    key = str(getattr(cfg, "vllm_api_key", "") or "").strip()
+    if not key:
+        key = os.environ.get(str(getattr(cfg, "vllm_api_key_env", "") or "VLLM_API_KEY"), "")
+    return Configured(url, key.strip(), model, provider not in _AT_HOME)
+
+
 class Chat:
     """A chat endpoint in the form that vLLM, LiteLLM and most providers answer to."""
 
-    def __init__(self, spec: ModelSpec, client: Optional[httpx.Client] = None) -> None:
-        prefix = f"PODCAST_FACTS_{spec.endpoint.upper()}"
-        url = os.environ.get(f"{prefix}_URL", "").strip().rstrip("/")
-        if not url:
-            raise ValueError(f"{prefix}_URL is not set: where is the endpoint {spec.endpoint!r}?")
+    def __init__(
+        self,
+        spec: ModelSpec,
+        client: Optional[httpx.Client] = None,
+        own: Optional[Configured] = None,
+    ) -> None:
+        #: The model's name as it is asked for and as the answer must name it.
+        self.model = spec.model
+        if spec.endpoint == CONFIGURED:
+            if own is None:
+                raise ValueError("this method asks the configured model: name the settings file")
+            url, key = own.url, own.key
+            self.model = own.model if spec.model == CONFIGURED else spec.model
+        else:
+            prefix = f"PODCAST_FACTS_{spec.endpoint.upper()}"
+            url = os.environ.get(f"{prefix}_URL", "").strip().rstrip("/")
+            if not url:
+                raise ValueError(
+                    f"{prefix}_URL is not set: where is the endpoint {spec.endpoint!r}?"
+                )
+            key = os.environ.get(f"{prefix}_KEY", "").strip()
         self._url = f"{url}/chat/completions"
-        key = os.environ.get(f"{prefix}_KEY", "").strip()
         self._headers = {"Authorization": f"Bearer {key}"} if key else {}
         self._spec = spec
         self._client = client or httpx.Client(timeout=TIMEOUT_S)
@@ -93,7 +155,7 @@ class Chat:
     def __call__(self, prompt: str, max_tokens: int) -> Reply:
         body = {
             **self._spec.options,
-            "model": self._spec.model,
+            "model": self.model,
             "max_tokens": max_tokens,
             "messages": [{"role": "user", "content": prompt}],
         }

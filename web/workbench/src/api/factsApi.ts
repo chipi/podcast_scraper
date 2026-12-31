@@ -19,8 +19,8 @@ export interface Fact {
   item: { id: string; title: string; slug: string; published_at: string | null }
   source: { id: string; title: string }
   method: string
-  /** What the model that checked it said. */
-  checker: FactWord
+  /** What the model that checked it said; `unsure` from a method that only proposes. */
+  checker: FactWord | 'unsure'
   /** What a person said, if anyone did. */
   decided: FactWord | null
   reviewer: string | null

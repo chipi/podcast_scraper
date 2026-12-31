@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import type { NodeDetailContext } from '../extensions'
 import { useKnowledgeStore } from '../stores/knowledge'
+import { web } from '../utils/webLink'
 
 const props = defineProps<{ ctx: NodeDetailContext }>()
 const store = useKnowledgeStore()
@@ -18,11 +19,6 @@ function text(key: string): string {
 function list(key: string): string {
   const v = thing.value?.props[key]
   return Array.isArray(v) ? v.map(String).join(', ') : ''
-}
-
-/** Only an http(s) address is offered as a link: the text comes from a file. */
-function web(url: string | null | undefined): string {
-  return url && /^https?:\/\//i.test(url) ? url : ''
 }
 
 const facts = computed(() =>

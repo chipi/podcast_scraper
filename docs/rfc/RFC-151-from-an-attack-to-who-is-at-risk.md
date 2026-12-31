@@ -49,7 +49,13 @@ user of anything by a large maker was at risk by each of its faults.
 ### 2. A person settles what is not sure
 
 `name_decisions` (corpus_0050) keeps `same` or `different` for a name and a target, which is a thing or a maker. It
-holds for every attack and every text. It is withdrawn, never deleted.
+holds for every attack and every text. It is withdrawn, never deleted. A thing is named by its written id
+(`thing:object:cisa-kev:...`), never by its row: an undo and a load give the thing another row, and the word must
+still hold.
+
+**Nothing here names a vocabulary.** Which links say who depends on what, who makes what, who did it, what with and
+what works against that is declared with each link type (its `role`), and which kinds are events or names that must
+stand whole with each kind. A new use case declares its own and the page reads them.
 
 ### 3. What is asked of the data
 

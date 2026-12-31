@@ -130,11 +130,31 @@ describe('DocumentReader', () => {
     expect(w.get('[data-testid="document-link"]').attributes('href')).toBe(link)
   })
 
+  it('says what the source allows and where a list of reports has the item', async () => {
+    answering({
+      text_shown: false,
+      text_reason: 'type_does_not_show_text',
+      segments: [],
+      total_segments: 0,
+      source_terms: { name: 'ORKL', licence: 'The library states no licence.', url: 'javascript:alert(1)' },
+      catalogued_as: { id: 'object:orkl:h1', label: 'A report', dataset: 'ORKL reports', licence: 'CC0', credit: 'By ORKL' },
+    })
+    const w = await reader()
+    const terms = w.get('[data-testid="document-terms"]')
+    expect(terms.text()).toContain('From ORKL. The library states no licence.')
+    expect(terms.find('a').exists()).toBe(false)
+    const listed = w.get('[data-testid="document-catalogued"]').text()
+    for (const part of ['Listed in ORKL reports as “A report”', 'Licence of the list: CC0', 'By ORKL'])
+      expect(listed).toContain(part)
+  })
+
   it('says the text is not shown for a type that does not show it', async () => {
     answering({ text_shown: false, text_reason: 'type_does_not_show_text', segments: [], total_segments: 0 })
     const w = await reader()
     expect(w.get('[data-testid="document-no-text"]').text()).toContain('does not show')
     expect(w.find('[data-testid="document-link"]').exists()).toBe(false)
+    expect(w.find('[data-testid="document-terms"]').exists()).toBe(false)
+    expect(w.find('[data-testid="document-catalogued"]').exists()).toBe(false)
     expect(w.text()).toContain('The issuer')
     expect(w.find('[data-testid="document-more"]').exists()).toBe(false)
     expect(w.get('[data-testid="document-quote"]').attributes('disabled')).toBeDefined()

@@ -141,11 +141,19 @@ others, and that reader is a model. The judged set may itself lean on names.
 
 ## What is built
 
-- `podcast_scraper.knowledge_joins`: the rules as one pure function, `plan`, from things and people's decisions to what
-  is joined, held and proposed, with the reason for each join; `changes` between two plans; `evidence`, the joins as
-  entries for the identity build. Twenty deliberate changes to the rules each fail a test.
-- `podcast_scraper knowledge joins` reads the loaded datasets and prints what the rules find. `--evidence` prints the
-  entries. It writes nothing.
+- `podcast_scraper.knowledge_joins`: the rules as one pure function, `plan`, from things, the pairs of a part and its
+  whole, and people's decisions to what is joined, held and proposed, with the reason for each join; `changes` between
+  two plans; `evidence`, the joins as entries for the identity build. Twenty-three deliberate changes to the rules each
+  fail a test.
+- **The rules name no kind.** Which kinds a name may join, which kinds count as one, and what sets two apart is
+  declared with each kind (`joins_by_name`, `family`, `apart_where`); with nothing declared, only numbers and people
+  join. A link type says that it leads from a part to its whole (`part`), and such a pair is kept apart.
+- `podcast_scraper knowledge joins` reads the loaded datasets as a reader does and prints what the rules find.
+  `--evidence` prints the entries. It writes nothing.
+
+**Not built:** a person's decisions are not read. They are the identity build's to keep, and until it takes the scope
+`object` there is none: `accept` and `apart` are fed by the tests only. Nothing reads the evidence either: this
+repository's own check of evidence takes organisations only. So no join is stored or shown.
 
 On the default sources, 2026-12-31: 35,774 things; 1,376 joined sets holding 2,781 things (767 by a number alone, 564
 by a name alone, 45 by both); none held; 293 proposed. It runs in about a second.
@@ -236,9 +244,10 @@ answers for one thing, and the reason holds here.
 
 ## Testing
 
-- Each rule and each limit, with a test that fails when it is taken out.
-- The judged pairs as a gate, those read here included: a change to the rules may bring no more wrong joins **and lose
-  no more right ones** than are written here.
-- Three things joined by a number and a name, whose set breaks a limit, in every order.
-- A hidden source: none of its words, names or links is seen through a joined thing.
-- `knowledge refresh` twice: the second changes no join.
+- Each rule and each limit, with a test that fails when it is taken out (built).
+- Three things joined by a number and a name, whose set breaks a limit, in every order (built).
+- A hidden source: none of its things is read (built). That none of its words is seen through a joined thing waits
+  for the readers of joins.
+- The judged pairs as a gate: not built. The pairs are a catalogue's own data and are not in the repository; a gate
+  needs them fetched at test time or a fixture written for it.
+- `knowledge refresh` twice: the second changes no join. Not built as a test; `changes` between two plans is.

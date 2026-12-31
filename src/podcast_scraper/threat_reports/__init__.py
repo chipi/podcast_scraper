@@ -11,6 +11,7 @@ from ..content_types import (
     ItemContext,
     KG,
     SourceItem,
+    SourceTerms,
     StageProfile,
     SUMMARY,
     Transport,
@@ -25,6 +26,15 @@ NAME = "threat_report"
 REPORT = "report"
 #: What a library is called on screen, by its transport.
 LIBRARIES = {orkl.NAME: "ORKL"}
+#: What each library says of the use of its reports, by its name on screen.
+TERMS = {"ORKL": orkl.TERMS}
+
+
+def _number(link: str) -> Tuple[str, str]:
+    """A report's public number in a catalogue of reports: its address (``report_knowledge``)."""
+    from ..report_knowledge import address
+
+    return "url", address(link)
 
 
 def _identity(item: SourceItem) -> str:
@@ -76,6 +86,8 @@ REPORTS = ContentType(
     catalogued=True,
     # The text is its publisher's: read here, and read there by a person (ADR-179).
     shows_text=False,
+    terms_of=lambda library: TERMS.get(library or ""),
+    catalogue_number=_number,
 )
 
 TYPES: Tuple[ContentType, ...] = (REPORTS,)

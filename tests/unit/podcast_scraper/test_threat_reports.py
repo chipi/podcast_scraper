@@ -67,6 +67,22 @@ def test_a_later_run_takes_what_came_after_oldest_first(monkeypatch: pytest.Monk
     assert orkl.list_items(SOURCE, cursor) == ([], cursor)
 
 
+def test_after_a_long_pause_no_report_is_passed_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    """1,400 new ones are more than the first run's 1,000: the oldest come first, and the cursor
+    goes no further than those, so the next run goes on from there."""
+    _library(monkeypatch, [_row(n) for n in range(1500, 0, -1)])
+    seen: List[str] = []
+    cursor: Optional[str] = _row(100)["created_at"]
+    for _ in range(8):
+        items, cursor = orkl.list_items(SOURCE, cursor)
+        seen += [i.item_id for i in items]
+        assert len(items) <= orkl.KEEP and (not items or cursor == items[-1].cursor)
+    assert seen == [f"h{n}" for n in range(101, 1501)]
+    monkeypatch.setattr(orkl, "ALL_PAGES", 3)
+    with pytest.raises(orkl.NotAnswered, match="more than 150 reports as new"):
+        orkl.list_items(SOURCE, _row(100)["created_at"])
+
+
 def test_what_cannot_be_read_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
     old = f"{TODAY - timedelta(days=orkl.MAX_AGE_DAYS + 1)}T00:00:00Z"
     rows = [
@@ -104,6 +120,20 @@ def test_a_report_is_listed_in_studio_and_its_text_is_not_shown() -> None:
     context = ct.ItemContext(content_type=kind, transport=orkl.NAME)
     doc = kind.shape_metadata({"feed": {"title": "https://orkl.test", "feed_id": "f"}}, context)
     assert doc == {"content_type": "threat_report", "feed": {"title": "ORKL", "feed_id": "f"}}
+
+
+def test_a_reports_details_say_what_its_library_allows_and_lead_to_the_catalogue() -> None:
+    kind = ct.content_type(reports.NAME)
+    assert kind.terms_of is not None and kind.catalogue_number is not None
+    terms = kind.terms_of("ORKL")
+    assert terms is not None and "no licence" in terms.licence and terms.url == "https://orkl.eu"
+    assert kind.terms_of("Another library") is None and kind.terms_of(None) is None
+    # The number is the one the catalogue's reader gives the same report (report_knowledge).
+    from podcast_scraper import report_knowledge as rk
+
+    link = "https://www.lab.test/a/#top"
+    thing = rk._report("h1", "orkl", "T", link, "2026-01-01", "", "")
+    assert kind.catalogue_number(link) in thing.identifiers
 
 
 @pytest.mark.parametrize("link", ["https://lab.test/a", None])

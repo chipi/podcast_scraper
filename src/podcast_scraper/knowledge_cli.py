@@ -77,19 +77,20 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         for name, (_, one) in specs.items():
             print(f"{name:22} {one.title}  [{one.licence}]")
         return 0
-    engine = pipeline_rw_engine()
-    if args.action == "list":
-        with engine.connect() as conn:
-            print(json.dumps(knowledge.dataset_list(conn), indent=2))
-        return 0
-    if args.action == "joins":
+    if args.action in ("list", "joins"):
+        # What only reads asks as a reader does, not with the pipeline's rights.
         from podcast_scraper.db import knowledge_members
+        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
-        order = [f"{s.provider}/{s.dataset_id}" for _reader, s in specs.values()]
-        with engine.connect() as conn:
+        with read_connection(corpus_ro_engine()) as conn:
+            if args.action == "list":
+                print(json.dumps(knowledge.dataset_list(conn), indent=2))
+                return 0
+            order = [f"{s.provider}/{s.dataset_id}" for _reader, s in specs.values()]
             made = knowledge_members.evidence if args.evidence else knowledge_members.report
             print(json.dumps(made(conn, order), indent=2))
         return 0
+    engine = pipeline_rw_engine()
     if args.action == "refresh":
         from podcast_scraper.knowledge_refresh import refresh
 

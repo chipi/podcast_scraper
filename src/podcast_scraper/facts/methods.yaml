@@ -2,25 +2,40 @@
 # name: a method's name is stored with every fact it finds, so a changed method needs a new one.
 # Work at scale runs on local models only (RFC-150, G0): a method with a paid model is a yardstick for
 # small tests, never the default.
-# Prices are dollars a million tokens. Endpoints: PODCAST_FACTS_<NAME>_URL and _KEY.
+# Prices are dollars a million tokens. Endpoints: PODCAST_FACTS_<NAME>_URL and _KEY; the endpoint
+# `configured` is the pipeline's own model, from the settings file that `facts read --config` names.
 methods:
-  speech-2:
-    careful: true
+  # The pipeline's own model (the DGX's, in production) finds and checks, and nothing is paid. It
+  # says yes too easily to be trusted alone, so its facts are proposals: a person confirms each.
+  local-1:
+    proposes: true
+    per_request: 1
+    check: careful
     finder:
-      endpoint: claude
-      model: claude-eval-haiku
-      outside: true
-      usd_in: 0.1
-      usd_out: 0.5
-      workers: 8
-      options: {reasoning_effort: xhigh}
-    checker:
-      endpoint: claude
-      model: claude-eval-sonnet
-      outside: true
-      usd_in: 2.0
-      usd_out: 10.0
+      endpoint: configured
+      model: configured
+      outside: false
+      usd_in: 0
+      usd_out: 0
       max_tokens: 4000
-      workers: 8
-      options: {reasoning_effort: high}
-    measured: "A yardstick, not for use at scale: 88 of 99 kept facts right, on ten episodes used before (2026-12-30)"
+      workers: 2
+      options: {temperature: 0}
+    checker:
+      endpoint: configured
+      model: configured
+      outside: false
+      usd_in: 0
+      usd_out: 0
+      max_tokens: 500
+      workers: 2
+      options: {temperature: 0}
+    measured: "Proposes only. With Qwen3 30B on ten episodes used before (2026-12-31), its two checks kept 37 of 52 right facts and removed 101 of 142 wrong ones: about 3 in 10 of what it keeps is right. Below the mark of 8 in 10, so a person confirms each fact."
+# A method with paid models is a yardstick for small tests. None is shipped: add one in a file of
+# your own, named by PODCAST_FACTS_METHODS, in this form (measured on 2026-12-30 with a small and a
+# large model of one family: 88 of 99 kept facts right, on ten episodes used before):
+#
+#   yardstick-1:
+#     careful: true
+#     finder:  {endpoint: paid, model: <small model>, outside: true, usd_in: 0.1, usd_out: 0.5, workers: 8}
+#     checker: {endpoint: paid, model: <large model>, outside: true, usd_in: 2.0, usd_out: 10.0, max_tokens: 4000, workers: 8}
+#     measured: "what you measured, where and when"

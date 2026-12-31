@@ -24,6 +24,9 @@ def parse_facts_argv(argv: Sequence[str]) -> argparse.Namespace:
     read.add_argument("--budget", type=float, required=True, help="the most to spend, in dollars")
     read.add_argument("--max-items", type=int, default=10)
     read.add_argument("--allow-outside", action="store_true", help="the text may leave")
+    read.add_argument(
+        "--config", help="the pipeline's settings file, for a method that asks the configured model"
+    )
     args = parser.parse_args(list(argv))
     args.command = "facts"
     return args
@@ -46,16 +49,28 @@ def run_facts_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         log.error("facts: no method %s; known: %s", args.method, ", ".join(sorted(methods)))
         return 1
     from podcast_scraper.db.engines import pipeline_rw_engine
+    from podcast_scraper.facts.methods import Chat, configured
 
+    method = methods[args.method]
     try:
+        own = None
+        if method.asks_configured:
+            if not args.config:
+                raise ValueError(f"{args.method} asks the configured model: name it with --config")
+            from podcast_scraper.config import Config, load_config_file
+
+            own = configured(Config(**load_config_file(args.config)))
+            if own.outside and not args.allow_outside:
+                raise job.NotAllowed("the configured model is an outside provider's; allow it")
         report = job.run(
             pipeline_rw_engine(),
             args.method,
-            methods[args.method],
+            method,
             args.show,
             budget_usd=args.budget,
             max_items=args.max_items,
             allow_outside=args.allow_outside,
+            connect=lambda spec: Chat(spec, own=own),
         )
     except (job.NotAllowed, ValueError) as exc:
         log.error("facts: %s", exc)

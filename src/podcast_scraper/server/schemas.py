@@ -5806,6 +5806,25 @@ class DocumentEntity(BaseModel):
     label: str
 
 
+class DocumentSourceTerms(BaseModel):
+    """What an item's source says of the use of its items (``content_types.SourceTerms``)."""
+
+    name: str
+    licence: str
+    url: Optional[str] = None
+
+
+class DocumentCatalogueThing(BaseModel):
+    """A dataset's thing for the same item, with that dataset's licence and credit line."""
+
+    id: str
+    label: str
+    dataset: str
+    licence: Optional[str] = None
+    licence_url: Optional[str] = None
+    credit: Optional[str] = None
+
+
 class ItemDocumentResponse(BaseModel):
     """Response for GET /api/corpus/items/document."""
 
@@ -5818,6 +5837,12 @@ class ItemDocumentResponse(BaseModel):
     link: Optional[str] = Field(default=None, description="Where the item was published.")
     text_shown: bool = Field(description="False: the text is not shown (``text_reason``).")
     text_reason: Optional[Literal["type_does_not_show_text", "no_document"]] = None
+    source_terms: Optional[DocumentSourceTerms] = Field(
+        default=None, description="What the item's source says of its use, when its type knows."
+    )
+    catalogued_as: Optional[DocumentCatalogueThing] = Field(
+        default=None, description="The thing a shown dataset states for this same item."
+    )
     kind: Optional[str] = Field(default=None, description="The document kind of ``segments``.")
     kinds: list[str] = Field(default_factory=list, description="The kinds the item holds.")
     total_segments: int = 0

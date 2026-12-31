@@ -13,6 +13,7 @@ import {
 } from '../../api/attacksApi'
 import { useKnowledgeStore } from '../../stores/knowledge'
 import { StaleGeneration } from '../../utils/staleGeneration'
+import { web } from '../../utils/webLink'
 
 const emit = defineEmits<{ 'go-graph': [id: string] }>()
 
@@ -152,11 +153,6 @@ const steps = computed(() => {
   const v = attack.value?.props.steps
   return Array.isArray(v) ? v.map(String).slice(0, 25) : []
 })
-
-/** Only an http(s) address is offered as a link: the text comes from a file. */
-function web(url: string): string {
-  return /^https?:\/\//i.test(url) ? url : ''
-}
 
 /** How long before or after the attack the words were written: old words may no longer hold. */
 function age(written: string): string {

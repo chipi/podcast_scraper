@@ -44,6 +44,28 @@ reads of a past day, and links in the graph engine's own slices: Studio reads th
 This RFC is the ground only. It does not extract typed things from text, read STIX, match names or
 infer anything. Each of those gets its own RFC and builds on this one.
 
+## What is built, and what is not (2026-12-31)
+
+**Built:** the registry of kinds and link types, with what the platform's own readers need to know of them (an
+event, a document, a link's role, a part and its whole); the dataset tables with releases, the loss guard, the undo
+and the show gate with its log; `load_release` and the daily refresh; the fence that keeps a dataset's things out of
+every reader of items; the search, the neighbourhood and the page of stated facts.
+
+**Not built:** links from an item's text as section 5 describes them (`write_item_links`, `link_quotes`,
+`link_decisions` and the sweep). What a text says is kept as facts of the item
+([RFC-150](RFC-150-facts-from-texts.md)) and is not a link yet. Also not built: the removal of a dataset for good,
+the declared attributes of section 1, and inferred links.
+
+**Differs from the text below:**
+
+- The first release can be undone. The dataset is then left with none, nothing of it is read, and a load starts it
+  again: a reader's fault at the first load must have a way back.
+- A thing or link whose `props` are over the limit is left out and counted, and the rest of the release is loaded. So
+  is a row that is not in its file's form; a file of which most rows are not is refused.
+- A load is refused for an id that a row no dataset states holds **and an item names**. One that only another
+  dataset's link holds, as after an undo, is taken up again.
+- What drops out of a feed of the latest takes its public numbers and its links along.
+
 ## Terms
 
 - **Thing:** an entity: a row of `entities`.
@@ -102,8 +124,11 @@ Counted on 2026-12-29 on MITRE ATT&CK's public STIX 2.1 files. They shape severa
 ## Non-goals
 
 - **No extraction of typed things or links from text.** The tables take what a later stage writes.
-- **No STIX reader and no catalogue.** The tests use a small fixture dataset.
-- **No matching of a name in a text to a known thing,** beyond an exact identifier.
+- **No third party's data in the repository.** The tests use a small fixture dataset. The readers of published
+  catalogues came later, with [RFC-151](RFC-151-from-an-attack-to-who-is-at-risk.md) and the
+  [guide to the public sources](../guides/PUBLIC_KNOWLEDGE_SOURCES.md).
+- **No matching of a name in a text to a known thing,** beyond an exact identifier. The search by name and the
+  joining of things across datasets came later, with [RFC-152](RFC-152-one-thing-from-many-sources.md).
 - **No inferred links.** The third origin is named so that nobody uses the other two for it. Its table
   comes with the RFC that defines rules and chains.
 - **No measurements, files, places or maps:** `dataset_evidence`, `dataset_evidence_inputs` and
@@ -634,13 +659,13 @@ states the thing.
 
 | Goal | Test |
 | --- | --- |
-| G1 | `test_a_types_declaration_is_complete_or_refused`, `test_two_extensions_cannot_clash`, `test_the_platforms_types_equal_the_engines_edges`, `test_the_types_page_is_current` |
-| G2 | `test_one_link_many_statements`, `test_a_reimport_replaces_only_that_items_quotes`, `test_a_link_with_no_statement_is_not_served_and_the_sweep_takes_it`, `test_a_writer_and_the_sweep_meet`, `test_a_decision_outlives_a_reimport_and_a_release`, `test_the_order_of_imports_does_not_decide_a_kind`, `test_an_unchanged_quote_keeps_its_verdict` |
-| G3 | the table checks: a quote with no place and a reference with no release are refused by the database |
-| G4 | `test_every_change_of_show_is_logged`, `test_the_same_file_twice_writes_nothing`, `test_a_gone_link_is_closed_not_deleted`, `test_a_truncated_release_is_refused`, `test_a_large_loss_needs_a_confirmation`, `test_undo_restores_the_previous_release`, `test_a_retired_object_gives_up_its_number` |
-| G5 | `test_a_dataset_to_verify_serves_nothing`, `test_a_link_of_a_hidden_item_is_hidden`, `test_an_unchecked_quote_is_not_served`, `test_a_quote_of_a_type_that_hides_its_text_is_never_served`, `test_a_link_decided_wrong_is_hidden`, `test_a_viewer_never_sees_a_review_only_link` |
-| G6 | `test_a_release_leaves_the_identity_builds_inputs_unchanged`, `test_an_items_number_for_a_thing_leaves_them_unchanged`; the existing golden and end-to-end tests; a byte comparison of item files, slices and responses with and without the change; the graph's statement counts |
-| Limits | one test each, at the limit and above it |
+| G1 | `test_a_types_declaration_is_complete_or_refused`, `test_two_extensions_cannot_clash`, `test_a_modules_types_are_in_the_registry`, `test_the_shipped_vocabulary_is_accepted_and_the_tables_hold_the_same_pattern` |
+| G2 | from datasets: `test_a_gone_link_is_closed_not_deleted`, `test_a_changed_thing_keeps_what_was_said_before`, `test_a_kind_follows_what_is_stated_now`. From items: not built |
+| G3 | `test_the_database_refuses_a_link_to_itself_and_a_reference_without_a_release` |
+| G4 | `test_every_change_of_show_is_logged_and_the_log_is_never_changed`, `test_the_same_file_twice_writes_nothing`, `test_a_truncated_release_is_refused_unless_confirmed`, `test_undo_restores_the_previous_release`, `test_a_bad_first_release_is_undone_and_the_dataset_starts_again`, `test_an_undone_thing_that_another_dataset_links_to_is_taken_up_again`, `test_a_retired_object_gives_up_its_number` |
+| G5 | `test_a_dataset_nobody_cleared_serves_nothing`, `test_a_link_only_a_hidden_dataset_states_is_not_served`, `test_a_number_only_a_hidden_dataset_gives_finds_nothing`. Quotes of items: not built |
+| G6 | `test_a_release_writes_no_identifier_of_the_identity_build`, and the tests of the fence in `test_db_dataset_gate.py`. Not tested: what the rows a release adds to `entities` do to an identity build's input hash; a byte comparison of item files with and without a catalogue |
+| Limits | `test_a_release_is_whole_or_refused`, `test_one_thing_too_large_is_left_out_and_the_rest_is_loaded`. The limits of 100,000 things and 500,000 links have no test at the limit |
 
 The fixture dataset is small, written for the tests, and holds each awkward case found in the real files:
 a shared name, a reused number, a replaced object, an object in two datasets, a hub.
@@ -658,6 +683,10 @@ engine, and record rows, size and time.
 
 ## Not covered
 
+- **Measured only on a development database** (2026-12-31: 38,497 entities, 37,881 statements of things, 72,043
+  links, 157 items): the check that every load runs, 0.7 s; a search, 0.2 to 0.3 s; the list of events, 0.2 s. With
+  a served corpus of production's size none of these is measured, and the check reads every table that points at an
+  entity: it must be timed on a copy before the daily refresh runs there.
 - **Not measured:** disk size, load time and slice speed with a catalogue loaded; how many things change
   content between two releases.
 - **Not designed:** extraction and its check of a quote; the STIX reader; matching; rules, chains and

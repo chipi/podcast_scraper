@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 import { decideFact, fetchFacts, type Fact, type FactState, type FactWord } from '../../api/factsApi'
 import { fetchStatedFacts, type StatedFact } from '../../api/knowledgeApi'
 import { proofOf, useKnowledgeStore } from '../../stores/knowledge'
+import { web } from '../../utils/webLink'
 
 const emit = defineEmits<{ 'go-graph': [id: string] }>()
 
@@ -82,7 +83,7 @@ function message(e: unknown): string {
 
 function inState(f: Fact): boolean {
   const word = f.decided
-  if (checked.value === 'new') return !word && f.checker === 'right'
+  if (checked.value === 'new') return !word && f.checker !== 'wrong'
   if (checked.value === 'refused') return !word && f.checker === 'wrong'
   if (checked.value === 'shown') return (word ?? f.checker) === 'right'
   return word === checked.value
@@ -134,11 +135,6 @@ function moment(ms: number | null): string {
 function said(f: Fact): string {
   const day = f.item.published_at?.slice(0, 10)
   return [f.speakers.join(', '), f.item.title, day, moment(f.start_ms)].filter(Boolean).join(' · ')
-}
-
-/** Only an http(s) address is offered as a link: the text comes from a file. */
-function web(url: string): string {
-  return /^https?:\/\//i.test(url) ? url : ''
 }
 
 onMounted(async () => {

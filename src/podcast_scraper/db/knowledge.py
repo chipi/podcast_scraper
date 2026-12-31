@@ -147,6 +147,40 @@ def find(
     return list(out.values())[:most]
 
 
+def numbered(conn: Connection, scheme: str, value: str) -> Optional[dict[str, Any]]:
+    """The thing that a shown dataset states now under this public number, with the dataset's
+    title, licence and credit line; None when there is none."""
+    t, d, e, n = reference_things, datasets, entities, reference_identifiers
+    row = conn.execute(
+        select(e.c.natural_id, t.c.label, d.c.title, d.c.licence, d.c.licence_url, d.c.credit_text)
+        .select_from(
+            n.join(d, d.c.dataset_pk == n.c.dataset_pk)
+            .join(
+                t,
+                and_(
+                    t.c.dataset_pk == n.c.dataset_pk,
+                    t.c.entity_id == n.c.entity_id,
+                    t.c.until_ordinal.is_(None),
+                ),
+            )
+            .join(e, e.c.entity_id == n.c.entity_id)
+        )
+        .where(_shown(d), n.c.until_ordinal.is_(None), n.c.scheme == scheme, n.c.value == value)
+        .order_by(d.c.dataset_pk)
+        .limit(1)
+    ).first()
+    if row is None:
+        return None
+    return {
+        "id": row.natural_id,
+        "label": row.label,
+        "dataset": row.title,
+        "licence": row.licence,
+        "licence_url": row.licence_url,
+        "credit": row.credit_text,
+    }
+
+
 def _found(matches: ColumnElement[bool], rank: Any, kind: Optional[str]) -> Select[Any]:
     t, d, e = reference_things, datasets, entities
     statement = (

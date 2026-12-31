@@ -4,14 +4,13 @@
 // STUDIO (default http://127.0.0.1:5199) and AS (default ada-admin) name the server and the development user.
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import os from 'node:os'
 import path from 'node:path'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const { chromium } = createRequire(path.resolve(here, '../../../../web/workbench/package.json'))('@playwright/test')
-const [event, thing, dir = os.tmpdir()] = process.argv.slice(2)
-if (event !== 'kinds' && (!event || !thing)) {
-  console.error('usage: node look.mjs "<event>" "<thing>" [dir] | node look.mjs kinds')
+const [event, thing, dir] = process.argv.slice(2)
+if (event !== 'kinds' && (!event || !thing || !dir)) {
+  console.error('usage: node look.mjs "<event>" "<thing>" <dir for the pictures> | node look.mjs kinds')
   process.exit(2)
 }
 const studio = process.env.STUDIO ?? 'http://127.0.0.1:5199'

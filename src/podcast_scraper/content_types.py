@@ -157,6 +157,15 @@ def _podcast_index_part(run: Any) -> None:
 
 
 @dataclass(frozen=True)
+class SourceTerms:
+    """What a source says of the use of its items, as somebody read it."""
+
+    name: str
+    licence: str
+    url: str = ""
+
+
+@dataclass(frozen=True)
 class ContentType:
     """One kind of item: its id scheme, stage profile, prompt profile and viewer card kind."""
 
@@ -260,6 +269,12 @@ class ContentType:
     shows_text: bool = False
     #: The type's plural name on screen (``""``: derived from ``name``, :func:`type_label`).
     label: str = ""
+    #: What the source of an item says of its use, by the source's title, for the item's details:
+    #: the counterpart of a feed's licence tag. None: the type knows none.
+    terms_of: Optional[Callable[[Optional[str]], Optional["SourceTerms"]]] = None
+    #: The public number under which a dataset may state the same item, from the address it was
+    #: published at, as ``(scheme, value)``: the item's details then lead to that thing.
+    catalogue_number: Optional[Callable[[str], Tuple[str, str]]] = None
 
     def __post_init__(self) -> None:
         if self.source_kind not in SOURCE_KINDS:

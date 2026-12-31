@@ -88,7 +88,14 @@ def run(
     if method.outside and not allow_outside:
         raise NotAllowed(f"{name} sends the text to an outside provider; allow it for this run")
     finder, checker = (
-        Meter(connect(spec), spec.model, spec.usd_in, spec.usd_out, budget_usd, spec.max_tokens)
+        Meter(
+            chat := connect(spec),
+            getattr(chat, "model", spec.model),
+            spec.usd_in,
+            spec.usd_out,
+            budget_usd,
+            spec.max_tokens,
+        )
         for spec in (method.finder, method.checker)
     )
     report = RunReport()
@@ -113,7 +120,16 @@ def run(
                 workers=method.finder.workers,
             )
             checker.limit_usd = budget_usd - finder.spent_usd
-            reading = check(found, body.text, body.show, checker, workers=method.checker.workers)
+            reading = check(
+                found,
+                body.text,
+                body.show,
+                checker,
+                workers=method.checker.workers,
+                careful=method.check == "careful",
+            )
+            if method.proposes:
+                reading = reading.proposed()
             with engine.begin() as conn:
                 store.write_reading(conn, body, name, reading)
         except BudgetReached as exc:

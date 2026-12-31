@@ -15,7 +15,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from podcast_scraper.content_types import catalogued_types, registry
-from podcast_scraper.db import intents
+from podcast_scraper.db import intents, knowledge
 from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.news_items import NEWS_ARTICLE
@@ -23,10 +23,12 @@ from podcast_scraper.server.catalog_cache import studio_catalog
 from podcast_scraper.server.corpus_catalog import CatalogEpisodeRow
 from podcast_scraper.server.pathutil import resolve_corpus_path_param
 from podcast_scraper.server.schemas import (
+    DocumentCatalogueThing,
     DocumentEntity,
     DocumentInsight,
     DocumentQuote,
     DocumentSegment,
+    DocumentSourceTerms,
     ItemDocumentResponse,
 )
 from podcast_scraper.server.viewer_access import operator_viewer
@@ -133,6 +135,11 @@ def _response(
     held = [k for k in ctype.document_kinds if intents.reading_document(conn, row_id, k)]
     kind = kind or (held[0] if held else None)
     document_id = intents.reading_document(conn, row_id, kind) if kind else None
+    link = intents.item_link(conn, row_id)
+    terms = ctype.terms_of(row.feed_title) if ctype.terms_of else None
+    thing = None
+    if ctype.catalogue_number is not None and link:
+        thing = knowledge.numbered(conn, *ctype.catalogue_number(link))
     out = ItemDocumentResponse(
         path=str(root),
         metadata_relative_path=row.metadata_relative_path,
@@ -140,7 +147,13 @@ def _response(
         content_type=row.content_type,
         title=row.episode_title,
         publish_date=row.publish_date,
-        link=intents.item_link(conn, row_id),
+        link=link,
+        source_terms=(
+            DocumentSourceTerms(name=terms.name, licence=terms.licence, url=terms.url or None)
+            if terms
+            else None
+        ),
+        catalogued_as=DocumentCatalogueThing(**thing) if thing else None,
         text_shown=ctype.shows_text and document_id is not None,
         text_reason=(
             "type_does_not_show_text"

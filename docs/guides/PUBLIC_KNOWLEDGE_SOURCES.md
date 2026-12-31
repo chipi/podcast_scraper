@@ -14,6 +14,20 @@ podcast_scraper knowledge refresh
 
 It fetches every default source and loads it. Nothing is asked of a model, and no key is needed.
 
+**That one line does not cover every source.** It shows those whose terms, as the list records them, allow showing
+and commercial use. Four are held back and stay hidden until you name them, having read their terms yourself:
+
+| Source | Why it is held back |
+| --- | --- |
+| `malpedia` | its licence does not allow commercial use |
+| `orkl`, `us-export-rules`, `gdacs` | nobody could say from their pages whether they may be shown |
+
+```bash
+export PODCAST_KNOWLEDGE_SHOW_ALSO="malpedia,orkl,us-export-rules,gdacs"   # only those you agree to
+```
+
+The refresh reports the ones it held back (`held_back`), and a name that no source has is an error.
+
 ## The default sources
 
 The list is `src/podcast_scraper/knowledge_sources.yaml`. Each row says what its publisher allows, in the publisher's own
@@ -57,8 +71,14 @@ A worker whose schedule does not name the job does not have it. What a run does:
   of it stays, for `keep_days` when given. After `matters_days` an event is no longer shown first.
 - A file that is older or much smaller than the one held is refused, and the one held stays.
 - One source that fails does not stop the others. The run then ends as failed and names it.
-- A new source is hidden until somebody agrees: for all of them by `PODCAST_KNOWLEDGE_SHOW`, for your own by
-  `show: true`, or for one by `podcast_scraper knowledge show <name> yes --by <who>`. One set to `no` stays hidden.
+- A new source is hidden until somebody agrees: for those whose terms allow it by `PODCAST_KNOWLEDGE_SHOW`, for one
+  that is held back by naming it in `PODCAST_KNOWLEDGE_SHOW_ALSO`, for your own by `show: true`, or for one by
+  `podcast_scraper knowledge show <name> yes --by <who>`. One set to `no` stays hidden. A source of your own without
+  `terms` is held back too.
+- One row that is not in its file's form, or one thing too large to store, is left out and counted in the load's
+  report (`skipped`); the rest is loaded. A file of which most rows cannot be read is refused.
+- A key in `headers` is sent to the source's own host only.
+- A load that went wrong is taken back with `podcast_scraper knowledge undo <name>`, the first one too.
 
 ## Read the reports themselves
 

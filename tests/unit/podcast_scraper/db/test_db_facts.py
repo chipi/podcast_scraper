@@ -212,6 +212,22 @@ def test_a_persons_word_hides_shows_and_holds_over_a_new_reading(
     assert _names(conn) == [] and _names(conn, "wrong") == [("the  Mill", "River")]
 
 
+def test_what_a_method_only_proposes_is_shown_when_a_person_says_so(
+    conn: Connection, item: SimpleNamespace
+) -> None:
+    """The free method says yes too easily: its facts wait for a person."""
+    body = _body(conn, item)
+    reading = _reading(RIVER, BAKERY, SLEEP).proposed()
+    facts.write_reading(conn, body, "local-1", reading)
+    assert _names(conn) == [] and facts.shown_words(conn, Viewer.ADMIN) == []
+    assert _names(conn, "new") == [("The mill", "the river"), ("bakery", "the mill")]
+    assert _names(conn, "refused") == [("bakery", "sleep")]
+    facts.decide(conn, _id(conn, "new", "the river"), "right", by="ann", **ADMIN)
+    assert _names(conn) == [("The mill", "the river")]
+    assert [w.to_text for w in facts.shown_words(conn, Viewer.ADMIN)] == ["the river"]
+    assert _names(conn, "new") == [("bakery", "the mill")]
+
+
 def test_a_word_is_changed_and_taken_back_and_each_is_kept(
     conn: Connection, item: SimpleNamespace
 ) -> None:

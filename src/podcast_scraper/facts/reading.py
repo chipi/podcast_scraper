@@ -7,6 +7,7 @@ database: this is step 1 of the RFC's rollout, which writes files only.
 from __future__ import annotations
 
 import json
+import random
 import re
 import threading
 from collections import Counter
@@ -85,6 +86,12 @@ class Reading:
         """The facts the checker called right."""
         return [f for f in self.facts if f.verdict == "right"]
 
+    def proposed(self) -> "Reading":
+        """The same reading of a method that only proposes: what its checker kept is ``unsure``,
+        and is shown when a person says that it is right."""
+        facts = [replace(f, verdict="unsure") if f.verdict == "right" else f for f in self.facts]
+        return Reading(facts, Counter(self.counts))
+
 
 def _sentences(body: str) -> Iterator[tuple[int, int]]:
     start = len(body) - len(body.lstrip())
@@ -139,6 +146,15 @@ def _json(text: str, opening: str, closing: str) -> Any:
     return json.loads(text[text.index(opening) : text.rindex(closing) + 1])
 
 
+def _rows(text: str) -> Any:
+    """The finder's rows: the list asked for, or one row alone, as a model answers for one
+    passage."""
+    starts = [i for i in (text.find("["), text.find("{")) if i >= 0]
+    if starts and text[min(starts)] == "{":
+        return [_json(text, "{", "}")]
+    return _json(text, "[", "]")
+
+
 def find_prompt(passages: Sequence[Passage], show: str, *, careful: bool = False) -> str:
     """The finder's request for some passages."""
     body = "\n\n".join(f"[{p.id}] ({show})\n{p.text}" for p in passages)
@@ -158,7 +174,7 @@ def _found(
     why = ""
     for _ in range(2):
         try:
-            rows = _json(ask(prompt).text, "[", "]")
+            rows = _rows(ask(prompt).text)
             got = {str(r["p"]).strip("[]"): r.get("facts") or [] for r in rows}
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             why = type(exc).__name__
@@ -218,15 +234,54 @@ def _checked(fact: Fact, passage: Passage, show: str, ask: Ask) -> Fact:
     raise UnreadableAnswer(f"no verdict on a fact of {fact.passage}")
 
 
-def check(reading: Reading, body: str, show: str, ask: Ask, *, workers: int = 1) -> Reading:
+def roles_prompt(fact: Fact, passage: Passage, show: str, n: int) -> tuple[str, list[str]]:
+    """The question of what the second thing is to the first, with the roles in the fact's
+    ``n``-th order, and that order. The order is the fact's own, so a reading can be repeated."""
+    order = list(prompts.ROLES)
+    random.Random(f"{fact.passage}|{fact.a}|{fact.b}|{fact.quote}|{n}").shuffle(order)
+    names = {"a": fact.a, "b": fact.b}
+    listed = "\n".join(f"{chr(65 + i)}. {prompts.ROLES[r] % names}" for i, r in enumerate(order))
+    said = {"show": show, "text": passage.text, "q": fact.quote, "list": listed, **names}
+    return prompts.ROLE_ASK % said, order
+
+
+_VERDICT = re.compile(r"VERDICT\W*(right|wrong)", re.IGNORECASE)
+_LETTER = re.compile(r"ANSWER\W*([A-Z])\b")
+
+
+def _checked_carefully(fact: Fact, passage: Passage, show: str, ask: Ask) -> Fact:
+    """A check for a model that says yes too easily: the claim step by step, then what the second
+    thing is to the first, asked in several orders. Every answer must keep the fact. An answer
+    without a letter keeps nothing."""
+    claim = prompts.CLAIM % (fact.a, fact.b, fact.quote, show, passage.text)
+    for _ in range(2):
+        said = _VERDICT.findall(ask(prompts.STEPS % (claim, fact.a, fact.b)).text)
+        if said:
+            break
+    else:
+        raise UnreadableAnswer(f"no verdict on a fact of {fact.passage}")
+    if said[-1].lower() != "right":
+        return replace(fact, verdict="wrong", why="step by step")
+    for n in range(prompts.ORDERS):
+        prompt, order = roles_prompt(fact, passage, show, n)
+        letters = _LETTER.findall(ask(prompt).text)
+        at = ord(letters[-1]) - 65 if letters else -1
+        role = order[at] if 0 <= at < len(order) else "no answer"
+        if role != prompts.KEEPS:
+            return replace(fact, verdict="wrong", why=f"asked what it is: {role}")
+    return replace(fact, verdict="right", why="step by step, and asked what it is")
+
+
+def check(
+    reading: Reading, body: str, show: str, ask: Ask, *, workers: int = 1, careful: bool = False
+) -> Reading:
     """The same reading with the checker's verdict on every fact. One without an answer ends the
-    whole reading: an unchecked fact is not a fact."""
+    whole reading: an unchecked fact is not a fact. ``careful`` asks as a weak model needs."""
     passages = {p.id: p for p in cut(body)}
     done = Reading(counts=Counter(reading.counts))
+    one = _checked_carefully if careful else _checked
     with ThreadPoolExecutor(max(workers, 1)) as pool:
-        done.facts = list(
-            pool.map(lambda f: _checked(f, passages[f.passage], show, ask), reading.facts)
-        )
+        done.facts = list(pool.map(lambda f: one(f, passages[f.passage], show, ask), reading.facts))
     for fact in done.facts:
         done.counts[f"checked: {fact.verdict}"] += 1
     return done

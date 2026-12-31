@@ -36,6 +36,17 @@ export interface ItemDocumentResponse {
   /** Where it was published. */
   link?: string | null
   text_shown: boolean
+  /** What the item's source says of its use, when its type knows. */
+  source_terms?: { name: string; licence: string; url?: string | null } | null
+  /** The thing a shown dataset states for this same item. */
+  catalogued_as?: {
+    id: string
+    label: string
+    dataset: string
+    licence?: string | null
+    licence_url?: string | null
+    credit?: string | null
+  } | null
   text_reason?: 'type_does_not_show_text' | 'no_document' | null
   kind?: string | null
   kinds?: string[]

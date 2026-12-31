@@ -70,9 +70,11 @@ def upgrade() -> None:
             name="item_facts_reading_fkey",
             ondelete="CASCADE",
         ),
-        sa.CheckConstraint("type IN ('needs')", name="item_facts_type_check"),
+        sa.CheckConstraint("type <> ''", name="item_facts_type_check"),
         sa.CheckConstraint("held IN ('now', 'past', 'ended')", name="item_facts_held_check"),
-        sa.CheckConstraint("verdict IN ('right', 'wrong')", name="item_facts_verdict_check"),
+        sa.CheckConstraint(
+            "verdict IN ('right', 'wrong', 'unsure')", name="item_facts_verdict_check"
+        ),
         sa.CheckConstraint(
             "from_text <> '' AND to_text <> '' AND from_key <> '' AND to_key <> '' "
             "AND quote <> ''",

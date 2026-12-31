@@ -3,7 +3,9 @@
 ORKL (https://orkl.eu) gives a report's title, date, address and the text taken out of it through an
 open API, so no page and no PDF is fetched. The day a report entered the library is its cursor:
 the run moves it only past reports that were written (``workflow.text_in``). Many old reports enter
-every day, so one that was published more than ``MAX_AGE_DAYS`` before is left out.
+every day, so one that was published more than ``MAX_AGE_DAYS`` before is left out. After a long
+pause the oldest of the new ones are taken first and the cursor goes no further than those, so
+none is passed over.
 """
 
 from __future__ import annotations
@@ -15,21 +17,31 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlencode
 
 from ..config import DEFAULT_USER_AGENT
-from ..content_types import SourceItem, Transport
+from ..content_types import SourceItem, SourceTerms, Transport
 from ..rss import downloader
 
 logger = logging.getLogger(__name__)
 
 NAME = "orkl"
 PAGE = 50
-#: A run looks at most this far back: 1,000 reports.
+#: The first run looks at most this far back: 1,000 reports.
 MAX_PAGES = 20
+#: A later run reads back to its cursor, through more pages than the library has reports.
+ALL_PAGES = 400
 MAX_AGE_DAYS = 365
 #: Reports one run takes.
 MAX_ITEMS = 50
+#: How many a later run holds in memory: the oldest of the new ones.
+KEEP = 4 * MAX_ITEMS
 #: Below this a "text" is a page that did not load, or a title.
 MIN_TEXT = 500
 TIMEOUT_S = 60
+#: Read on 2026-12-30: the library's pages state no licence for the reports it holds.
+TERMS = SourceTerms(
+    name="ORKL",
+    licence="The library states no licence. Each report belongs to its publisher.",
+    url="https://orkl.eu",
+)
 
 
 class NotAnswered(RuntimeError):
@@ -77,8 +89,8 @@ def list_items(source: Any, cursor: Optional[str]) -> Tuple[List[SourceItem], Op
     agent = str(getattr(source, "user_agent", None) or DEFAULT_USER_AGENT)
     oldest = (date.today() - timedelta(days=MAX_AGE_DAYS)).isoformat()
     found: Dict[str, SourceItem] = {}
-    newest = cursor
-    for number in range(MAX_PAGES):
+    newest, left_for_later = cursor, False
+    for number in range(MAX_PAGES if cursor is None else ALL_PAGES):
         rows = _page(url, agent, number)
         fresh = [r for r in rows if cursor is None or str(r.get("created_at") or "") > cursor]
         for row in fresh:
@@ -86,10 +98,19 @@ def list_items(source: Any, cursor: Optional[str]) -> Tuple[List[SourceItem], Op
             item = _item(row, oldest)
             if item is not None:
                 found.setdefault(item.item_id, item)
+        if cursor is not None and len(found) > KEEP:
+            # Pages come newest first: what is held beyond the limit is the newest, for next time.
+            kept = sorted(found.values(), key=lambda i: str(i.cursor))[:KEEP]
+            found, left_for_later = {i.item_id: i for i in kept}, True
         # The first run needs no more than it takes.
         if len(fresh) < PAGE or (cursor is None and len(found) >= MAX_ITEMS):
             break
+    else:
+        if cursor is not None:
+            raise NotAnswered(f"{url} lists more than {ALL_PAGES * PAGE} reports as new")
     items = sorted(found.values(), key=lambda i: str(i.cursor), reverse=cursor is None)
+    if left_for_later:
+        newest = str(items[-1].cursor)
     logger.info("orkl: %d report(s) with a text since %s", len(items), cursor or "ever")
     return items, newest
 

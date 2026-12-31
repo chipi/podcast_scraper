@@ -39,6 +39,8 @@ AROUND_CHARS = 300
 #: What a list may be narrowed to: served, not yet judged by a person, judged, or refused by the
 #: checker with no person's word.
 STATES = ("shown", "new", "right", "wrong", "refused")
+#: What a checker said of a fact; ``unsure`` is a kept fact of a method that only proposes.
+VERDICTS = ("right", "wrong", "unsure")
 
 
 class Body(NamedTuple):
@@ -120,7 +122,7 @@ def write_reading(conn: Connection, body: Body, method: str, reading: Reading) -
     ).scalar_one_or_none()
     if now != body.body_sha256:
         raise BodyChanged(f"item {body.item_id}: its transcript changed while it was read")
-    if any(f.verdict not in ("right", "wrong") for f in reading.facts):
+    if any(f.verdict not in VERDICTS for f in reading.facts):
         raise ValueError("a fact without a verdict is not stored")
     key = {"item_id": body.item_id, "document_id": body.document_id}
     conn.execute(
@@ -167,7 +169,8 @@ def _standing() -> Any:
 def _state(kind: Any, verdict: Any, state: str) -> ColumnElement[bool]:
     conditions: dict[str, ColumnElement[bool]] = {
         "shown": func.coalesce(kind, verdict) == "right",
-        "new": and_(kind.is_(None), verdict == "right"),
+        # What nobody decided yet: kept by a checker, or only proposed by a method that proposes.
+        "new": and_(kind.is_(None), verdict.in_(("right", "unsure"))),
         "right": kind == "right",
         "wrong": kind == "wrong",
         "refused": and_(kind.is_(None), verdict == "wrong"),
