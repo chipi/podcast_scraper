@@ -1,8 +1,24 @@
 import { fetchWithTimeout } from './httpClient'
-import type { KnowledgeSource } from './knowledgeApi'
+import type { KnowledgeSame, KnowledgeSource } from './knowledgeApi'
 
-/** What somebody named: the struck thing, only its maker, or only the kind of thing. */
-export type RiskLevel = 'product' | 'maker' | 'kind'
+/** What somebody named: the entity itself, only who provides it, or only the kind it is of. */
+export type RiskLevel = 'dependent' | 'provider' | 'kind'
+
+/** A dataset that states something, with the release it says it in. */
+export interface Stated {
+  dataset: string
+  version: string
+  released_at: string | null
+}
+
+/** One step of the path an answer rests on: a relationship in its type's words, and who states it. */
+export interface PathStep {
+  from: string
+  type: string
+  relationship: string
+  to: string
+  sources: Stated[]
+}
 
 export interface AttackRow {
   id: string
@@ -31,6 +47,8 @@ export interface AtRisk {
   struck: string
   words: Words[]
   impact: string
+  /** From the one who depends to the event, step by step. */
+  path: PathStep[]
 }
 
 export interface Attack {
@@ -38,14 +56,41 @@ export interface Attack {
   label: string
   entity_type: string
   props: Record<string, unknown>
+  /** Its core type: an event that happened, or a condition that entities have. */
+  core: string
   sources: KnowledgeSource[]
+  /** The entities of other datasets it is one with. */
+  same: KnowledgeSame[]
   known_on: string
-  struck: { label: string; proof: Words[] }[]
+  /** What `known_on` is the day of: "known since", "listed on" or "last seen". */
+  known_as: string
+  struck: {
+    id: string
+    label: string
+    entity_type: string
+    relationship: string
+    sources: Stated[]
+    proof: Words[]
+  }[]
   at_risk: AtRisk[]
   by: string[]
-  /** What it was done with, by kind of thing as the kinds are declared. */
+  behind: { id: string; label: string; entity_type: string; sources: Stated[] }[]
+  /** What it was done with, by entity type as the types are declared. */
   used: { label: string; names: string[] }[]
-  measures: { label: string; against: number }[]
+  /** How many ways of doing it its sources name. */
+  ways: number
+  measures: { id: string; label: string; against: number; sources: Stated[] }[]
+  documented: {
+    count: number
+    documents: {
+      id: string
+      label: string
+      entity_type: string
+      published: string
+      url: string | null
+      sources: Stated[]
+    }[]
+  }
 }
 
 async function answer<T>(res: Response): Promise<T> {

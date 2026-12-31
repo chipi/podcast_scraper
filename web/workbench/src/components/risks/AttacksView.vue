@@ -97,16 +97,16 @@ async function connections(): Promise<void> {
 
 const GROUPS: { id: string; title: string; hint: string; has: (r: AtRisk) => boolean }[] = [
   {
-    id: 'product',
+    id: 'dependent',
     title: 'Depend on it',
     hint: 'A source states that they use or need exactly this.',
-    has: (r) => r.level === 'product',
+    has: (r) => r.level === 'dependent',
   },
   {
-    id: 'maker',
+    id: 'provider',
     title: 'Depend on its provider',
     hint: 'A source states that they depend on who provides it. It may be another of its offerings.',
-    has: (r) => r.level === 'maker',
+    has: (r) => r.level === 'provider',
   },
   {
     id: 'kind',
@@ -120,6 +120,13 @@ const groups = computed(() =>
     (g) => g.rows.length,
   ),
 )
+
+/** Who states it, each with its release: "Catalogue, version 3 (2026-12-30)". */
+function said(sources: { dataset: string; version: string; released_at: string | null }[]): string {
+  return sources
+    .map((s) => `${s.dataset}, version ${s.version}${s.released_at ? ` (${s.released_at})` : ''}`)
+    .join('; ')
+}
 
 function text(key: string): string {
   const v = attack.value?.props[key]
@@ -139,10 +146,13 @@ function age(written: string): string {
   if (Number.isNaN(from) || Number.isNaN(to)) return ''
   const months = Math.round(Math.abs(to - from) / 2_629_800_000)
   const side = to >= from ? 'before' : 'after'
-  if (months < 1) return `written days ${side} it became known`
+  // The day is what its source gives: when it became known, was listed, or was last seen.
+  const then = { 'listed on': 'it was listed', 'last seen': 'it was last seen' }[attack.value?.known_as ?? '']
+  const what = then ?? 'it became known'
+  if (months < 1) return `written days ${side} ${what}`
   const many = months < 24 ? months : Math.round(months / 12)
   const unit = months < 24 ? 'month' : 'year'
-  return `written ${many} ${unit}${many === 1 ? '' : 's'} ${side} it became known`
+  return `written ${many} ${unit}${many === 1 ? '' : 's'} ${side} ${what}`
 }
 
 function count(r: AttackRow): string {
@@ -221,9 +231,11 @@ onMounted(() => {
         <header>
           <h2 class="text-lg font-semibold text-surface-foreground">{{ attack.label }}</h2>
           <p class="text-xs text-muted">
-            {{ knowledge.kindLabel(attack.entity_type) }}<template v-if="attack.known_on"> · known since {{ attack.known_on }}</template>
+            {{ knowledge.kindLabel(attack.entity_type) }}<template v-if="attack.known_on"> · {{ attack.known_as }} {{ attack.known_on }}</template>
             <template v-if="attack.by.length"> · done by {{ attack.by.join(', ') }}</template>
-            <template v-if="attack.struck.length"> · hit {{ attack.struck.map((s) => s.label).join(', ') }}</template>
+            <template v-if="attack.struck.length">
+              · {{ attack.core === 'condition' ? 'in' : 'hit' }} {{ brief(attack.struck.map((s) => s.label)) }}</template
+            >
           </p>
           <p v-if="text('description')" class="mt-2 line-clamp-4 text-surface-foreground">{{ text('description') }}</p>
           <p class="mt-1 flex flex-wrap gap-x-3 text-xs">
@@ -246,6 +258,23 @@ onMounted(() => {
             </button>
           </p>
         </header>
+
+        <section v-if="attack.struck.length" aria-labelledby="risk-on" data-testid="attack-struck">
+          <h3 id="risk-on" class="font-semibold text-surface-foreground">
+            {{ attack.core === 'condition' ? 'What has it' : 'What it affects' }}
+          </h3>
+          <ul class="mt-1 divide-y divide-border rounded border border-border bg-surface">
+            <li v-for="s in attack.struck" :key="s.id" class="px-3 py-2">
+              <p>
+                <span class="text-muted">{{ attack.label }} {{ s.relationship }}</span>{{ ' ' }}<strong
+                  class="text-surface-foreground"
+                  >{{ s.label }}</strong
+                >
+              </p>
+              <p class="text-xs text-muted">According to {{ said(s.sources) }}.</p>
+            </li>
+          </ul>
+        </section>
 
         <section aria-labelledby="risk-who">
           <h3 id="risk-who" class="font-semibold text-surface-foreground">Who is at risk</h3>
@@ -281,12 +310,27 @@ onMounted(() => {
                   <span class="font-medium text-surface-foreground">What they say it would do:</span>
                   “{{ r.impact }}”
                 </p>
+                <ol class="mt-1 text-xs text-muted" data-testid="risk-path">
+                  <li v-for="(p, i) in r.path" :key="i">
+                    {{ i + 1 }}. {{ p.from }} {{ p.relationship }} {{ p.to }}
+                    <span>({{ said(p.sources) }})</span>
+                  </li>
+                </ol>
               </li>
             </ul>
           </div>
           <p v-if="groups.length" class="mt-2 text-xs text-muted">
             This shows who depends on it. It does not say that anyone here was hit.
           </p>
+        </section>
+
+        <section v-if="attack.behind.length" aria-labelledby="risk-by" data-testid="attack-behind">
+          <h3 id="risk-by" class="font-semibold text-surface-foreground">Who is said to be behind it</h3>
+          <ul class="ml-4 list-disc">
+            <li v-for="b in attack.behind" :key="b.id">
+              {{ b.label }} <span class="text-xs text-muted">(according to {{ said(b.sources) }})</span>
+            </li>
+          </ul>
         </section>
 
         <section v-if="text('action') || attack.measures.length" aria-labelledby="risk-do">
@@ -297,7 +341,10 @@ onMounted(() => {
           <p v-if="text('action')">{{ text('action') }}</p>
           <ul v-if="attack.measures.length" class="ml-4 list-disc">
             <li v-for="m in attack.measures" :key="m.label">
-              {{ m.label }} <span class="text-xs text-muted">(helps against {{ m.against }} of its methods)</span>
+              {{ m.label }}
+              <span class="text-xs text-muted"
+                >(counters {{ m.against }} of its {{ attack.ways }} methods, according to {{ said(m.sources) }})</span
+              >
             </li>
           </ul>
         </section>
@@ -315,6 +362,34 @@ onMounted(() => {
             <span class="text-muted">{{ group.label }}:</span> {{ brief(group.names) }}
           </p>
         </section>
+        <section v-if="attack.documented.count" aria-labelledby="risk-docs" data-testid="attack-documented">
+          <h3 id="risk-docs" class="font-semibold text-surface-foreground">
+            Where it is documented ({{ attack.documented.count }})
+          </h3>
+          <ul class="ml-4 list-disc">
+            <li v-for="d in attack.documented.documents" :key="d.id">
+              <a
+                v-if="web(d.url)"
+                :href="web(d.url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-primary underline"
+                >{{ d.label }}</a
+              >
+              <template v-else>{{ d.label }}</template>
+              <span class="text-xs text-muted">
+                <template v-if="d.published"> · {{ d.published }}</template> · {{ said(d.sources) }}</span
+              >
+            </li>
+          </ul>
+        </section>
+
+        <footer class="text-xs text-muted" data-testid="attack-sources">
+          <p>According to {{ said(attack.sources) }}.</p>
+          <p v-if="attack.same.length">
+            One entity in several catalogues: also {{ attack.same.map((s) => `${s.label} in ${s.datasets.join(', ')}`).join('; ') }}.
+          </p>
+        </footer>
       </article>
       <p v-else-if="!opening && !error" class="text-sm text-muted">Choose an event.</p>
     </div>

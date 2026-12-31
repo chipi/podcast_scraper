@@ -37,14 +37,26 @@ const row = (id: string, over: Partial<AttackRow> = {}): AttackRow => ({
   maybe: 0,
   ...over,
 })
+const CATALOGUE = [{ dataset: 'Catalogue', version: '7', released_at: '2026-12-30' }]
+const REPORTS = [{ dataset: 'Reports', version: '2', released_at: null }]
 const risk = (who: string, over: Partial<AtRisk> = {}): AtRisk => ({
   who,
   who_id: null,
   named: 'Orion',
-  level: 'product',
+  level: 'dependent',
   struck: 'Sun Orion',
   words: [{ quote: `${who} runs on it`, document: '10-K', date: '2020-10-23', url: 'https://x.test' }],
   impact: '',
+  path: [
+    { from: who, type: 'needs', relationship: 'uses or needs', to: 'Sun Orion', sources: REPORTS },
+    {
+      from: 'Attack a',
+      type: 'security.went_through',
+      relationship: 'went through',
+      to: 'Sun Orion',
+      sources: CATALOGUE,
+    },
+  ],
   ...over,
 })
 const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
@@ -57,20 +69,47 @@ const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
     steps: ['First this', 'Then that'],
     likely_to_be_attacked: 'raised',
   },
-  sources: [],
+  core: 'event',
+  sources: [{ ...CATALOGUE[0], origin: 'reference', url: null, licence: 'L', licence_url: null, credit: 'C' }],
+  same: [],
   known_on: '2020-12',
-  struck: [{ label: 'Sun Orion', proof: [] }],
+  known_as: 'last seen',
+  struck: [
+    {
+      id: 'object:test:orion',
+      label: 'Sun Orion',
+      entity_type: 'product',
+      relationship: 'went through',
+      sources: CATALOGUE,
+      proof: [],
+    },
+  ],
   at_risk: [
     risk('Ann', { impact: 'we would stop' }),
-    risk('Bob', { level: 'maker' }),
+    risk('Bob', { level: 'provider' }),
     risk('Dan', { level: 'kind' }),
   ],
   by: ['Gang'],
+  behind: [{ id: 'object:test:gang', label: 'Gang', entity_type: 'security.group', sources: CATALOGUE }],
+  ways: 11,
+  documented: {
+    count: 12,
+    documents: [
+      {
+        id: 'object:test:r1',
+        label: 'The Big One, taken apart',
+        entity_type: 'security.report',
+        published: '2021-01-12',
+        url: 'https://reports.test/1',
+        sources: REPORTS,
+      },
+    ],
+  },
   used: [
     { label: 'Malware', names: ['Worm'] },
     { label: 'Techniques', names: Array.from({ length: 10 }, (_, i) => `Way ${i}`) },
   ],
-  measures: [{ label: 'Train people', against: 3 }],
+  measures: [{ id: 'object:test:m1', label: 'Train people', against: 3, sources: CATALOGUE }],
   ...over,
 })
 
@@ -99,15 +138,16 @@ describe('AttacksView (RFC-151)', () => {
     expect(one).toHaveBeenCalledWith('a')
     expect(view.get('[data-testid="attack-a"]').text()).toContain('1 at risk')
     expect(view.get('header').text()).toContain('done by Gang')
+    expect(view.get('header').text()).toContain('last seen 2020-12')
   })
 
   it('says who is at risk, how sure that is, and what they say it would do', async () => {
     const view = await open()
     const by = (id: string) => view.get(`[data-testid="risk-${id}"]`).text()
-    expect(by('product')).toContain('Ann')
-    expect(by('product')).toContain('“we would stop”')
-    expect(by('product')).toContain('written 2 months before it became known')
-    expect(by('maker')).toContain('Bob')
+    expect(by('dependent')).toContain('Ann')
+    expect(by('dependent')).toContain('“we would stop”')
+    expect(by('dependent')).toContain('written 2 months before it was last seen')
+    expect(by('provider')).toContain('Bob')
     expect(by('kind')).toContain('Dan')
     expect(view.find('[data-testid="risk-unclear"]').exists()).toBe(false)
     expect(view.find('[data-testid="name-same"]').exists()).toBe(false)
@@ -116,8 +156,46 @@ describe('AttacksView (RFC-151)', () => {
 
   it('says what to do and how it was done', async () => {
     const text = (await open()).get('[data-testid="attack-detail"]').text()
-    for (const part of ['First this', 'a month: raised', 'Update it.', 'Train people', 'helps against 3', 'Malware: Worm', 'Techniques:', 'and 2 more'])
+    for (const part of ['First this', 'a month: raised', 'Update it.', 'Train people', 'counters 3 of its 11 methods', 'Malware: Worm', 'Techniques:', 'and 2 more'])
       expect(text).toContain(part)
+  })
+
+  it('shows the path of each answer and who states every step, with the release', async () => {
+    const view = await open()
+    const path = view.get('[data-testid="risk-dependent"] [data-testid="risk-path"]').text()
+    expect(path).toContain('1. Ann uses or needs Sun Orion (Reports, version 2)')
+    expect(path).toContain('2. Attack a went through Sun Orion (Catalogue, version 7 (2026-12-30))')
+    const on = view.get('[data-testid="attack-struck"]').text()
+    expect(on).toContain('What it affects')
+    expect(on).toContain('Attack a went through Sun Orion')
+    expect(on).toContain('According to Catalogue, version 7 (2026-12-30).')
+    expect(view.get('[data-testid="attack-behind"]').text()).toContain(
+      'Gang (according to Catalogue, version 7 (2026-12-30))',
+    )
+    const docs = view.get('[data-testid="attack-documented"]')
+    expect(docs.text()).toContain('Where it is documented (12)')
+    expect(docs.get('a').attributes('href')).toBe('https://reports.test/1')
+    expect(docs.text()).toContain('2021-01-12 · Reports, version 2')
+    expect(view.get('[data-testid="attack-sources"]').text()).toBe(
+      'According to Catalogue, version 7 (2026-12-30).',
+    )
+  })
+
+  it('reads a condition as something entities have, and says when catalogues are joined', async () => {
+    one.mockResolvedValue(
+      detail('a', {
+        core: 'condition',
+        same: [
+          { id: 'object:x:1', label: 'Fault One', entity_type: 'security.weakness', props: {}, datasets: ['Other'], why: [] },
+        ],
+      }),
+    )
+    const view = await open()
+    expect(view.get('header').text()).toContain('in Sun Orion')
+    expect(view.get('[data-testid="attack-struck"]').text()).toContain('What has it')
+    expect(view.get('[data-testid="attack-sources"]').text()).toContain(
+      'One entity in several catalogues: also Fault One in Other.',
+    )
   })
 
   it('does not take no words for no risk', async () => {

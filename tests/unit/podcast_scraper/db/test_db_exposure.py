@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db import exposure, knowledge_assess
+from podcast_scraper.db import exposure, knowledge_assess, knowledge_same as same
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.knowledge_data import Relationship
@@ -111,7 +111,7 @@ def _risk(conn: Connection, id_: str = "camp") -> dict[str, str]:
 def test_who_depends_on_what_an_event_bears_on_and_how_closely(world: Connection) -> None:
     """Only by stored relationships: Ann on the product, Bob on who provides it, Dan on the kind
     it is of. Cat depends on another product with a like name, and no name is matched."""
-    assert _risk(world) == {"Ann": "product", "Bob": "maker", "Dan": "kind"}
+    assert _risk(world) == {"Ann": "dependent", "Bob": "provider", "Dan": "kind"}
     assert _risk(world, "w2") == {}
 
 
@@ -124,11 +124,125 @@ def test_an_event_says_what_it_bears_on_who_is_behind_it_and_what_counters_it(
         {"label": "Malware", "names": ["Worm"]},
         {"label": "Techniques", "names": ["Phish"]},
     ]
-    assert got["measures"] == [{"label": "Train people", "against": 1}]
+    assert [(m["label"], m["against"], m["id"]) for m in got["measures"]] == [
+        ("Train people", 1, "object:test:m1")
+    ]
+    assert got["ways"] == 2 and got["core"] == "event" and got["same"] == []
     first = got["at_risk"][0]
-    assert set(first) == {"who", "who_id", "named", "level", "struck", "words", "impact"}
+    assert set(first) == {"who", "who_id", "named", "level", "struck", "words", "impact", "path"}
     assert first["who_id"] == "object:test:ann" and first["named"] == "Sun Orion"
     assert first["impact"] == "we would stop" and first["words"][0]["quote"] == "ann runs on orion"
+
+
+CATALOGUE = [{"dataset": "Catalogue", "version": "v1", "released_at": "2026-01-01"}]
+STATED = [{"dataset": "Reports", "version": "v1", "released_at": "2026-01-01"}]
+
+
+def _path(conn: Connection, who: str) -> list[tuple[str, str, str, list[Any]]]:
+    got = exposure.attack(conn, "object:test:camp", **ADMIN)
+    (row,) = [r for r in got["at_risk"] if r["who"] == who]
+    return [(p["from"], p["relationship"], p["to"], p["sources"]) for p in row["path"]]
+
+
+def test_every_answer_carries_its_path_and_who_states_each_step(world: Connection) -> None:
+    """From the one who depends to the event, step by step, each with its dataset and release."""
+    hit = ("Big One", "went through", "Sun Orion", CATALOGUE)
+    assert _path(world, "Ann") == [("Ann", "uses or needs", "Sun Orion", STATED), hit]
+    assert _path(world, "Bob") == [
+        ("Bob", "uses or needs", "Sun", STATED),
+        ("Sun", "makes", "Sun Orion", STATED),
+        hit,
+    ]
+    assert _path(world, "Dan") == [
+        ("Dan", "uses or needs", "Monitoring", STATED),
+        ("Sun Orion", "is a kind of", "Monitoring", STATED),
+        hit,
+    ]
+    got = exposure.attack(world, "object:test:camp", **ADMIN)
+    assert got["struck"] == [
+        {
+            "id": "object:test:orion",
+            "label": "Sun Orion",
+            "entity_type": "product",
+            "relationship": "went through",
+            "sources": CATALOGUE,
+            "proof": [],
+        }
+    ]
+    assert got["behind"] == [
+        {
+            "id": "object:test:gang",
+            "label": "Gang",
+            "entity_type": "security.group",
+            "sources": CATALOGUE,
+        }
+    ]
+    assert got["measures"][0]["sources"] == CATALOGUE
+    # A weakness is a condition that the product has, not an event that happened to it.
+    weak = exposure.attack(world, "object:test:w1", **ADMIN)
+    assert weak["core"] == "condition" and weak["struck"][0]["relationship"] == "is a weakness in"
+
+
+def test_an_event_names_the_documents_that_are_about_it(world: Connection) -> None:
+    library = replace(SPEC, dataset_id="library", title="Library")
+    reports = [
+        _thing(f"r{n}", f"Report {n}", "security.report", props={"published": f"2021-01-{n:02d}"})
+        for n in range(1, 13)
+    ]
+    covers = [_link(r.key, "security.covers", "camp") for r in reports]
+    camp = _thing("camp", "Big One", "security.campaign")
+    _load(world, _release([camp, *reports], covers), spec=library)
+    assert exposure.attack(world, "object:test:camp", **ADMIN)["documented"]["count"] == 0
+    _show(world, spec=library)
+    found = exposure.attack(world, "object:test:camp", **ADMIN)["documented"]
+    assert found["count"] == 12 and len(found["documents"]) == exposure.MAX_DOCUMENTED
+    newest = found["documents"][0]
+    assert (newest["label"], newest["published"]) == ("Report 12", "2021-01-12")
+    assert newest["sources"] == [
+        {"dataset": "Library", "version": "v1", "released_at": "2026-01-01"}
+    ]
+
+
+def test_what_two_catalogues_state_of_one_entity_counts_once(world: Connection) -> None:
+    """Fay depends on Orion as another catalogue names it. Until the two are known to be one,
+    that reaches nobody; then Fay is found, and nothing is counted twice."""
+    other = replace(SPEC, dataset_id="other", title="Other")
+    theirs = _thing("orion-x", "Orion Platform", "product")
+    _load(
+        world,
+        _release([theirs, _thing("fay", "Fay", "product")], [_needs("fay", "orion-x")]),
+        spec=other,
+    )
+    _show(world, spec=other)
+    assert "Fay" not in _risk(world)
+    same.decide(world, "object:test:orion", "object:test:orion-x", kind=same.SAME, reviewer="ann")
+    same.rebuild(world, ["test/catalogue", "test/reports", "test/other"])
+    assert _risk(world) == {
+        "Ann": "dependent",
+        "Bob": "provider",
+        "Dan": "kind",
+        "Fay": "dependent",
+    }
+    listed = {a["label"]: a for a in exposure.attacks(world, **ADMIN)["attacks"]}
+    assert (listed["Big One"]["at_risk"], listed["Big One"]["maybe"]) == (2, 2)
+    assert listed["Big One"]["struck"] == ["Sun Orion"]
+    # Asked by the other catalogue's id for a joined event, it answers as the one that is shown.
+    twin = _thing("camp-x", "The Big One", "security.campaign")
+    _load(
+        world,
+        _release(
+            [theirs, _thing("fay", "Fay", "product"), twin], [_needs("fay", "orion-x")], day=2
+        ),
+        raw="more",
+        spec=other,
+    )
+    same.decide(world, "object:test:camp", "object:test:camp-x", kind=same.SAME, reviewer="ann")
+    same.rebuild(world, ["test/catalogue", "test/reports", "test/other"])
+    got = exposure.attack(world, "object:test:camp-x", **ADMIN)
+    assert got["id"] == "object:test:camp" and [s["id"] for s in got["same"]] == [
+        "object:test:camp-x"
+    ]
+    assert [s["dataset"] for s in got["sources"]] == ["Catalogue", "Other"]
 
 
 def test_the_list_is_the_latest_first_and_counts_each_level(world: Connection) -> None:
@@ -189,3 +303,31 @@ def test_what_a_dataset_is_worth_in_numbers(world: Connection) -> None:
     assert reports["events"] == {"count": 0} and reports["shown"] == "yes"
     with pytest.raises(knowledge_assess.NotLoaded):
         knowledge_assess.assess(world, "no", "such")
+
+
+def test_an_event_of_which_nothing_is_said_to_be_affected_is_still_listed(
+    world: Connection,
+) -> None:
+    """No catalogue says what most campaigns went through: they have who is behind them."""
+    more = replace(SPEC, dataset_id="more")
+    quiet = _thing("quiet", "Quiet One", "security.campaign", props={"last_seen": "2023-05-01"})
+    gang = _thing("gang", "Gang", "security.group")
+    said = [_link("quiet", "security.attributed_to", "gang")]
+    _load(world, _release([quiet, gang], said), spec=more)
+    _show(world, spec=more)
+    assert "Quiet One" not in {a["label"] for a in exposure.attacks(world, **ADMIN)["attacks"]}
+    listed = exposure.attacks(world, touching=False, **ADMIN)["attacks"]
+    assert [(a["label"], a["known_on"], a["struck"]) for a in listed][0] == (
+        "Quiet One",
+        "2023-05-01",
+        [],
+    )
+    got = exposure.attack(world, "object:test:quiet", **ADMIN)
+    assert got["struck"] == [] and got["at_risk"] == []
+    # The day says what it is a day of: this one is when the campaign was last seen.
+    assert (got["known_on"], got["known_as"]) == ("2023-05-01", "last seen")
+    weak = exposure.attack(world, "object:test:w1", **ADMIN)
+    assert (weak["known_on"], weak["known_as"]) == ("2021-01-01", "listed on")
+    camp = exposure.attack(world, "object:test:camp", **ADMIN)
+    assert (camp["known_on"], camp["known_as"]) == ("2020-12", "known since")
+    assert [b["label"] for b in got["behind"]] == ["Gang"]

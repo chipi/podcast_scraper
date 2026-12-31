@@ -529,9 +529,9 @@ step that rests on an identity join or a disputed assertion says so.
 | claims and assertions with releases and supersession | built for datasets. No polarity, rank or reason for ending; an undo deletes rows |
 | assertions from documents, in the same store | not built. The separate table of statements a model found in talk, and its page, were removed |
 | declared mapping version, authority, scope and subject | built for datasets: a source states its ground of authority and the relationship types it may assert, what it covers and leaves out, and each release records the mapping's and the ontology's version. A relationship that a reader works out says so. The subject of a document is not built |
-| one entity across sources | built for catalogues: the rules' outcome and people's decisions are stored, and search and the graph read a joined set as one entity. A text's entity is offered a catalogue's by name, as a suggestion. Not built: the rule over events still reads each catalogue's record by itself |
+| one entity across sources | built for catalogues: the rules' outcome and people's decisions are stored, and search, the graph and the rule over events read a joined set as one entity. A text's entity is offered a catalogue's by name, as a suggestion |
 | a mention that refers to a catalogue's entity | not possible today: a check refuses an item's row that points at one |
-| the exposure rule with levels, time and limits | one step over stored relationships, with provider and kind levels. No time, no chains |
+| the exposure rule with levels, time and limits | one step of dependence over stored relationships, at the levels dependent, provider and kind. Each answer carries its path, and every step the datasets and releases that state it; joined entities are read as one. Who is behind an event, what counters its methods and where it is documented are plain queries with their sources. No validity in time, no versions, no denial, no chains |
 | the installation's own records | not built |
 | attestation; decisions on assertions | not built |
 | competency questions with fixtures; an inventory for each vertical | not built |

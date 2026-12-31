@@ -46,8 +46,8 @@ the thing.
 
 | Level | Somebody named | What it is worth |
 | --- | --- | --- |
-| `product` | the struck thing itself | they depend on it |
-| `maker` | only who makes it | it may be another product |
+| `dependent` | the struck thing itself | they depend on it |
+| `provider` | only who makes it | it may be another product |
 | `kind` | only the kind of thing | it may be another maker's |
 
 Each is `sure` or not. **Not sure** is a name that holds the maker's name with general words ("Cisco security devices")

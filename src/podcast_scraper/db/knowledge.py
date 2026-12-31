@@ -415,6 +415,24 @@ def _wholes(conn: Connection, entity_ids: Iterable[int]) -> dict[int, tuple[int,
     return {m: tuple(whole) for whole in sets.values() if len(whole) > 1 for m in whole}
 
 
+def joined(conn: Connection) -> dict[int, tuple[int, ...]]:
+    """Every entity that is one with others, with all of its set, the one it is read as first:
+    for a reader that walks many relationships and reads each end as the entity it is."""
+    rep = _rep()
+    sets: dict[int, list[int]] = {}
+    rows = conn.execute(select(rep.c.member, rep.c.rep).order_by(rep.c.rep, rep.c.member))
+    for member, head in rows:
+        sets.setdefault(int(head), [int(head)])
+        if member != head:
+            sets[int(head)].append(int(member))
+    return {m: tuple(whole) for whole in sets.values() if len(whole) > 1 for m in whole}
+
+
+def nodes(conn: Connection, heads: Sequence[int]) -> dict[int, dict[str, Any]]:
+    """Each of ``heads`` with what every shown dataset says of it and of those it is one with."""
+    return _nodes(conn, heads)
+
+
 def _nodes(conn: Connection, heads: Sequence[int]) -> dict[int, dict[str, Any]]:
     """Each of ``heads`` as one graph node: what every shown dataset says of it and of the
     entities it is one with, which ``same`` lists with why each is joined."""
