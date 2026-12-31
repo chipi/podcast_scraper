@@ -59,8 +59,9 @@ from podcast_scraper.server.audience_filter import audience_for, AudienceFilter
 
 logger = logging.getLogger(__name__)
 
-#: Hits dropped since the process started, by reason: ``no_row``, ``not_served``, ``withheld``
-#: (transcript hits, :func:`_hydrate_transcript_hits`) and ``in_review`` (any hit of a show in
+#: Hits dropped since the process started, by reason: ``no_row``, ``withheld`` (transcript hits,
+#: :func:`_hydrate_transcript_hits`), ``not_served`` (a transcript hit, and any hit of an item
+#: that is no longer served, :func:`_fill_from_catalog`) and ``in_review`` (any hit of a show in
 #: review, for a viewer who does not see review).
 HYDRATION_DROPS: collections.Counter[str] = collections.Counter()
 
@@ -1278,7 +1279,10 @@ def _fill_from_catalog(
 
     The hits kept: the index is built over every audience (RFC-138), so a hit whose episode is a
     show in review is dropped here for a viewer who does not see review, whatever its doc type
-    (a summary, a title, a KG topic carry the index's own text), counted as ``in_review``."""
+    (a summary, a title, a KG topic carry the index's own text), counted as ``in_review``. So is a
+    hit whose item is no longer served (``served`` 0: unusable, withheld or rolled back by an
+    operator) until the next index build withdraws it, whatever its doc type: counted as
+    ``not_served``."""
     from podcast_scraper.db import intents
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.search.rows_source import UNTITLED
@@ -1294,6 +1298,7 @@ def _fill_from_catalog(
         return rows
     item_of: Dict[str, int] = {}
     in_review: Set[str] = set()
+    not_served: Set[str] = set()
     with read_connection(corpus_ro_engine()) as conn:
         for start in range(0, len(episodes), intents.MAX_KEYS):
             for item in intents.items_by_natural_ids(
@@ -1302,6 +1307,19 @@ def _fill_from_catalog(
                 item_of[str(item["natural_id"])] = int(item["item_id"])
                 if item["audience"] != "public":
                     in_review.add(str(item["natural_id"]))
+                if not item["served"]:
+                    not_served.add(str(item["natural_id"]))
+    if not_served:
+        kept = [
+            r
+            for r in rows
+            if not (
+                isinstance(m := r.get("metadata"), dict)
+                and str(m.get("episode_id") or "") in not_served
+            )
+        ]
+        HYDRATION_DROPS["not_served"] += len(rows) - len(kept)
+        rows = kept
     if not viewer.sees_review and in_review:
         kept = [
             r
