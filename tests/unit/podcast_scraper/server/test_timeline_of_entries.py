@@ -74,10 +74,17 @@ def _mapped(raw: dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
 HOOKS: dict[str, Optional[Hook]] = {"none": None, "identity": _identity, "mapped": _mapped}
 
 
-def _install(monkeypatch: pytest.MonkeyPatch, hook: Optional[Hook]) -> None:
-    monkeypatch.setattr(
-        read_hooks, "segment_speaker", hook if hook is not None else (lambda raw: (None, None))
-    )
+def _install(monkeypatch: pytest.MonkeyPatch, hook: Optional[Hook]) -> list[str]:
+    """``hook`` as the speaker stage's owner, found through the dispatch; the fields asked of it."""
+    owner = read_hooks._owner
+    asked: list[str] = []
+
+    def installed(field: str) -> Any:
+        asked.append(field)
+        return hook if field == "segment_speaker" else owner(field)
+
+    monkeypatch.setattr(read_hooks, "_owner", installed)
+    return asked
 
 
 def _before(raw: Any) -> search.Timeline:
@@ -148,3 +155,15 @@ def test_the_rows_timeline_is_unchanged_with_its_ad_spans(monkeypatch: pytest.Mo
         assert got == (search._segments_from(contract), ads, search._turn_starts_from(contract))
         if not read.adfree_only:
             assert got[1], "these entries have ad spans; the case would be vacuous without them"
+
+
+@pytest.mark.parametrize("read", [to_contract_segments, search._timeline_of_entries])
+def test_the_speaker_owner_is_resolved_once_a_call_not_once_a_segment(
+    monkeypatch: pytest.MonkeyPatch, read: Callable[[Any], Any]
+) -> None:
+    """Resolved per entry, the dispatch (two imports and the extensions, read_hooks._all) was 64%
+    of the speaker mapping: 17.8 ms against 6.5 ms over the fixtures' 6,402 segments
+    (player-api sha-f35390f, 2026-12-27, batch 5 item 4)."""
+    asked = _install(monkeypatch, _mapped)
+    read(ENTRIES)
+    assert asked.count("segment_speaker") == 1

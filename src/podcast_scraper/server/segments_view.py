@@ -71,6 +71,7 @@ def to_contract_segments(raw_segments: Any) -> list[TranscriptSegment]:
     rows: list[tuple[float, float, str, str, str | None, str | None, str]] = []
     if not isinstance(raw_segments, list):
         return out
+    speaker_of = read_hooks.segment_speaker_of()
     for idx, raw in enumerate(raw_segments):
         if not isinstance(raw, dict):
             continue
@@ -92,7 +93,7 @@ def to_contract_segments(raw_segments: Any) -> list[TranscriptSegment]:
         if not isinstance(position, int) or isinstance(position, bool):
             position = idx
         sid = f"seg_{position:04d}"
-        kind, speaker = read_hooks.segment_speaker(raw)
+        kind, speaker = speaker_of(raw)
         rows.append((start, end, text, sid, kind, speaker, _voice_key(raw)))
     # Sorted before numbering, so "first appearance" is first in time.
     rows.sort(key=lambda r: r[0])

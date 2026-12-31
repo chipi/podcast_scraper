@@ -696,6 +696,7 @@ def _timeline_of_entries(raw: Any) -> Tuple[List[Segment], frozenset[int]]:
     if not isinstance(raw, list):
         return [], frozenset()
     rows: List[Tuple[float, float, str, Optional[str], Optional[str], Dict[str, Any]]] = []
+    speaker_of = read_hooks.segment_speaker_of()
     for entry in raw:
         if not isinstance(entry, dict):
             continue
@@ -709,7 +710,7 @@ def _timeline_of_entries(raw: Any) -> Tuple[List[Segment], frozenset[int]]:
         if start < 0 or end < 0:
             contract = to_contract_segments(raw)
             return _segments_from(contract), _turn_starts_from(contract)
-        kind, speaker = read_hooks.segment_speaker(entry)
+        kind, speaker = speaker_of(entry)
         rows.append((start, end, text, kind, speaker, entry))
     rows.sort(key=lambda r: r[0])
     numbers: Dict[str, int] = {}
