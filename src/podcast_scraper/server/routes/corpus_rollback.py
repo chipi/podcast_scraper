@@ -1,22 +1,35 @@
-"""Operator corpus rollback — DELETE a run/episode to trash + full reindex (incremental-add P0.2).
+"""Operator corpus rollback: a run or an episode leaves the served corpus, and comes back (row 53).
 
-The ONLY prod-SSH dependency in the cautious incremental-add loop was rollback: ``rm -rf`` a
-``feeds/<slug>/run_*`` dir on the box, then a full reindex. This exposes that as two operator HTTP
-endpoints so trigger→validate→rollback runs entirely over the tailnet operator API:
+A rollback is an operation on the corpus database's rows, not on files. It sets
+``content_items.rolled_back`` on the items (``db.item_rollbacks``); ``served`` follows, so every
+reader that applies the visibility rule stops showing them at once, and a receipt keeps each item's
+row before and after, which the undo restores. Nothing reads or writes a file: the run's artifacts
+stay where they are and nothing is moved to a trash.
 
-- ``DELETE /api/corpus/runs/{run_id}``     — primary rollback unit (a whole run's episodes).
-- ``DELETE /api/corpus/episodes/{id}``     — finer-grained (``--append`` shares one stable
-                                             ``run_append_<hash>`` dir, so run-scoped delete would
-                                             remove all appended episodes; this removes just one).
+- ``DELETE /api/corpus/episodes/{episode_id}``: one item, by its natural id.
+- ``DELETE /api/corpus/runs/{run_id}?feed=<feed dir>``: a run's items of one feed. The feed is
+  required: one API job's run id is shared by every feed it ran, and a run is never taken across
+  feeds. The items are the union of what the run's outcomes name and what the item's own
+  ``metadata_relative_path`` places in the run's dir; an item the two sources disagree about is a
+  409 with nothing written.
+- ``POST /api/corpus/rollbacks/{rollback_id}/undo``: restores each item's row, or is a 409 naming
+  the items a later write changed.
+- ``GET /api/corpus/rollbacks``: every rollback, open and undone.
 
-Safety: gated by the operator middleware (``X-Operator-Key`` / admin session, same gate as
-``/api/index/rebuild``); requires a typed ``confirm`` token (must equal the id being deleted);
-supports ``dry_run=true`` (returns the plan, touches nothing); moves artifacts to
-``<corpus>/.trash/<ts>/`` instead of hard-``rm`` so a mistaken delete is reversible. The delete
-alone leaves stale vectors (the two-tier index upserts by id with no orphan sweep), so it queues
-a full rebuild as an index job (``corpus_reindex --rebuild``, batch 5 P1), which re-derives the
-topic clusters after the index. The shared rebuild gate is held only while files move (409 if a
-themes rebuild holds it).
+``confirm`` must equal the id (the run id, the episode id or the rollback id); ``dry_run=true``
+returns the plan and writes nothing. The write is one transaction under the pipeline sync's leases
+(``corpus`` shared, each affected source exclusive: a 409 while a sync holds one, nothing written),
+and moves the corpus revision. After the response the projections are built again
+(``projections.after_batch``, as a publish does) and the incremental index job is queued: the rows
+index build reads served items only and withdraws an item no longer served; it is never a full
+rebuild. Search drops the hits of an unserved item at read time until that job has run.
+
+Stale until their next build, which no rollback triggers: MCP's ``top_people`` and
+``corpus_trending`` (stored builds, rebuilt nightly), and Player's related-episodes cache, which is
+Player's to key on the catalog token (the revision moves). Mounted beside ``/api/feeds`` on the
+operator control plane under its write guard (admin session or the operator key,
+``OperatorWriteGuard``), which audits WHO; this route adds the target and what was taken to that
+record, as the feed overrides do. A server with no pipeline database answers 503: the rows hold it.
 """
 
 from __future__ import annotations
@@ -24,298 +37,288 @@ from __future__ import annotations
 import logging
 import os
 import re
-import shutil
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Optional
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from sqlalchemy.engine import Connection
 
-from podcast_scraper.server.index_rebuild import (
-    gate_for_corpus,
-    NoJobQueue,
-    queue_corpus_reindex,
-    require_job_queue,
-)
-from podcast_scraper.server.pathutil import CorpusPathRequestError, resolve_corpus_path_param
-from podcast_scraper.utils import filesystem
+from podcast_scraper.db import item_rollbacks as rollbacks, leases
+from podcast_scraper.server.index_rebuild import NoJobQueue, queue_corpus_reindex, require_job_queue
+from podcast_scraper.server.routes.feed_overrides import _audit
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["corpus"])
 
-
-def _corpus_root(request: Request, path: Optional[str]) -> Path:
-    anchor = getattr(request.app.state, "output_dir", None)
-    try:
-        return resolve_corpus_path_param(path or "", anchor)
-    except CorpusPathRequestError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+#: Run ids and feed dirs are timestamp / uuid / ``append_<hash>`` tokens and slugs, never path
+#: separators: each is matched against stored paths, and a ``../..`` value has no business in one.
+_SAFE_ID = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
-#: Run ids are timestamp / uuid / ``append_<hash>`` tokens — never path separators. Validating
-#: this is load-bearing: ``run_id`` reaches ``root / f"run_{run_id}"``, so a ``../..`` value would
-#: escape the corpus in a DELETE. The operator guard limits WHO; this stops WHAT (defense-in-depth).
-_SAFE_RUN_ID = re.compile(r"^[A-Za-z0-9._-]+$")
-
-
-def _require_safe_run_id(run_id: str) -> str:
-    v = (run_id or "").strip()
-    if not v or ".." in v or "/" in v or "\\" in v or not _SAFE_RUN_ID.match(v):
-        raise HTTPException(status_code=400, detail="Invalid run_id.")
+def _require_safe(value: str, what: str) -> str:
+    v = (value or "").strip()
+    if not v or ".." in v or "/" in v or "\\" in v or not _SAFE_ID.match(v):
+        raise HTTPException(status_code=400, detail=f"Invalid {what}.")
     return v
 
 
-def _assert_under_root(root: Path, targets: List[Path]) -> None:
-    """Refuse to touch anything outside the corpus root (belt-and-suspenders vs traversal)."""
-    # codeql[py/path-injection] -- request path anchor-guarded (Type 1; CODEQL_DISMISSALS.md).
-    root_res = root.resolve()
-    prefix = str(root_res) + os.sep
-    for src in targets:
-        src_res = src.resolve()
-        if src_res != root_res and not str(src_res).startswith(prefix):
-            raise HTTPException(
-                status_code=400, detail="Refusing to touch a path outside the corpus."
-            )
+def _engine() -> Any:
+    from podcast_scraper.db.engines import pipeline_rw_engine
+    from podcast_scraper.db.settings import pipeline_is_configured
+
+    if not pipeline_is_configured():
+        raise HTTPException(
+            status_code=503, detail="Rollback needs the pipeline database (the rows hold it)."
+        )
+    return pipeline_rw_engine()
 
 
-def _run_dirs_for_id(root: Path, run_id: str) -> List[Path]:
-    """All on-disk run dirs matching ``run_<run_id>`` (corpus feeds layout + flat layout)."""
-    name = f"run_{run_id}"
-    # codeql[py/path-injection] -- request path anchor-guarded (Type 1; CODEQL_DISMISSALS.md).
-    found = [p for p in root.glob(f"feeds/*/{name}") if p.is_dir()]
-    flat = root / name
-    # codeql[py/path-injection] -- request path anchor-guarded (Type 1; CODEQL_DISMISSALS.md).
-    if flat.is_dir():
-        found.append(flat)
-    return sorted(found)
+def _actor(request: Request) -> str:
+    who = getattr(request.state, "operator_who", None) or {}
+    return str(who.get("via") or "none")
 
 
-def _episode_files(root: Path, episode_id: str) -> Tuple[Optional[Path], List[Path]]:
-    """Return (run_dir, files) for one episode, located by STABLE episode_id (drift-immune).
-
-    Files are the idx-prefixed transcript/metadata/sidecars for that episode within its run's
-    ``transcripts/`` + ``metadata/`` — the same NNNN prefix its metadata filename carries.
-    """
-    from podcast_scraper.workflow import run_index
-
-    run_index.invalidate_corpus_metadata_index_cache()
-    entry = run_index.corpus_metadata_index(str(root))["by_id"].get(episode_id)
-    if entry is None:
-        return None, []
-    meta_abs = (root / entry.metadata_rel).resolve()
-    run_dir = meta_abs.parent.parent  # <run>/metadata/NNNN.json -> <run>
-    prefix = f"{entry.idx:0{filesystem.EPISODE_NUMBER_FORMAT_WIDTH}d} - "
-    # Sweep EVERY per-episode subdir under the run (transcripts/ metadata/ media/ + any future one),
-    # matched by the NNNN prefix — not just transcripts+metadata, or the episode's audio in media/
-    # would be left orphaned on an episode-scoped rollback (Fable-5 review finding #4).
-    files: List[Path] = []
-    # codeql[py/path-injection] -- request path anchor-guarded (Type 1; CODEQL_DISMISSALS.md).
-    if run_dir.is_dir():
-        for sub in sorted(p for p in run_dir.iterdir() if p.is_dir()):
-            files.extend(p for p in sub.glob(f"{prefix}*") if p.is_file())
-    return run_dir, sorted(files)
+def _corpus_root(request: Request) -> Path:
+    anchor = getattr(request.app.state, "output_dir", None)
+    if anchor is None:
+        raise HTTPException(status_code=400, detail="No corpus anchor configured.")
+    return Path(os.path.normpath(os.path.realpath(str(anchor))))
 
 
-def _move_to_trash(root: Path, targets: List[Path], stamp: str) -> List[str]:
-    """Move each target into ``<corpus>/.trash/<stamp>/`` (relative path preserved); return rels."""
-    trash_root = root / ".trash" / stamp
-    root_real = os.path.realpath(str(root))
-    prefix = root_real + os.sep
-    moved: List[str] = []
-    for src in targets:
-        # Re-resolve immediately before the move (follows symlinks) to close the check-vs-use gap
-        # between the earlier _assert_under_root and this write (Fable-5 review finding #3).
-        src_real = os.path.realpath(str(src))
-        if src_real != root_real and not src_real.startswith(prefix):
-            raise HTTPException(
-                status_code=400, detail="Refusing to move a path outside the corpus."
-            )
-        rel = os.path.relpath(str(src), str(root))
-        dst = trash_root / rel
-        # codeql[py/path-injection] -- request path anchor-guarded (Type 1; CODEQL_DISMISSALS.md).
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        # codeql[py/path-injection] -- request path anchor-guarded (Type 1; CODEQL_DISMISSALS.md).
-        shutil.move(str(src), str(dst))
-        moved.append(rel)
-    return moved
+def _refused(exc: Exception) -> HTTPException:
+    if isinstance(exc, rollbacks.NotFound):
+        return HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, rollbacks.Conflict):
+        return HTTPException(status_code=409, detail={"detail": str(exc), "items": exc.items})
+    if isinstance(exc, leases.LeaseRefused):
+        return HTTPException(status_code=409, detail=f"A sync holds the corpus: {exc}")
+    return HTTPException(status_code=409, detail=str(exc))
 
 
-def _count_metadata_files(paths: List[Path]) -> int:
-    """Episodes represented by *paths* — count of ``*.metadata.*`` (one per episode)."""
-    total = 0
-    for p in paths:
-        # codeql[py/path-injection] -- request path anchor-guarded (Type 1; CODEQL_DISMISSALS.md).
-        if p.is_dir():
-            total += sum(1 for _ in (p / filesystem.METADATA_SUBDIR).glob("*.metadata.*"))
-        elif ".metadata." in p.name:
-            total += 1
-    return total
+def _rebuild_projections(target: str) -> None:
+    """The projections build after a rollback, as after a publish; one that does not publish is a
+    WARNING naming the target, so counts that still include it are visible. A build another holds
+    covers the change at the next batch."""
+    from podcast_scraper.db import projections
+
+    outcome = projections.after_batch()
+    if outcome not in ("published", "unchanged"):
+        logger.warning(
+            "corpus rollback: %s changed, but the projections build was %s; its counts follow at "
+            "the next batch's build",
+            target,
+            outcome,
+        )
 
 
-def _reaggregate_manifest(root: Path) -> Optional[float]:
-    """Re-write corpus_manifest.json so cost_rollup recomputes from remaining run metrics.
-
-    Best-effort: returns the new ``total_cost_usd`` or None if there is no manifest to refresh.
-    """
-    from podcast_scraper.workflow import corpus_operations as cops
-
-    manifest = root / cops.CORPUS_MANIFEST_FILE
-    # codeql[py/path-injection] -- request path anchor-guarded (Type 1; CODEQL_DISMISSALS.md).
-    if not manifest.is_file():
-        return None
+def _queue_index(request: Request, background: BackgroundTasks) -> Dict[str, Any]:
+    """The incremental index job that withdraws the unserved items' rows; a failure to queue it is
+    reported, not raised: the rows are already committed, and search hides the items meanwhile."""
     try:
-        import json
-
-        # codeql[py/path-injection] -- request path anchor-guarded (Type 1; CODEQL_DISMISSALS.md).
-        doc = json.loads(manifest.read_text(encoding="utf-8"))
-        rows = doc.get("feeds") if isinstance(doc, dict) else None
-        results = cops._manifest_feed_rows_to_results(rows) if isinstance(rows, list) else []
-        cops.write_corpus_manifest(str(root), results)
-        new_doc = json.loads(manifest.read_text(encoding="utf-8"))
-        return float(new_doc.get("cost_rollup", {}).get("total_cost_usd", 0.0))
-    except Exception as exc:  # noqa: BLE001 — best-effort refresh, never blocks the rollback
-        logger.warning("corpus rollback: manifest re-aggregation failed for %s: %s", root, exc)
-        return None
+        rec = queue_corpus_reindex(
+            request.app, _corpus_root(request), rebuild=False, background=background
+        )
+    except Exception as exc:  # noqa: BLE001 - the rollback is done; say the job was not queued
+        logger.warning("corpus rollback: the index job was not queued: %s", exc)
+        return {"job_id": None, "status": "not_queued", "error": str(exc)}
+    return {"job_id": str(rec["job_id"]), "status": str(rec["status"])}
 
 
-def _remaining_episode_count(root: Path) -> int:
-    from podcast_scraper.workflow import run_index
-
-    run_index.invalidate_corpus_metadata_index_cache()
-    return len(run_index.corpus_metadata_index(str(root))["by_id"])
-
-
-def _stamp() -> str:
-    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+def _after_commit(
+    request: Request, background: BackgroundTasks, engine: Any, target: str
+) -> tuple[int, Dict[str, Any]]:
+    with engine.connect() as conn:
+        served = rollbacks.served_podcast_items(conn)
+    background.add_task(_rebuild_projections, target)
+    return served, _queue_index(request, background)
 
 
-def _rollback(
+def _plan_body(
+    plan: rollbacks.Plan, conn: Connection, *, scope: str, target: str
+) -> Dict[str, Any]:
+    return {
+        "dry_run": True,
+        "scope": scope,
+        "target": target,
+        "would_withdraw": [c.natural_id for c in plan.fresh],
+        "already_rolled_back": [c.natural_id for c in plan.already],
+        "sources": plan.by_source(),
+        "found_by": plan.found_by,
+        "served_items": {
+            "now": rollbacks.served_podcast_items(conn),
+            "after": rollbacks.served_after(conn, plan),
+        },
+    }
+
+
+def _roll(
     request: Request,
     background: BackgroundTasks,
     *,
     scope: str,
-    target_id: str,
-    targets: List[Path],
-    path: Optional[str],
+    target: str,
+    feed: Optional[str],
+    find: Callable[[Connection, bool], rollbacks.Plan],
     confirm: Optional[str],
     dry_run: bool,
-    root: Path,
-) -> JSONResponse:
-    rels = [os.path.relpath(str(p), str(root)) for p in targets]
-    episodes = _count_metadata_files(targets)
-
-    if dry_run:
-        return JSONResponse(
-            status_code=200,
-            content={
-                "dry_run": True,
-                "scope": scope,
-                f"{scope}_id": target_id,
-                "would_remove": rels,
-                "episodes": episodes,
-            },
-        )
-
-    if confirm != target_id:
+) -> Dict[str, Any]:
+    if not dry_run and confirm != target:
         raise HTTPException(
             status_code=400,
-            detail=f"confirm must equal the {scope}_id being deleted ({target_id!r}).",
+            detail=f"confirm must equal the {scope}_id being deleted ({target!r}).",
         )
-
-    # Defense-in-depth: never move anything resolving outside the corpus root.
-    _assert_under_root(root, targets)
-
-    # 503 and 409 BEFORE moving anything — never leave a half-deleted corpus with no rebuild.
+    engine = _engine()
+    if dry_run:
+        try:
+            with engine.connect() as conn:
+                body = _plan_body(find(conn, False), conn, scope=scope, target=target)
+        except (rollbacks.NotFound, rollbacks.Disagreement) as exc:
+            raise _refused(exc) from None
+        return {**body, **({"feed": feed} if feed else {})}
+    # 503 before a change: an index job cannot be queued here, so the unserved items' rows would
+    # stay in the index until some other job ran.
     try:
         require_job_queue(request.app)
     except NoJobQueue as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
-    gate = gate_for_corpus(request.app, root)
-    if not gate.try_begin():
-        raise HTTPException(status_code=409, detail="An index rebuild is already running.")
     try:
-        moved = _move_to_trash(root, targets, _stamp())
-        new_cost = _reaggregate_manifest(root)
-        remaining = _remaining_episode_count(root)
-    except Exception:
-        gate.end("rollback aborted before rebuild")
-        raise
-    gate.end(None)
-    corpus_key = os.path.normpath(os.path.realpath(str(root)))
-    rec = queue_corpus_reindex(request.app, Path(corpus_key), rebuild=True, background=background)
-
-    summary: Dict[str, Any] = {
-        "removed": moved,
+        done = rollbacks.roll_back_under_leases(
+            engine,
+            find,
+            scope=scope,
+            target=target,
+            feed=feed,
+            actor_kind=_actor(request),
+        )
+    except (
+        rollbacks.NotFound,
+        rollbacks.Disagreement,
+        rollbacks.Conflict,
+        leases.LeaseRefused,
+    ) as exc:
+        raise _refused(exc) from None
+    _audit(
+        request,
+        action="corpus_rollback",
+        scope=scope,
+        target=target,
+        feed=feed,
+        rollback_id=done.rollback_id,
+        withdrawn=len(done.items),
+        already_rolled_back=len(done.already),
+    )
+    served, index = (
+        _after_commit(request, background, engine, f"{scope} {target}")
+        if done.items
+        else (_served_now(engine), None)
+    )
+    return {
+        "rollback_id": done.rollback_id,
         "scope": scope,
-        f"{scope}_id": target_id,
-        "episodes_dropped": episodes,
-        "catalog_episode_count": remaining,
-        "cost_rollup_total_usd": new_cost,
-        "rebuild": {
-            "status": str(rec["status"]),
-            "job_id": str(rec["job_id"]),
-            "poll": "/api/index/stats",
-        },
+        "target": target,
+        "feed": feed,
+        "withdrawn": done.items,
+        "already_rolled_back": done.already,
+        "served_items": served,
+        "index": index,
     }
-    return JSONResponse(status_code=202, content=summary)
 
 
-@router.delete("/corpus/runs/{run_id}", responses={404: {}, 409: {}, 400: {}})
+def _served_now(engine: Any) -> int:
+    with engine.connect() as conn:
+        return rollbacks.served_podcast_items(conn)
+
+
+@router.delete("/corpus/runs/{run_id}", responses={400: {}, 404: {}, 409: {}, 503: {}})
 def delete_corpus_run(
     request: Request,
     background: BackgroundTasks,
     run_id: str,
-    path: str | None = Query(default=None, description="Corpus root. Omit for server default."),
-    confirm: str | None = Query(default=None, description="Must equal run_id to confirm delete."),
-    dry_run: bool = Query(default=False, description="Return the plan without touching anything."),
-) -> JSONResponse:
-    """Roll back a whole run: move its episodes to ``.trash/`` then full reindex."""
-    root = _corpus_root(request, path)
-    run_id = _require_safe_run_id(run_id)
-    targets = _run_dirs_for_id(root, run_id)
-    if not targets:
-        raise HTTPException(status_code=404, detail=f"No run dir found for run_id {run_id!r}.")
-    return _rollback(
+    feed: str | None = Query(
+        default=None, description="The feed dir under feeds/ (required: a run id spans feeds)."
+    ),
+    confirm: str | None = Query(default=None, description="Must equal run_id to confirm."),
+    dry_run: bool = Query(default=False, description="Return the plan without writing anything."),
+) -> Dict[str, Any]:
+    """Roll back a run's items of one feed: not served, undoable, no file touched."""
+    run = _require_safe(run_id, "run_id")
+    if feed is None or not feed.strip():
+        raise HTTPException(status_code=400, detail="feed is required: a run id spans feeds.")
+    feed_dir = _require_safe(feed, "feed")
+    return _roll(
         request,
         background,
         scope="run",
-        target_id=run_id,
-        targets=targets,
-        path=path,
+        target=run,
+        feed=feed_dir,
+        find=lambda conn, lock: rollbacks.run_plan(conn, run, feed_dir, lock=lock),
         confirm=confirm,
         dry_run=dry_run,
-        root=root,
     )
 
 
-@router.delete("/corpus/episodes/{episode_id}", responses={404: {}, 409: {}, 400: {}})
+@router.delete("/corpus/episodes/{episode_id}", responses={400: {}, 404: {}, 409: {}, 503: {}})
 def delete_corpus_episode(
     request: Request,
     background: BackgroundTasks,
     episode_id: str,
-    path: str | None = Query(default=None, description="Corpus root. Omit for server default."),
-    confirm: str | None = Query(
-        default=None, description="Must equal episode_id to confirm delete."
-    ),
-    dry_run: bool = Query(default=False, description="Return the plan without touching anything."),
-) -> JSONResponse:
-    """Roll back a single episode (for ``--append`` runs that share one run dir)."""
-    root = _corpus_root(request, path)
-    _run_dir, files = _episode_files(root, episode_id)
-    if not files:
-        raise HTTPException(
-            status_code=404, detail=f"No on-disk files found for episode_id {episode_id!r}."
-        )
-    return _rollback(
+    confirm: str | None = Query(default=None, description="Must equal episode_id to confirm."),
+    dry_run: bool = Query(default=False, description="Return the plan without writing anything."),
+) -> Dict[str, Any]:
+    """Roll back one episode (the item whose natural id this is): not served, undoable."""
+    return _roll(
         request,
         background,
         scope="episode",
-        target_id=episode_id,
-        targets=files,
-        path=path,
+        target=episode_id,
+        feed=None,
+        find=lambda conn, lock: rollbacks.episode_plan(conn, episode_id, lock=lock),
         confirm=confirm,
         dry_run=dry_run,
-        root=root,
     )
+
+
+@router.post("/corpus/rollbacks/{rollback_id}/undo", responses={400: {}, 404: {}, 409: {}, 503: {}})
+def undo_corpus_rollback(
+    request: Request,
+    background: BackgroundTasks,
+    rollback_id: int,
+    confirm: str | None = Query(default=None, description="Must equal rollback_id to confirm."),
+) -> Dict[str, Any]:
+    """Put a rollback's items back as they were, or 409 naming the ones a later write changed."""
+    if confirm != str(rollback_id):
+        raise HTTPException(
+            status_code=400,
+            detail=f"confirm must equal the rollback_id being undone ({rollback_id!r}).",
+        )
+    engine = _engine()
+    try:
+        require_job_queue(request.app)
+    except NoJobQueue as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    try:
+        done = rollbacks.undo_under_leases(engine, rollback_id, actor_kind=_actor(request))
+    except (rollbacks.NotFound, rollbacks.Conflict, leases.LeaseRefused) as exc:
+        raise _refused(exc) from None
+    _audit(
+        request,
+        action="corpus_rollback_undone",
+        rollback_id=rollback_id,
+        restored=len(done.items),
+    )
+    served, index = _after_commit(request, background, engine, f"rollback {rollback_id} undone")
+    return {
+        "rollback_id": rollback_id,
+        "restored": done.items,
+        "served_items": served,
+        "index": index,
+    }
+
+
+@router.get("/corpus/rollbacks")
+def list_corpus_rollbacks() -> Dict[str, Any]:
+    """Every rollback, newest first: open ones (still holding their items out) and undone ones."""
+    with _engine().connect() as conn:
+        found = rollbacks.list_rollbacks(conn)
+    return {"rollbacks": found}

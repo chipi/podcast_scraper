@@ -137,7 +137,7 @@ routes/
   corpus_news.py     # operator read — /corpus/news/items, item, summary, publishers
   canonical_insights.py # operator read — GET /canonical-insights/{id} (rows only)
   graph.py           # operator read — /graph/catalogue, presets/{name}, labels (ADR-183)
-  corpus_rollback.py # operator read — DELETE /corpus/runs/{id}, /corpus/episodes/{id} (guarded)
+  corpus_rollback.py # operator — DELETE /corpus/runs/{id}, /corpus/episodes/{id}, POST /corpus/rollbacks/{id}/undo, GET /corpus/rollbacks (rows, guarded)
   usage.py           # operator read — GET /usage
   resilience.py      # operator read — GET /resilience, POST /ops/resilience/reset
   ops.py             # operator read — /ops/summary, cache-stats, secrets/status, corpus/*

@@ -59,16 +59,21 @@ _OPERATOR_BASES = (
     # The discovery ranking config (batch 3): Studio's Admin panel writes it on the control
     # plane, the only plane that mounts it (with the feeds API).
     "/api/ranking-config",
+    # The rollback receipts name what an operator took out of the corpus (corpus_rollback.py).
+    "/api/corpus/rollbacks",
 )
 
 
 #: Bases gated for WRITE methods ONLY — their GETs are consumer surface that must stay open.
 #: ``/api/corpus/episodes`` is the Library list (consumer GET); ``DELETE .../episodes/{id}`` and
-#: ``DELETE /api/corpus/runs/{id}`` are the operator rollback endpoints (corpus_rollback.py). A
-#: blanket prefix gate would lock the consumer Library out, so gate these on write only.
+#: ``DELETE /api/corpus/runs/{id}`` are the operator rollback endpoints (corpus_rollback.py), and
+#: ``POST /api/corpus/rollbacks/{id}/undo`` is their undo (also an operator base, its GET lists the
+#: receipts). A blanket prefix gate would lock the consumer Library out, so gate the first two on
+#: write only.
 _OPERATOR_WRITE_BASES = (
     "/api/corpus/runs",
     "/api/corpus/episodes",
+    "/api/corpus/rollbacks",
 )
 
 
