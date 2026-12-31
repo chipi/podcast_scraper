@@ -15,6 +15,7 @@ import re
 import threading
 import urllib.parse
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence
@@ -23,6 +24,7 @@ from podcast_scraper import perf_cache, read_hooks
 from podcast_scraper.content_types import content_type, shown_types
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.search.groupings_served import (
+    episode_storyline,
     storyline_anchors,
     storyline_lifecycle,
     storyline_map_by_topic,
@@ -807,6 +809,107 @@ def build_person_card(
     )
 
 
+@dataclass(frozen=True)
+class _OwnStoryline:
+    """An episode storyline's own row: its label, member topic ids and episode ids."""
+
+    label: str
+    member_ids: tuple[str, ...]
+    episode_ids: frozenset[str]
+
+
+def _own_storyline(root: Path, storyline_id: str) -> _OwnStoryline | None:
+    """The storyline's own row when the published build formed it from episodes, else ``None``:
+    the topic map then decides its members, as before."""
+    row = episode_storyline(root, storyline_id)
+    if row is None:
+        return None
+    return _OwnStoryline(
+        label=str(row.get("label") or "").strip(),
+        member_ids=tuple(m["topic_id"] for m in row["members"]),
+        episode_ids=frozenset(row.get("episode_ids") or ()),
+    )
+
+
+def _own_rows(
+    own: _OwnStoryline, rows: Sequence[CatalogEpisodeRow] | None, *, viewer: Viewer
+) -> list[CatalogEpisodeRow]:
+    """The catalog rows ``viewer`` sees of an episode storyline's own episodes, within ``rows``
+    when given. A storyline names items by ``content_items.natural_id``, which a catalog row does
+    not carry (its ``episode_id`` is the external item id), so they are read by it: one statement.
+    """
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server.catalog_rows import catalog_rows_of
+
+    if not own.episode_ids:
+        return []
+    with read_connection(corpus_ro_engine()) as conn:
+        found = catalog_rows_of(conn, viewer=viewer, natural_ids=sorted(own.episode_ids))
+    if rows is not None:
+        allowed = {r.metadata_relative_path for r in rows}
+        found = [r for r in found if r.metadata_relative_path in allowed]
+    return found
+
+
+def _grouping_members(
+    group_map: ClusterMap,
+    cluster_id: str,
+    id_key: str,
+    label_key: str,
+    own: _OwnStoryline | None,
+) -> tuple[str, list[str]]:
+    """``(label, member topic ids)`` of a grouping for :func:`_build_cluster_card`.
+
+    The maps are topic -> cluster; invert rather than re-reading the artifact, so one parser owns
+    membership and the two views cannot disagree about it. An episode storyline's ``own`` row is
+    the exception: a topic maps to one storyline, and two of them share topics (CRFC-009)."""
+    if own is not None:
+        return own.label, list(own.member_ids)
+    label = ""
+    member_ids: list[str] = []
+    for tid, info in group_map.items():
+        if info.get(id_key) != cluster_id:
+            continue
+        member_ids.append(tid)
+        if not label:
+            raw = info.get(label_key)
+            if isinstance(raw, str) and raw.strip():
+                label = raw.strip()
+    return label, member_ids
+
+
+def _walk_own_episodes(
+    root: Path,
+    own_rows: Sequence[CatalogEpisodeRow],
+    wanted: set[str],
+    *,
+    viewer: Viewer,
+    people_by_id: dict[str, AppEntity],
+    person_counts: Counter[str],
+    episodes_per_member: Counter[str],
+    labels: dict[str, str],
+    eps_by_member: dict[str, set[str]],
+    dates_by_member: dict[str, list[str]],
+) -> None:
+    """:func:`_build_cluster_card`'s walk for an episode storyline: its own episodes, every one,
+    whether or not it names a member (the build formed the group from what the episodes say, not
+    from their topics). People count over all of them; a member (``wanted``, canonical ids) counts
+    the ones that name it."""
+    index = get_kg_index(root, viewer=viewer)
+    for row, persons, _orgs, topics in iter_kg_entities(root, own_rows):
+        for p in persons:
+            people_by_id[p.id] = p
+            person_counts[p.id] += 1
+        for t in index.canonicalize(topics):
+            if t.id not in wanted:
+                continue
+            episodes_per_member[t.id] += 1
+            labels.setdefault(t.id, t.label)
+            eps_by_member.setdefault(t.id, set()).add(row.metadata_relative_path)
+            if row.publish_date:
+                dates_by_member.setdefault(t.id, []).append(str(row.publish_date)[:10])
+
+
 def _build_cluster_card(
     root: Path,
     cluster_id: str,
@@ -819,6 +922,7 @@ def _build_cluster_card(
     anchor: str | None = None,
     rows: Sequence[CatalogEpisodeRow] | None = None,
     top_k: int = _DEFAULT_TOP_K,
+    own: _OwnStoryline | None = None,
 ) -> (
     tuple[
         str,
@@ -843,18 +947,7 @@ def _build_cluster_card(
     counted across the whole union too, so a grouping's top voices are the people who recur across
     it rather than inside one member.
     """
-    # The maps are topic -> cluster; invert rather than re-reading the artifact, so one parser owns
-    # membership and the two views cannot disagree about it.
-    label = ""
-    member_ids: list[str] = []
-    for tid, info in group_map.items():
-        if info.get(id_key) != cluster_id:
-            continue
-        member_ids.append(tid)
-        if not label:
-            raw = info.get(label_key)
-            if isinstance(raw, str) and raw.strip():
-                label = raw.strip()
+    label, member_ids = _grouping_members(group_map, cluster_id, id_key, label_key, own)
     if not member_ids:
         return None
 
@@ -876,7 +969,21 @@ def _build_cluster_card(
     episodes_per_member: Counter[str] = Counter()
     labels: dict[str, str] = {}
 
-    for tid in member_ids:
+    if own is not None:
+        about.extend(_own_rows(own, rows, viewer=viewer))
+        _walk_own_episodes(
+            root,
+            about,
+            {_canonical_entity_id(root, t, viewer=viewer) for t in member_ids},
+            viewer=viewer,
+            people_by_id=people_by_id,
+            person_counts=person_counts,
+            episodes_per_member=episodes_per_member,
+            labels=labels,
+            eps_by_member=eps_by_member,
+            dates_by_member=dates_by_member,
+        )
+    for tid in member_ids if own is None else ():
         tid = _canonical_entity_id(root, tid, viewer=viewer)
         for row, persons, topics in _topic_episodes(root, tid, rows, viewer=viewer):
             match = next((t for t in topics if t.id == tid), None)
@@ -1141,13 +1248,15 @@ def build_storyline_card(
     """
     smap: ClusterMap = storyline_map_by_topic(root)
     resolved_id = storyline_id
-    if not any(info.get("storyline_id") == storyline_id for info in smap.values()):
+    own = _own_storyline(root, storyline_id)
+    if own is None and not any(info.get("storyline_id") == storyline_id for info in smap.values()):
         # Not a cluster id — try it as a member/anchor topic id.
         info = smap.get(storyline_id) or {}
         candidate = info.get("storyline_id")
         if not isinstance(candidate, str) or not candidate:
             return None
         resolved_id = candidate
+        own = _own_storyline(root, resolved_id)
 
     built = _build_cluster_card(
         root,
@@ -1160,6 +1269,7 @@ def build_storyline_card(
         rows=rows,
         top_k=top_k,
         viewer=viewer,
+        own=own,
     )
     if built is None:
         return None
@@ -1401,7 +1511,11 @@ def build_cluster_perspectives(
 
     One page of the speakers, as :func:`build_topic_perspectives` pages them.
     """
-    label, members = _cluster_member_topic_ids(root, cluster_id, kind)
+    own = _own_storyline(root, cluster_id) if kind == "storyline" else None
+    if own is not None:
+        label, members = own.label, sorted(own.member_ids)
+    else:
+        label, members = _cluster_member_topic_ids(root, cluster_id, kind)
     if not members:
         return None
     keep: set[str] | None = None
@@ -1411,6 +1525,10 @@ def build_cluster_perspectives(
             for r in cached_catalog(root, viewer=viewer)
             if r.episode_id and slug_for_row(r) in mine_slugs
         }
+    if own is not None:
+        # What is said across an episode storyline is said in its own episodes.
+        mine_too = {r.episode_id for r in _own_rows(own, None, viewer=viewer) if r.episode_id}
+        keep = mine_too if keep is None else keep & mine_too
     slug_by_episode = {
         r.episode_id: slug_for_row(r) for r in cached_catalog(root, viewer=viewer) if r.episode_id
     }

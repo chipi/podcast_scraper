@@ -5,8 +5,12 @@ the newer last activity, then the smaller id; quiet storylines after active ones
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable, Iterator
 
+import pytest
+
+from podcast_scraper import perf_cache
 from podcast_scraper.search import groupings_served
 
 
@@ -80,3 +84,40 @@ def test_the_row_names_the_chosen_storyline() -> None:
         "storyline_size": 2,
     }
     assert set(found) == {"topic:t", "topic:u"}
+
+
+@pytest.fixture
+def served_clusters(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., None]]:
+    def serve(*storylines: dict[str, Any]) -> None:
+        perf_cache.clear()
+        monkeypatch.setattr(groupings_served, "_clusters", lambda: ([], list(storylines)))
+
+    yield serve
+    perf_cache.clear()
+
+
+def _siblings(topic_id: str) -> list[str]:
+    return [s["id"] for s in groupings_served.storyline_siblings_by_topic(Path("."), topic_id)]
+
+
+def test_a_topics_siblings_come_from_the_storyline_the_map_picks(
+    served_clusters: Callable[..., None],
+) -> None:
+    # thc:a holds topic:t first in file order; topic:t anchors thc:b, so the map picks thc:b.
+    first = _storyline("thc:a", ("topic:t", False, 9), ("topic:x", True, 9))
+    anchored = _storyline("thc:b", ("topic:t", True, 1), ("topic:y", False, 1))
+    served_clusters(first, anchored)
+    assert groupings_served.storyline_map_by_topic(Path("."))["topic:t"]["storyline_id"] == "thc:b"
+    assert _siblings("topic:t") == ["topic:y"]
+    assert _siblings(" topic:t ") == ["topic:y"]
+
+
+def test_with_no_shared_topic_the_siblings_are_as_before(
+    served_clusters: Callable[..., None],
+) -> None:
+    one = _storyline("thc:a", ("topic:t", True, 2), ("topic:u", False, 1))
+    other = _storyline("thc:b", ("topic:v", True, 2), ("topic:w", False, 1))
+    served_clusters(one, other)
+    assert _siblings("topic:t") == ["topic:u"]
+    assert _siblings("topic:w") == ["topic:v"]
+    assert _siblings("topic:nowhere") == []

@@ -3069,6 +3069,17 @@ def _detail_item_ids(detail: dict[str, Any]) -> list[str]:
 _STORYLINES_DOCUMENT = "enrichments/topic_theme_clusters.json"
 
 
+def storylines_proposed_from(conn: Connection) -> str:
+    """How the published build formed its storylines (CRFC-009): ``topics``, ``themes`` or
+    ``episodes``; ``topics`` with no published build. One statement."""
+    mode = conn.execute(
+        select(cluster_builds.c.stats[_STORYLINES_DOCUMENT]["proposals_from"].astext).where(
+            cluster_builds.c.build_id == _published_build()
+        )
+    ).scalar()
+    return str(mode) if mode else "topics"
+
+
 def _proposals_from() -> Any:
     """The published build's storyline mode, ``proposals_from`` (CRFC-009): ``topics`` when the
     document does not say, as the enricher writes it only when it is another."""

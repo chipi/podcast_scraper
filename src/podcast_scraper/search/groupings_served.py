@@ -46,6 +46,34 @@ def _clusters() -> _Clusters:
     return found
 
 
+def _storyline_mode() -> str:
+    """The published build's ``proposals_from`` (``intents.storylines_proposed_from``), cached on
+    the catalog token; ``topics`` while no installed extension provides groupings."""
+    if not groupings.available():
+        return "topics"
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server import catalog_cache
+
+    def _read() -> str:
+        with read_connection(corpus_ro_engine()) as conn:
+            return intents.storylines_proposed_from(conn)
+
+    mode: str = perf_cache.get_or_compute(
+        "groupings_served_mode", "rows", catalog_cache.catalog_token(), _read, stale_ok=True
+    )
+    return mode
+
+
+def episode_storyline(corpus_root: Path, storyline_id: str) -> Dict[str, Any] | None:
+    """The storyline's own row (``intents.clusters_of_kind``'s, for the public view) when the
+    published build formed it from episodes, so a reader takes its members and episodes from it
+    rather than from the topic map; ``None`` for a topics or themes build or an unknown id."""
+    if _storyline_mode() != "episodes":
+        return None
+    return next((c for c in _clusters()[1] if c["natural_id"] == storyline_id), None)
+
+
 def _storyline_rank(c: Mapping[str, Any], m: Mapping[str, Any]) -> Tuple[Any, ...]:
     """Which storyline a topic in two maps to (Ingestion's rule, CRFC-009 batch 5, as the
     extension's own map ranks them): the active storyline it anchors, else the active one where
@@ -150,8 +178,10 @@ def storyline_map_by_topic(corpus_root: Path) -> Dict[str, Dict[str, Any]]:
 
 
 def storyline_siblings_by_topic(corpus_root: Path, topic_id: str) -> List[Dict[str, str]]:
-    """The other topics in *topic_id*'s storyline, ``{id, label}``."""
-    return _siblings(_clusters()[1], topic_id)
+    """The other topics in *topic_id*'s storyline, ``{id, label}``: the storyline
+    :func:`storyline_map_by_topic` picks for it, so every reader names the same one."""
+    chosen = storyline_map_by_topic(corpus_root).get(topic_id.strip(), {}).get("storyline_id")
+    return _siblings([c for c in _clusters()[1] if c["natural_id"] == chosen], topic_id)
 
 
 def top_storylines_by_member_count(
