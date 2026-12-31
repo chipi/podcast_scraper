@@ -107,7 +107,12 @@ enrichment:
   enabled: true
   enrichers:
     topic_cooccurrence_corpus: {}
-    topic_theme_clusters: {}
+    # CRFC-009: storylines formed from episodes, the gate on the DGX. Rollback: back to {}.
+    topic_theme_clusters:
+      proposals_from: episodes
+      provider:
+        type: vllm_storyline_gate
+        model: NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4
     news_connection: {}
     temporal_velocity: {}
     grounding_rate: {}
