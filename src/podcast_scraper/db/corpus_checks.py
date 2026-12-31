@@ -150,7 +150,8 @@ CHECKS: tuple[Check, ...] = (
         "canonical_insight_members_served",
         "a member of a canonical insight in the published cluster build is an insight "
         "graph.insight_shown shows (plan row 27: the publish refuses any other). An item withheld "
-        "after the build fails it until the next build",
+        "after the build fails it until the next build; one an operator rolled back (corpus_0050) "
+        "does not, the rollback being the operator's and the reads filtering its members",
         "",
         offenders=lambda conn: _canonical_member_offenders(conn),
     ),
@@ -392,13 +393,14 @@ CHECKS: tuple[Check, ...] = (
     ),
     Check(
         "served_vs_flags",
-        "content_items.served is 1 exactly when the item is not unusable, not withheld and its "
-        "text is kept (the rule corpus_0027's CHECK holds)",
+        "content_items.served is 1 exactly when the item is not unusable, not withheld, not "
+        "rolled back and its text is kept (the rule corpus_0050's CHECK holds)",
         """
         SELECT natural_id AS id
         FROM corpus.content_items
         WHERE served IS DISTINCT FROM (
-            CASE WHEN NOT unusable AND NOT withheld AND text_kept THEN 1 ELSE 0 END)
+            CASE WHEN NOT unusable AND NOT withheld AND NOT rolled_back AND text_kept
+                 THEN 1 ELSE 0 END)
         """,
     ),
     Check(
@@ -817,18 +819,24 @@ def _canonical_member_offenders(conn: Connection) -> list[str]:
     from podcast_scraper.db.graph import insight_shown
 
     # An operator check reads every served insight, a show in review included.
-    from podcast_scraper.db.schema import canonical_insight_members, cluster_builds, insights
+    from podcast_scraper.db.schema import (
+        canonical_insight_members,
+        cluster_builds,
+        content_items,
+        insights,
+    )
     from podcast_scraper.db.viewer import Viewer
 
     i, m, b = insights.alias("i"), canonical_insight_members.alias("m"), cluster_builds.alias("b")
+    c = content_items.alias("c")
     found = conn.execute(
         select(i.c.natural_id)
         .select_from(
-            m.join(b, and_(b.c.build_id == m.c.build_id, b.c.state == "published")).join(
-                i, i.c.insight_id == m.c.insight_id
-            )
+            m.join(b, and_(b.c.build_id == m.c.build_id, b.c.state == "published"))
+            .join(i, i.c.insight_id == m.c.insight_id)
+            .join(c, c.c.item_id == i.c.item_id)
         )
-        .where(not_(insight_shown(i, viewer=Viewer.ADMIN)))
+        .where(not_(insight_shown(i, viewer=Viewer.ADMIN)), not_(c.c.rolled_back))
     ).scalars()
     return [str(n) for n in found]
 

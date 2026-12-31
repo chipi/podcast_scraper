@@ -56,6 +56,7 @@ from podcast_scraper.db.corpus_keys import is_news, KeyNotDerivable, source_natu
 from podcast_scraper.db.corpus_rows import (
     _instant,
     item_row,
+    NOT_SERVED,
     SERVED,
     served_for,
     source_attrs,
@@ -331,6 +332,10 @@ def _upsert_item(conn: Connection, row: dict[str, Any]) -> int:
         .first()
     )
     if stored is not None:
+        if stored["rolled_back"]:
+            # The files state the item served; the operator's rollback (corpus_0050) is not in
+            # them, and a re-import keeps it.
+            row = {**row, "served": NOT_SERVED}
         differs = sorted(column for column, value in row.items() if stored[column] != value)
         if differs:
             raise DocumentRefused(f"already present with other {', '.join(differs)}")

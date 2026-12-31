@@ -25,8 +25,10 @@ What each column comes from (a column changes only with its source):
   missing; a news item's ``title`` as ``news_items.served_item`` gives it); ``duration_s`` from
   ``episode.duration_seconds``; ``language`` from ``languages.episode_language`` (the feed's when
   the episode has none) and a news item's own ``language``; ``editorial_type`` only for news.
-- ``served``: :func:`served_for`, one rule over the three flags below (corpus_0027's CHECK holds
-  it: served iff not unusable, not withheld and ``text_kept``).
+- ``served``: :func:`served_for`, one rule over the three flags below and ``rolled_back``
+  (corpus_0050's CHECK holds it: served iff not unusable, not withheld, not rolled back and
+  ``text_kept``). ``rolled_back`` is no document's: the writers read it from the stored row and
+  never write it.
 - ``unusable``: ``languages.episode_is_unusable`` (D-44); a news item's top-level ``unusable``.
   ``withheld``: a news item whose ``serveable`` is ``none``. ``text_kept``: ``news_items.
   _text_kept`` (a video page never, a teaser only with a kept class); true for any other type.
@@ -195,9 +197,13 @@ def item_flags(doc: Mapping[str, Any]) -> tuple[bool, bool, bool]:
     return _unusable_episode(doc), False, True
 
 
-def served_from(*, unusable: bool, withheld: bool, text_kept: bool) -> int:
-    """The one rule: an item is served unless it is unusable, withheld or its text is not kept."""
-    return NOT_SERVED if unusable or withheld or not text_kept else SERVED
+def served_from(
+    *, unusable: bool, withheld: bool, text_kept: bool, rolled_back: bool = False
+) -> int:
+    """The one rule: an item is served unless it is unusable, withheld, rolled back or its text is
+    not kept. ``rolled_back`` is the stored row's (an operator's, never the document's), so a
+    writer passes the stored value and a new item has none."""
+    return NOT_SERVED if unusable or withheld or rolled_back or not text_kept else SERVED
 
 
 def served_for(doc: Mapping[str, Any]) -> int:

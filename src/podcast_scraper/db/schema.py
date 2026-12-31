@@ -573,13 +573,23 @@ def _flag(name: str) -> Column[bool]:
 def _flags() -> list[Column[bool]]:
     return [
         _flag(n)
-        for n in ("has_transcript", "has_gi", "has_kg", "has_moments", "withheld", "unusable")
+        for n in (
+            "has_transcript",
+            "has_gi",
+            "has_kg",
+            "has_moments",
+            "withheld",
+            "unusable",
+            "rolled_back",
+        )
     ]
 
 
 # ``served`` (0 not served, 1 served) replaces the read-time rule for the newest copy of an item; a
-# superseded copy is not a row. It is the rule over three stored reasons (corpus_0027's CHECK):
-# served iff not ``unusable``, not ``withheld`` and ``text_kept``.
+# superseded copy is not a row. It is the rule over four stored reasons (corpus_0027's CHECK,
+# corpus_0050's ``rolled_back``): served iff not ``unusable``, not ``withheld``, not
+# ``rolled_back`` and ``text_kept``. ``rolled_back`` is an operator's, never derived from the item's
+# own document, so a re-sync keeps it (``item_rollbacks`` holds what was rolled back and why).
 content_items = Table(
     "content_items",
     corpus_metadata,
@@ -623,7 +633,8 @@ content_items = Table(
     UniqueConstraint("slug", name="content_items_slug_key"),
     UniqueConstraint("source_id", "external_item_id", name="content_items_source_external_key"),
     CheckConstraint(
-        "served = CASE WHEN NOT unusable AND NOT withheld AND text_kept THEN 1 ELSE 0 END",
+        "served = CASE WHEN NOT unusable AND NOT withheld AND NOT rolled_back AND text_kept "
+        "THEN 1 ELSE 0 END",
         name="content_items_served_check",
     ),
     # No CHECK on content_type: an extension registers a type in code (ADR-177, ADR-181;
@@ -653,6 +664,55 @@ content_items = Table(
         postgresql_using="gin",
         postgresql_ops={"title": "gin_trgm_ops"},
     ),
+)
+
+# An operator's rollback of a run or an episode (corpus_0050): the items it took out of the served
+# corpus and what each one's row was before and after, so an undo restores exactly that and refuses
+# an item a later write changed. ``audit_id`` is the write guard's audit record id; its audit log
+# has none today, so it is NULL until it does. Never deleted: an undone rollback keeps its row.
+item_rollbacks = Table(
+    "item_rollbacks",
+    corpus_metadata,
+    _surrogate("rollback_id"),
+    Column("natural_id", Text, nullable=False),
+    Column("scope", Text, nullable=False),
+    Column("target", Text, nullable=False),
+    Column("feed", Text, nullable=True),
+    Column("actor_kind", Text, nullable=False),
+    Column("audit_id", Text, nullable=True),
+    _created_at(),
+    Column("undone_at", DateTime(timezone=True), nullable=True),
+    Column("undone_by_kind", Text, nullable=True),
+    Column("undone_audit_id", Text, nullable=True),
+    UniqueConstraint("natural_id", name="item_rollbacks_natural_id_key"),
+    CheckConstraint("scope IN ('run', 'episode')", name="item_rollbacks_scope_check"),
+    CheckConstraint(
+        "num_nulls(undone_at, undone_by_kind) IN (0, 2)", name="item_rollbacks_undone_check"
+    ),
+)
+
+# One row per item a rollback took: ``before`` and ``after`` are its ``rolled_back``, ``served``,
+# ``unusable``, ``withheld``, ``text_kept`` and ``updated_at`` (ISO). ``open`` is true until the
+# rollback is undone, and at most one open rollback holds an item.
+item_rollback_items = Table(
+    "item_rollback_items",
+    corpus_metadata,
+    Column(
+        "rollback_id",
+        BigInteger,
+        ForeignKey("item_rollbacks.rollback_id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "item_id",
+        BigInteger,
+        ForeignKey("content_items.item_id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("open", Boolean, nullable=False, server_default=true()),
+    Column("before", JSONB, nullable=False),
+    Column("after", JSONB, nullable=False),
+    Index("item_rollback_items_open_idx", "item_id", unique=True, postgresql_where=text("open")),
 )
 
 # A document is one version of one kind and variant of an item; the served one is the one no row

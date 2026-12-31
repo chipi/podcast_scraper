@@ -91,6 +91,7 @@ from podcast_scraper.db.corpus_rows import (
     KG_SOURCE_ATTRS,
     merge_source_attrs,
     newest_key,
+    NOT_SERVED,
     source_attrs,
     source_row,
     unreadable_times,
@@ -452,6 +453,10 @@ def upsert_item(
         return item_id
     if stored["source_id"] != source_id:
         raise RowRefused(f"item {wanted['natural_id']}: it is stored under another source")
+    if stored["rolled_back"]:
+        # An operator's rollback (corpus_0050) is no document's: a sync keeps it, and the item
+        # stays unserved whatever its files now state.
+        wanted["served"] = NOT_SERVED
     if keep_migration_keys:
         _keep_migration_keys(dict(stored), wanted)
     _keep_english(dict(stored), wanted, ITEM_ENGLISH)

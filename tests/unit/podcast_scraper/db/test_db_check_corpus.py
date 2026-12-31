@@ -1464,3 +1464,38 @@ def test_a_host_with_no_node_is_not_a_byline(
             {"i": corpus.item, "e": corpus.alias},
         )
     assert _run(["--only", "kg_bylines_have_nodes"]) == 0
+
+
+def _served_members(conn: Connection) -> Any:
+    return run_check(conn, next(c for c in CHECKS if c.name == "canonical_insight_members_served"))
+
+
+def test_a_member_of_a_rolled_back_item_is_not_a_served_member_offender(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """A rollback is the operator's, and the build keeps its members until the next one; a member
+    hidden any other way still fails (the ``visible = false`` case of BROKEN)."""
+    conn.execute(
+        text(_update("content_items", "rolled_back = true, served = 0", "natural_id = 'ep-1'"))
+    )
+    assert _served_members(conn).passed
+    assert "served_vs_flags" not in _failed(conn)
+
+
+def test_a_member_of_an_item_withheld_without_a_rollback_still_fails(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    conn.execute(
+        text(_update("content_items", "unusable = true, served = 0", "natural_id = 'ep-1'"))
+    )
+    assert _served_members(conn).count == 2
+
+
+def test_a_rolled_back_item_that_still_says_served_fails_the_flag_rule(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    conn.execute(
+        text("ALTER TABLE corpus.content_items DROP CONSTRAINT content_items_served_check")
+    )
+    conn.execute(text(_update("content_items", "rolled_back = true", "natural_id = 'ep-1'")))
+    assert _failed(conn)["served_vs_flags"] == 1

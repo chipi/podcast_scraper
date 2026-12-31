@@ -183,9 +183,10 @@ def _frontier(p: str) -> Any:
 
 def _served(c: Any, viewer: Viewer) -> ColumnElement[bool]:
     """The one visibility rule over ``content_items`` or an alias: ``served = 1``, which
-    ``content_items_served_check`` sets only when the item is usable, kept and not withheld, so
-    no reader restates those (plan row 22, seam L2); and, unless ``viewer`` is an admin, the
-    item's audience is ``public`` (RFC-138 §3). ``viewer`` has no default on purpose."""
+    ``content_items_served_check`` sets only when the item is usable, kept, not withheld and not
+    rolled back by an operator (corpus_0050), so no reader restates those (plan row 22, seam L2);
+    and, unless ``viewer`` is an admin, the item's audience is ``public`` (RFC-138 §3). ``viewer``
+    has no default on purpose."""
     served: ColumnElement[bool] = c.c.served == 1
     if viewer.sees_review:
         return served
