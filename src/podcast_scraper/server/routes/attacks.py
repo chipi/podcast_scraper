@@ -26,6 +26,16 @@ def _read(fn: Any) -> dict[str, Any]:
         return out
 
 
+def _day(fn: Any) -> dict[str, Any]:
+    """Read, and answer a day that cannot be one as a request that cannot be met."""
+    from podcast_scraper.db import exposure
+
+    try:
+        return _read(fn)
+    except exposure.BadDay as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @router.get("/attacks")
 def list_attacks(
     q: str = Query(default="", max_length=200),
@@ -40,7 +50,7 @@ def list_attacks(
     stated it in their releases of that day."""
     from podcast_scraper.db import exposure
 
-    return _read(
+    return _day(
         lambda conn: exposure.attacks(
             conn,
             viewer=viewer,
@@ -64,6 +74,6 @@ def one_attack(
     from podcast_scraper.db import exposure
 
     try:
-        return _read(lambda conn: exposure.attack(conn, id, viewer=viewer, as_of=as_of))
+        return _day(lambda conn: exposure.attack(conn, id, viewer=viewer, as_of=as_of))
     except exposure.NoSuchAttack as exc:
         raise HTTPException(status_code=404, detail="no such attack") from exc

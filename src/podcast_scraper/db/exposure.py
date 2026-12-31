@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Iterable, Mapping, Optional
 
 from sqlalchemy import and_, func, select
@@ -60,6 +60,18 @@ def _strikes() -> tuple[str, ...]:
 
 class NoSuchAttack(Exception):
     """No shown dataset states the entity, or it is not an event."""
+
+
+class BadDay(ValueError):
+    """A day to read the catalogues as of that cannot be one."""
+
+
+def _checked(as_of: Optional[date]) -> Optional[date]:
+    """``as_of``, refused when it has not come: nothing stood on it yet, and what is current is
+    asked for with no day at all."""
+    if as_of is not None and as_of > datetime.now(timezone.utc).date():
+        raise BadDay(f"{as_of.isoformat()} is a day that has not come")
+    return as_of
 
 
 @dataclass(frozen=True)
@@ -127,11 +139,15 @@ class Index:
 
 def _add(props: dict[str, Any], more: Mapping[str, Any]) -> None:
     """Take what another dataset says of the same relationship into ``props``: a list, such as
-    the words it rests on, grows by what is new; of anything else the first that says it stands."""
+    the words it rests on, grows by what is new; of the day it became known the later stands; of
+    anything else the first that says it."""
     for key, value in more.items():
         held = props.get(key)
         if isinstance(value, list) and isinstance(held, list):
             held += [v for v in value if v not in held]
+        elif key == "known_on" and held and value:
+            # Of two days on which it became known, the later is when the last source knew it.
+            props[key] = max(str(held), str(value))
         elif held in (None, "", []):
             props[key] = list(value) if isinstance(value, list) else value
 
@@ -154,6 +170,30 @@ class _Read:
         #: stored only as it is now, and is read so for any day.
         self.as_of = as_of
         self.wholes = knowledge.joined(conn)
+        if as_of is not None:
+            self.wholes = self._as_they_stood(self.wholes)
+
+    def _as_they_stood(self, wholes: Mapping[int, tuple[int, ...]]) -> dict[int, tuple[int, ...]]:
+        """The sets of entities that are one, each read as its first member that a shown dataset
+        stated on the day: the one it is read as today may be of a later release, and what the
+        others stated then is not lost for that."""
+        t, d = dataset_entities, datasets
+        rows = self.conn.execute(
+            select(t.c.entity_id)
+            .distinct()
+            .join(d, d.c.dataset_pk == t.c.dataset_pk)
+            .where(
+                knowledge.held_on(t, self.as_of),
+                _shown(d),
+                t.c.entity_id == func.any(sorted(wholes)),
+            )
+        ).scalars()
+        then = {int(i) for i in rows}
+        out: dict[int, tuple[int, ...]] = {}
+        for whole in set(wholes.values()):
+            ordered = (*(m for m in whole if m in then), *(m for m in whole if m not in then))
+            out.update({m: ordered for m in whole})
+        return out
 
     def _release(self, d: Any, r: Any) -> Any:
         """The join of a dataset to the release that is read."""
@@ -263,11 +303,28 @@ class _Read:
         ).all()
         if not rows or int(rows[0].entity_id) != head:
             return None
+        others: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            if int(row.entity_id) != head:
+                one = others.setdefault(
+                    row.natural_id,
+                    {
+                        "id": row.natural_id,
+                        "label": row.label,
+                        "entity_type": row.entity_type,
+                        "props": dict(row.props or {}),
+                        "datasets": [],
+                        # Why they are one is stored as it is now, and is not told for a past day.
+                        "why": [],
+                    },
+                )
+                one["datasets"].append(row.title)
         return {
             "id": rows[0].natural_id,
             "entity_type": rows[0].entity_type,
             "label": rows[0].label,
             "props": dict(rows[0].props or {}),
+            "same": list(others.values()),
             "sources": [
                 {
                     "origin": "reference",
@@ -365,7 +422,7 @@ def attacks(
     on its provider or its kind (``maybe``). With ``touching``, only those that somebody is stated
     to depend on; those that no longer matter, by what their source says, only with ``over``.
     With ``as_of``, as the datasets stated it in their releases of that day."""
-    read = _Read(conn, as_of)
+    read = _Read(conn, _checked(as_of))
     hits: dict[int, list[Stated]] = defaultdict(list)
     events = _events()
     for r in read.current(_strikes()):
@@ -439,7 +496,7 @@ def attack(
     documented. Asked by the id of an entity that is one with another, it answers as that one.
     With ``as_of``, as the datasets stated it in their releases of that day, and with the items
     published by then."""
-    read = _Read(conn, as_of)
+    read = _Read(conn, _checked(as_of))
     pk = conn.execute(
         select(entities.c.entity_id).where(entities.c.natural_id == natural_id)
     ).scalar_one_or_none()
@@ -534,12 +591,20 @@ def _mentioned(
     from podcast_scraper.db import intents
 
     found: dict[int, dict[str, Any]] = {}
-    for head, written in knowledge.named_in_texts(conn, sorted(on_page)).items():
+    # The newest that were published by the end of the day, asked of the item reader itself: the
+    # newest of all would be cut off before one of that day is reached.
+    by_then = (
+        (datetime.combine(until + timedelta(days=1), time.min, tzinfo=timezone.utc), 0)
+        if until is not None
+        else None
+    )
+    for head, written in knowledge.named_in_texts(conn, sorted(on_page), until).items():
         for natural_id in written:
-            items = intents.entity_items(conn, natural_id, limit=MAX_MENTIONS + 1, viewer=viewer)
+            items = intents.entity_items(
+                conn, natural_id, after=by_then, limit=MAX_MENTIONS + 1, viewer=viewer
+            )
             for item in items:
-                published = item["published_at"].date() if item["published_at"] else None
-                if until is not None and (published is None or published > until):
+                if until is not None and item["published_at"] is None:
                     continue
                 row = found.setdefault(
                     int(item["item_id"]),

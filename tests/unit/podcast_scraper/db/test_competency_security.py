@@ -161,6 +161,7 @@ def test_3_what_counters_its_techniques(vertical: Connection) -> None:
     assert ("security.mitigates", "object:test:m1", "object:test:t1") in _neighbours(
         vertical, "object:test:t1"
     )
+    assert [t["id"] for t in knowledge.find(vertical, "train people")] == ["object:test:m1"]
 
 
 def test_4_where_it_is_documented(vertical: Connection) -> None:
@@ -182,6 +183,7 @@ def test_4_where_it_is_documented(vertical: Connection) -> None:
         ["Bears"],
     )
     assert ("security.covers", "object:test:r1", CAMPAIGN) in _neighbours(vertical, CAMPAIGN)
+    assert [t["id"] for t in knowledge.find(vertical, "storm, taken apart")] == ["object:test:r1"]
 
 
 def test_every_question_is_proven_here_or_says_what_is_missing() -> None:
@@ -275,3 +277,10 @@ def test_the_inventory_counts_what_shown_datasets_hold(vertical: Connection) -> 
     assert counted["joined"] == {"entities": 2, "sets": 1}
     _show(vertical, "no", spec=ATTACK)
     assert knowledge_describe.inventory(vertical, "security")["entities"]["security.group"] == 1
+
+
+def test_expectations_in_a_file_that_is_not_text_are_refused_in_words(tmp_path: Any) -> None:
+    mine = tmp_path / "mine.yaml"
+    mine.write_bytes(b"\xff\xfe\x00expected")
+    with pytest.raises(knowledge_expect.BadExpectation, match="cannot be read as text"):
+        knowledge_expect.rows(mine)

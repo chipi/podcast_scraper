@@ -473,3 +473,78 @@ def test_as_of_a_day_only_items_published_by_then_name_what_is_on_the_page(
     assert exposure.attack(world, camp, **ADMIN)["mentioned"]["count"] == 2
     then = exposure.attack(world, camp, as_of=date(2026, 2, 1), **ADMIN)["mentioned"]
     assert [m["title"] for m in then["items"]] == ["Episode as-early"]
+
+
+def test_a_past_day_is_read_through_the_record_that_existed_then(conn: Connection) -> None:
+    """Two catalogues' records of one campaign are joined today, and the one shown first is of a
+    release later than the day asked for. The event is still there on that day: read through the
+    record that existed then, as that catalogue stated it."""
+    first = replace(SPEC, dataset_id="first", title="First")
+    second = replace(SPEC, dataset_id="second", title="Second")
+    orion, gang = _product("orion", "Sun", "Orion"), _thing("gang", "Gang", "security.group")
+    early = _thing("camp-b", "Big One", "security.campaign")
+    stated = [
+        _link("camp-b", "security.attributed_to", "gang"),
+        _link("camp-b", "security.went_through", "orion", known_on="2020-12"),
+    ]
+    _load(conn, _release([orion, gang, early], stated, day=1), spec=second)
+    late = _thing("camp-a", "The Big One", "security.campaign")
+    _load(conn, _release([late], day=20), spec=first)
+    _show(conn, spec=first)
+    _show(conn, spec=second)
+    a, b = "object:test:camp-a", "object:test:camp-b"
+    before = exposure.attack(conn, b, as_of=date(2026, 1, 10), **ADMIN)
+    same.decide(conn, a, b, kind=same.SAME, reviewer="ann")
+    same.rebuild(conn, ["test/first", "test/second"])
+    now = exposure.attack(conn, b, **ADMIN)
+    assert (now["id"], now["label"], now["by"]) == (a, "The Big One", ["Gang"])
+    then = exposure.attack(conn, b, as_of=date(2026, 1, 10), **ADMIN)
+    assert (then["id"], then["label"], then["by"]) == (b, "Big One", ["Gang"])
+    assert [s["label"] for s in then["struck"]] == ["Sun Orion"] and then["same"] == []
+    assert [s["dataset"] for s in then["sources"]] == ["Second"]
+    assert (then["label"], then["by"]) == (before["label"], before["by"])
+    # Asked by the record that did not exist yet, it is the same event of that day.
+    assert exposure.attack(conn, a, as_of=date(2026, 1, 10), **ADMIN)["id"] == b
+    listed = exposure.attacks(conn, touching=False, as_of=date(2026, 1, 10), **ADMIN)["attacks"]
+    assert [(e["id"], e["label"], e["struck"]) for e in listed] == [(b, "Big One", ["Sun Orion"])]
+    # On a day when both existed, it is one event with both catalogues behind it.
+    both = exposure.attack(conn, b, as_of=date(2026, 1, 25), **ADMIN)
+    assert (both["id"], [s["dataset"] for s in both["sources"]]) == (a, ["First", "Second"])
+    assert [s["id"] for s in both["same"]] == [b]
+
+
+def test_as_of_a_day_the_items_of_that_day_are_found_however_many_came_later(
+    world: Connection,
+) -> None:
+    corpus = Corpus(world)
+    made = insert(entities).values(**entity_row("org:gang", "Gang"))
+    corpus.e["org:gang"] = world.execute(made.returning(entities.c.entity_id)).scalar_one()
+    early, _ = corpus.item("of-old", datetime(2026, 1, 2, tzinfo=timezone.utc))
+    corpus.mention(early, "org:gang")
+    for n in range(exposure.MAX_MENTIONS + 3):
+        newer, _ = corpus.item(f"of-new-{n}", datetime(2026, 6, 1 + n, tzinfo=timezone.utc))
+        corpus.mention(newer, "org:gang")
+    camp = "object:test:camp"
+    now = exposure.attack(world, camp, **ADMIN)["mentioned"]
+    assert (len(now["items"]), now["more"]) == (exposure.MAX_MENTIONS, True)
+    then = exposure.attack(world, camp, as_of=date(2026, 2, 1), **ADMIN)["mentioned"]
+    assert ([m["title"] for m in then["items"]], then["more"]) == (["Episode of-old"], False)
+
+
+def test_of_two_days_for_one_relationship_the_later_is_the_day_it_became_known() -> None:
+    props: dict[str, Any] = {"known_on": "2026-01-01", "impact": "a", "proof": [{"quote": "x"}]}
+    exposure._add(props, {"known_on": "2026-05-01", "impact": "b", "proof": [{"quote": "y"}]})
+    # The words of both, the first one's account of what it would do, and the later day.
+    assert props == {
+        "known_on": "2026-05-01",
+        "impact": "a",
+        "proof": [{"quote": "x"}, {"quote": "y"}],
+    }
+
+
+def test_a_day_that_has_not_come_is_refused(world: Connection) -> None:
+    for day in (date(9999, 12, 31), datetime.now(timezone.utc).date().replace(year=2999)):
+        with pytest.raises(exposure.BadDay, match="has not come"):
+            exposure.attack(world, "object:test:camp", as_of=day, **ADMIN)
+        with pytest.raises(exposure.BadDay):
+            exposure.attacks(world, as_of=day, **ADMIN)

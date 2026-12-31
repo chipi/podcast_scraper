@@ -229,6 +229,9 @@ describe('AttacksView (RFC-151)', () => {
     expect(list).toHaveBeenLastCalledWith({ q: '', touching: true, limit: 50, offset: 0, asOf: '2026-01-03' })
     expect(one).toHaveBeenLastCalledWith('a', '2026-01-03')
     expect(view.get('[data-testid="attack-as-of"]').text()).toContain('As the catalogues stood on 2026-01-03')
+    // The graph reads the catalogues as they are now: a past day is not mixed into it.
+    expect(view.find('[data-testid="attack-connections"]').exists()).toBe(false)
+    expect(view.get('[data-testid="attack-no-graph"]').text()).toContain('as they are now')
   })
 
   it('does not open an event for a day whose list no longer has it, however the answers arrive', async () => {
@@ -248,6 +251,8 @@ describe('AttacksView (RFC-151)', () => {
     await flushPromises()
     expect(one).not.toHaveBeenCalled()
     expect(view.find('[data-testid="attack-detail"]').exists()).toBe(false)
+    // Nothing is waited for any more, and the page says what to do.
+    expect(view.text()).toContain('Choose an event.')
   })
 
   it('does not take no words for no risk', async () => {
@@ -276,7 +281,14 @@ describe('AttacksView (RFC-151)', () => {
 
   it('draws those potentially affected as derived lines, when a catalogue states who they are', async () => {
     one.mockResolvedValue(
-      detail('a', { at_risk: [risk('Ann', { who_id: 'object:test:ann' }), risk('Bob')] }),
+      detail('a', {
+        at_risk: [
+          risk('Ann', { who_id: 'object:test:ann' }),
+          // The same one again, for another thing and only by its kind: one line, the closest.
+          risk('Ann', { who_id: 'object:test:ann', level: 'kind', named: 'Monitoring' }),
+          risk('Bob'),
+        ],
+      }),
     )
     const view = await open()
     const store = useKnowledgeStore()

@@ -263,10 +263,13 @@ def possibly(conn: Connection, natural_id: str) -> list[dict[str, Any]]:
     ]
 
 
-def named_in_texts(conn: Connection, heads: Sequence[int]) -> dict[int, list[str]]:
+def named_in_texts(
+    conn: Connection, heads: Sequence[int], day: Optional[date] = None
+) -> dict[int, list[str]]:
     """For each of ``heads``, the entities found in texts that go by exactly a name of it, or of
     one it is one with, and whose type fits: :func:`possibly` the other way round. By the name
-    alone: nothing joins the two, and whoever shows it says so."""
+    alone: nothing joins the two, and whoever shows it says so. With ``day``, by the names its
+    datasets gave it in their releases of that day."""
     wholes = _wholes(conn, heads)
     head_of = {m: head for head in heads for m in wholes.get(head, (head,))}
     if not head_of:
@@ -275,7 +278,7 @@ def named_in_texts(conn: Connection, heads: Sequence[int]) -> dict[int, list[str
     rows = conn.execute(
         select(t.c.entity_id, t.c.entity_type, t.c.label, t.c.props["aliases"].label("aliases"))
         .join(d, d.c.dataset_pk == t.c.dataset_pk)
-        .where(t.c.until_ordinal.is_(None), _shown(d), t.c.entity_id.in_(sorted(head_of)))
+        .where(held_on(t, day), _shown(d), t.c.entity_id.in_(sorted(head_of)))
     )
     types = registry().entity_types
     names: dict[str, set[tuple[int, str]]] = {}

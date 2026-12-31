@@ -21,6 +21,8 @@ const q = ref('')
 const touching = ref(true)
 /** A day to read the catalogues as of; empty for now. */
 const asOf = ref('')
+/** The last day there is anything to read as of. */
+const today = new Date().toISOString().slice(0, 10)
 const rows = ref<AttackRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -63,6 +65,8 @@ async function load(more = false, again = false): Promise<void> {
         details.bump()
         chosen.value = null
         attack.value = null
+        // An event that was being opened is no longer waited for.
+        opening.value = false
       }
     } else if (again && chosen.value) {
       // Decided on the list that just came in, never on one that an earlier answer left.
@@ -116,7 +120,11 @@ const MOST_DERIVED = 6
  * affected that a catalogue states, with the level and the path in words.
  */
 async function drawDerived(of: Attack): Promise<void> {
-  const found = of.at_risk.filter((r) => r.who_id).slice(0, MOST_DERIVED)
+  // One line for each one potentially affected, at the closest level: the rows come closest first.
+  const seen = new Set<string>()
+  const found = of.at_risk
+    .filter((r) => r.who_id && !seen.has(r.who_id) && seen.add(r.who_id))
+    .slice(0, MOST_DERIVED)
   for (const r of found) await knowledge.open(r.who_id as string, { add: true })
   knowledge.derive(
     found.map((r) => ({
@@ -234,6 +242,7 @@ onMounted(() => {
         <input
           v-model="asOf"
           type="date"
+          :max="today"
           class="h-7 rounded border border-border bg-surface px-1 text-surface-foreground"
           data-testid="attacks-as-of"
           @change="onDay()"
@@ -297,6 +306,7 @@ onMounted(() => {
               >{{ text('number') || 'Source' }}</a
             >
             <button
+              v-if="!attack.as_of"
               type="button"
               class="text-primary underline"
               :disabled="busy"
@@ -305,6 +315,9 @@ onMounted(() => {
             >
               See it as a graph
             </button>
+            <span v-else class="text-muted" data-testid="attack-no-graph">
+              The graph shows the catalogues as they are now: clear the day to see this one in it.
+            </span>
           </p>
         </header>
 

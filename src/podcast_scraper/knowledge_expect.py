@@ -28,11 +28,14 @@ class BadExpectation(ValueError):
 
 def rows(path: Optional[Path] = None) -> list[dict[str, Any]]:
     """The expectations of ``path``, or the shipped ones."""
-    text = (
-        path.read_text(encoding="utf-8")
-        if path is not None
-        else resources.files("podcast_scraper").joinpath(SHIPPED).read_text(encoding="utf-8")
-    )
+    try:
+        text = (
+            path.read_text(encoding="utf-8")
+            if path is not None
+            else resources.files("podcast_scraper").joinpath(SHIPPED).read_text(encoding="utf-8")
+        )
+    except UnicodeDecodeError as exc:
+        raise BadExpectation(f"the file cannot be read as text: {exc}") from exc
     try:
         read = yaml.safe_load(text)
     except yaml.YAMLError as exc:

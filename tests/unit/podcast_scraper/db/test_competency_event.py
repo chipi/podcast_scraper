@@ -113,6 +113,9 @@ def test_2_what_is_short_and_who_makes_it(world: Connection) -> None:
     assert (maker["id"], maker["label"]) == (MAKER, "Acme Pharma")
     assert _said(maker) == [("Shortages", "v1")] == _said(on)
     assert ("makes", MAKER, WATER) in _neighbours(world, WATER)
+    assert ("event.short_of", SHORT, WATER) in _neighbours(world, SHORT)
+    # Found by its name, first; the product whose name stands in it comes after.
+    assert [t["id"] for t in knowledge.find(world, "shortage of sterile water")] == [SHORT, WATER]
 
 
 def test_3_what_a_trade_rule_sets_rules_for(world: Connection) -> None:
@@ -124,6 +127,7 @@ def test_3_what_a_trade_rule_sets_rules_for(world: Connection) -> None:
     ]
     assert all(_said(s) == [("Trade rules", "v1")] for s in got["struck"])
     assert {t for t, a, _b in _neighbours(world, RULE) if a == RULE} == {"event.limits"}
+    assert knowledge.find(world, "rule on advanced chips")[0]["id"] == RULE
 
 
 def test_every_question_is_proven_here_or_says_what_is_missing() -> None:

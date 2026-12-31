@@ -103,10 +103,21 @@ export interface Attack {
   }
 }
 
+/** What the server says went wrong, in its own words where it gives them as `detail`. */
+function said(body: string): string {
+  try {
+    const detail = (JSON.parse(body) as { detail?: unknown }).detail
+    if (typeof detail === 'string') return detail
+  } catch {
+    // Not JSON: the text itself is the message.
+  }
+  return body
+}
+
 async function answer<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    const detail = await res.text()
-    throw new Error(detail.trim() || `HTTP ${res.status}`)
+    const body = (await res.text()).trim()
+    throw new Error(said(body) || `HTTP ${res.status}`)
   }
   return (await res.json()) as T
 }
