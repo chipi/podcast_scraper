@@ -227,3 +227,47 @@ class TestArgvInputs:
             str(tmp_path),
         )
         assert _EnqueueSpy.calls[0]["with_ml"] is True
+
+
+class TestADeterministicEnricherWithAProviderRequirement:
+    """topic_theme_clusters (Common, batch 5) declares a provider requirement at the deterministic
+    tier: it needs --with-ml only when its resolved config gives it a provider block."""
+
+    @staticmethod
+    def _profile(monkeypatch: pytest.MonkeyPatch, config: dict[str, Any]) -> None:
+        from podcast_scraper.enrichment import profile_sets
+        from podcast_scraper.enrichment.eval import admission
+        from podcast_scraper.enrichment.protocol import EnricherSet, EnricherTier
+
+        manifest = SimpleNamespace(provider_requirement=object(), tier=EnricherTier.DETERMINISTIC)
+        monkeypatch.setattr(
+            admission, "known_enricher_manifests", lambda: {"topic_theme_clusters": manifest}
+        )
+        monkeypatch.setattr(
+            profile_sets,
+            "enricher_set_for_profile",
+            lambda _name: EnricherSet(
+                enabled_enrichers=["topic_theme_clusters"],
+                per_enricher_config={"topic_theme_clusters": config},
+            ),
+        )
+
+    def test_without_a_provider_block_it_needs_no_ml(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _EnqueueSpy.install(monkeypatch)
+        self._profile(monkeypatch, {})
+        _maybe_spawn_enrichment_after_pipeline(
+            _cfg(enrichment={"enabled": True}, profile="gated"), str(tmp_path)
+        )
+        assert _EnqueueSpy.calls[0]["with_ml"] is False
+
+    def test_given_a_provider_block_it_needs_ml(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _EnqueueSpy.install(monkeypatch)
+        self._profile(monkeypatch, {"provider": {"type": "vllm_storyline_gate"}})
+        _maybe_spawn_enrichment_after_pipeline(
+            _cfg(enrichment={"enabled": True}, profile="gated"), str(tmp_path)
+        )
+        assert _EnqueueSpy.calls[0]["with_ml"] is True

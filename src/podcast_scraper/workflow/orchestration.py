@@ -2174,12 +2174,12 @@ def _maybe_spawn_enrichment_after_pipeline(cfg: config.Config, effective_output_
             from podcast_scraper.enrichment.profile_sets import (
                 enricher_set_for_profile as _resolver,
             )
+            from podcast_scraper.enrichment.spawn_params import needs_ml as _needs_ml
 
             _resolved = _resolver(str(profile))
             _manifests = known_enricher_manifests()
             for eid in _resolved.enabled_enrichers:
-                m = _manifests.get(eid)
-                if m is not None and getattr(m, "provider_requirement", None) is not None:
+                if _needs_ml(_manifests.get(eid), _resolved.per_enricher_config.get(eid)):
                     profile_needs_ml = True
                     break
         except (ImportError, ValueError):

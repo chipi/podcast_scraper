@@ -30,6 +30,22 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     return raw if isinstance(raw, dict) else {}
 
 
+def needs_ml(manifest: Any, enricher_config: Any) -> bool:
+    """Whether an enabled enricher makes the child need ``--with-ml``: a ``provider_requirement``
+    it must be given. A deterministic-tier enricher may declare one and run without a provider
+    (``topic_theme_clusters`` takes the storyline gate only when configured, CRFC-009), so it
+    counts only when its resolved config gives it a ``provider:`` block."""
+    if manifest is None or getattr(manifest, "provider_requirement", None) is None:
+        return False
+    from podcast_scraper.enrichment.protocol import EnricherTier
+
+    if getattr(manifest, "tier", None) is EnricherTier.DETERMINISTIC:
+        return isinstance(enricher_config, dict) and isinstance(
+            enricher_config.get("provider"), dict
+        )
+    return True
+
+
 def derive_enrichment_job_params(operator_yaml: Optional[Path]) -> Tuple[Optional[str], bool]:
     """``(profile, with_ml)`` for an operator-triggered enrichment job.
 
@@ -38,7 +54,7 @@ def derive_enrichment_job_params(operator_yaml: Optional[Path]) -> Tuple[Optiona
     * ``profile`` — the YAML's top-level ``profile:`` (or ``enrichment.profile``).
     * ``with_ml`` — True when the YAML declares an explicit per-enricher
       ``provider:`` block, OR the resolved profile's enricher set enables an
-      enricher whose manifest declares ``provider_requirement``.
+      enricher that :func:`needs_ml` (a deterministic one only when given a ``provider:``).
 
     Fail-open to ``(None, False)`` on any parse/resolution problem — the child then
     behaves exactly as before this derivation existed, and the #1648 loud-failure
@@ -68,8 +84,7 @@ def derive_enrichment_job_params(operator_yaml: Optional[Path]) -> Tuple[Optiona
             resolved = enricher_set_for_profile(profile)
             manifests = known_enricher_manifests()
             for eid in resolved.enabled_enrichers:
-                m = manifests.get(eid)
-                if m is not None and m.provider_requirement is not None:
+                if needs_ml(manifests.get(eid), resolved.per_enricher_config.get(eid)):
                     profile_needs_ml = True
                     break
         except Exception:  # noqa: BLE001 — unknown profile etc.: fail open, child stays loud

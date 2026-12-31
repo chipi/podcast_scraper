@@ -158,3 +158,38 @@ def test_no_refusal_with_a_profile_or_an_enrichers_block(tmp_path):
     assert enrichment_submit_refusal("airgapped_thin", None) is None
     block = "enrichment:\n  enrichers:\n    insight_density:\n      enabled: true\n"
     assert enrichment_submit_refusal(None, _yaml(tmp_path, block)) is None
+
+
+def _gate_profile(monkeypatch: pytest.MonkeyPatch, config: dict) -> None:
+    """A profile enabling only topic_theme_clusters, whose manifest (Common, batch 5) declares a
+    provider requirement at the deterministic tier: it takes the storyline gate when given one."""
+    from types import SimpleNamespace
+
+    from podcast_scraper.enrichment import profile_sets
+    from podcast_scraper.enrichment.eval import admission
+    from podcast_scraper.enrichment.protocol import EnricherSet, EnricherTier
+
+    manifest = SimpleNamespace(provider_requirement=object(), tier=EnricherTier.DETERMINISTIC)
+    monkeypatch.setattr(
+        admission, "known_enricher_manifests", lambda: {"topic_theme_clusters": manifest}
+    )
+    monkeypatch.setattr(
+        profile_sets,
+        "enricher_set_for_profile",
+        lambda _name: EnricherSet(
+            enabled_enrichers=["topic_theme_clusters"],
+            per_enricher_config={"topic_theme_clusters": config},
+        ),
+    )
+
+
+def test_a_deterministic_enricher_with_no_provider_block_needs_no_ml(tmp_path, monkeypatch):
+    _gate_profile(monkeypatch, {})
+    _profile, with_ml = derive_enrichment_job_params(_yaml(tmp_path, "profile: gated\n"))
+    assert with_ml is False
+
+
+def test_a_deterministic_enricher_given_a_provider_block_needs_ml(tmp_path, monkeypatch):
+    _gate_profile(monkeypatch, {"provider": {"type": "vllm_storyline_gate"}})
+    _profile, with_ml = derive_enrichment_job_params(_yaml(tmp_path, "profile: gated\n"))
+    assert with_ml is True
