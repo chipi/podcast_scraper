@@ -149,8 +149,18 @@ def test_any_hit_of_an_episode_in_review_is_dropped_for_the_public(
     from podcast_scraper.db import engines, intents
 
     items = {
-        "episode:pub": {"natural_id": "episode:pub", "item_id": 1, "audience": "public"},
-        "episode:rev": {"natural_id": "episode:rev", "item_id": 2, "audience": "review"},
+        "episode:pub": {
+            "natural_id": "episode:pub",
+            "item_id": 1,
+            "audience": "public",
+            "served": 1,
+        },
+        "episode:rev": {
+            "natural_id": "episode:rev",
+            "item_id": 2,
+            "audience": "review",
+            "served": 1,
+        },
     }
     monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
     monkeypatch.setattr(engines, "read_connection", lambda _e: nullcontext(None))

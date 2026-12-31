@@ -45,6 +45,13 @@ ALLOWED: dict[tuple[str, str], str] = {
     "hydration decides per viewer (corpus_search._hydrate_transcript_hits)",
     ("search/corpus_search.py", "_hydrate_transcript_hits"): "hydration: drops a not-served chunk "
     "here and one in review per viewer from the same row's audience",
+    ("search/corpus_search.py", "_fill_from_catalog"): "hydration: drops a hit of an item no "
+    "longer served for every viewer, and one in review per viewer, from the same row's audience",
+    (
+        "db/corpus_writer.py",
+        "upsert_item",
+    ): "a writer: an item an operator rolled back (corpus_0050) "
+    "stays unserved through a re-sync",
     ("upgrade/migrations/m0055_seed_embeddings_from_lance.py", "_served_item_docs"): "a migration",
     ("upgrade/migrations/m0072_published_names_completed.py", "_pending"): "a migration: the "
     "list's episode ids to the served items it rewrites",

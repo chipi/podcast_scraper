@@ -247,7 +247,10 @@ def _unserved_reason(values: dict[str, object]) -> dict[str, object]:
     """``served`` 0 with no reason stored is refused (corpus_0027's CHECK): a test that wants an
     item not served and says nothing more makes it unusable."""
     if values.get("served") == 0 and not (
-        values.get("unusable") or values.get("withheld") or values.get("text_kept") is False
+        values.get("unusable")
+        or values.get("withheld")
+        or values.get("rolled_back")
+        or values.get("text_kept") is False
     ):
         return {**values, "unusable": True}
     return values

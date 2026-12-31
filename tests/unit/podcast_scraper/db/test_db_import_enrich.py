@@ -246,7 +246,8 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
     ]
     with _statements(conn) as seen:
         storylines = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
-    assert len(seen) == 3  # the groups, their members, what their topics reach (plan row 30)
+    # the groups, their members, the items their lists name, what their topics reach (plan row 30)
+    assert len(seen) == 4
     [sl] = storylines
     assert {k: sl[k] for k in ("natural_id", "label", "member_count", "state", "aliases")} == {
         "natural_id": "thc:machines",
@@ -285,7 +286,7 @@ def test_the_cluster_intents_read_the_files_clusters_with_their_members_lists(
         )
         none = intents.clusters_of_topics(conn, "theme", ["topic:none"], viewer=Viewer.ADMIN)
         empty = intents.clusters_of_topics(conn, "theme", [], viewer=Viewer.ADMIN)
-    assert len(seen) == 4  # three for the storyline found, one finding no theme, none for []
+    assert len(seen) == 5  # four for the storyline found, one finding no theme, none for []
     assert [c["natural_id"] for c in by_topic] == ["thc:machines"]
     assert [m["topic_id"] for m in by_topic[0]["members"]] == ["topic:ai", "topic:ml"]
     assert (none, empty) == ([], [])

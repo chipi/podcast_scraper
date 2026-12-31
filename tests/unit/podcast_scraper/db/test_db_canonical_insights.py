@@ -335,12 +335,13 @@ def test_canonical_members_are_the_shown_members_newest_first_with_their_episode
     conn.execute(text("UPDATE corpus.insights SET visible = false WHERE natural_id = 'insight:c'"))
     with _statements(conn) as seen:
         got = intents.canonical_members(conn, C1.upper(), viewer=Viewer.ADMIN)
-    assert len(seen) == 2
+    assert len(seen) == 3  # the head, the members, their counts
     assert got is not None
+    # The hidden insight:c is no member now: the count is of the members shown, not the stored 3.
     assert (got["canonical_id"], got["representative"], got["member_count"]) == (
         C1,
         "insight:b",
-        3,
+        2,
     )
     assert [
         (m["natural_id"], m["item_natural_id"], m["source_title"], m["quote_count"])
@@ -424,4 +425,48 @@ def test_a_split_names_the_public_no_canonical_only_a_show_in_review_carries(
     )
     assert intents.canonical_successors(conn, C1, viewer=Viewer.ADMIN) == [C2, C4]
     assert intents.canonical_successors(conn, C1, viewer=Viewer.PUBLIC) == [C2]
+    conn.rollback()
+
+
+def test_a_canonicals_head_counts_are_its_served_members_read_now(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """The counts stored at publish go stale when an item is rolled back (corpus_0050) or becomes
+    unusable: the head counts the members the reader is shown, as ``canonical_of`` counts the
+    other episodes, and the dates are theirs."""
+    _corpus(conn)
+    publish_groupings(
+        conn, Groupings(payloads={CANONICAL: _doc(_canonical(C1, "a", "a", "b", "c"))})
+    )
+
+    def head() -> tuple[Any, ...]:
+        got = intents.canonical_members(conn, C1, viewer=Viewer.ADMIN)
+        assert got is not None
+        return tuple(
+            got[k]
+            for k in (
+                "member_count",
+                "item_count",
+                "speaker_count",
+                "publisher_count",
+                "first_published_at",
+                "last_published_at",
+            )
+        )
+
+    assert head() == (3, 3, 2, 2, T0, T0 + timedelta(days=3))
+    conn.execute(
+        text(
+            "UPDATE corpus.content_items SET rolled_back = true, served = 0"
+            " WHERE natural_id = 'item:3'"
+        )
+    )
+    assert head() == (2, 2, 1, 1, T0, T0 + timedelta(days=3))
+    conn.execute(
+        text(
+            "UPDATE corpus.content_items SET rolled_back = true, served = 0"
+            " WHERE natural_id = 'item:2'"
+        )
+    )
+    assert head() == (1, 1, 1, 1, T0, T0)
     conn.rollback()

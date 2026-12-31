@@ -22,6 +22,7 @@ from tests.integration.conftest import APP_VALIDATION_CORPUS, APP_VALIDATION_ONE
 pytestmark = [pytest.mark.integration, pytest.mark.app]
 
 THEMES = "search/topic_clusters.json"
+_WITHHELD = "item:news_article:2043d8230c86beddfb95"
 
 
 def test_the_theme_file_from_rows_is_the_file_with_the_corpus_absent(
@@ -43,8 +44,16 @@ def test_the_theme_file_from_rows_is_the_file_with_the_corpus_absent(
         k: v for k, v in on_disk.items() if k != "clusters"
     }
     # Plan row 30 P1: a theme reaching at most one served episode and no served news is hidden.
+    # A member's lists name no item that is not served (corpus_0050): the file lists the fixture's
+    # withheld article, which the rows do not.
     assert served["clusters"] == [
-        c
+        {
+            **c,
+            "members": [
+                {**m, "news_item_ids": [i for i in m["news_item_ids"] if i != _WITHHELD]}
+                for m in c["members"]
+            ],
+        }
         for c in on_disk["clusters"]
         if c["graph_compound_parent_id"] not in APP_VALIDATION_ONE_EPISODE_THEMES
     ]

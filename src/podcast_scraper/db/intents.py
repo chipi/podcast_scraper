@@ -1999,13 +1999,15 @@ def canonical_members(
     """The canonical insight ``canonical_id`` of the published cluster build, or None when it has
     none or ``viewer`` sees none of its members (RFC-138 §3; database, 2026-12-13: its head named a
     review show's counts and representative, and a 200 beside an unknown id's 404 told that it
-    exists): ``canonical_id``, ``insight_type``, ``representative`` (its insight's natural id), the
-    counts stored at publish, ``first_published_at`` and ``last_published_at``, and ``members``:
+    exists): ``canonical_id``, ``insight_type``, ``representative`` (its insight's natural id),
+    ``member_count``, ``item_count``, ``speaker_count``, ``publisher_count``,
+    ``first_published_at`` and ``last_published_at``, counted now over the members below (the ones
+    stored at publish go stale when an item is rolled back or becomes unusable), and ``members``:
     the members :func:`insight_shown` shows on a served item, newest item first, each an
     :func:`item_insights` row (its first :data:`CANONICAL_QUOTES` quotes, ``quote_count`` the
     rest's total) with ``similarity`` and its item's ``item_natural_id``, ``item_slug``,
-    ``item_title``, ``item_published_at`` and ``source_title``. Two statements; one when there is
-    no such canonical."""
+    ``item_title``, ``item_published_at`` and ``source_title``. Three statements; one when there
+    is no such canonical."""
     natural_id = _canonical_uuid(canonical_id)
     if natural_id is None:
         return None
@@ -2022,12 +2024,6 @@ def canonical_members(
                 cast(k.c.natural_id, Text).label("canonical_id"),
                 c.c.insight_type,
                 rep.c.natural_id.label("representative"),
-                c.c.member_count,
-                c.c.item_count,
-                c.c.speaker_count,
-                c.c.publisher_count,
-                c.c.first_published_at,
-                c.c.last_published_at,
             )
             .select_from(
                 c.join(k, k.c.canonical_insight_id == c.c.canonical_insight_id).join(
@@ -2046,6 +2042,12 @@ def canonical_members(
         fk_free(insights).alias("i"),
         fk_free(content_items).alias("ci"),
     )
+    shown = (
+        m.c.build_id == published,
+        m.c.canonical_insight_id == head["canonical_insight_id"],
+        _served(ci, viewer),
+        insight_shown(i, viewer=viewer),
+    )
     statement = (
         select(
             *_insight_columns(i, viewer=viewer),
@@ -2061,21 +2063,38 @@ def canonical_members(
             .join(ci, ci.c.item_id == i.c.item_id)
             .join(sources, sources.c.source_id == ci.c.source_id)
         )
-        .where(
-            m.c.build_id == published,
-            m.c.canonical_insight_id == head["canonical_insight_id"],
-            _served(ci, viewer),
-            insight_shown(i, viewer=viewer),
-        )
+        .where(*shown)
         .order_by(ci.c.published_at.desc().nulls_last(), i.c.insight_id)
     )
     members = _with_attribution(_rows(conn, statement))
     if not members:
         return None
+    a = fk_free(insight_attribution).alias("a")
+    counted = (
+        conn.execute(
+            select(
+                func.count(distinct(i.c.insight_id)).label("member_count"),
+                func.count(distinct(ci.c.item_id)).label("item_count"),
+                func.count(distinct(a.c.person_id)).label("speaker_count"),
+                func.count(distinct(ci.c.source_id)).label("publisher_count"),
+                func.min(ci.c.published_at).label("first_published_at"),
+                func.max(ci.c.published_at).label("last_published_at"),
+            )
+            .select_from(
+                m.join(i, i.c.insight_id == m.c.insight_id)
+                .join(ci, ci.c.item_id == i.c.item_id)
+                .outerjoin(a, a.c.insight_id == m.c.insight_id)
+            )
+            .where(*shown)
+        )
+        .mappings()
+        .one()
+    )
     for member in members:
         member["quote_count"] = len(member["quotes"])
         member["quotes"] = member["quotes"][:CANONICAL_QUOTES]
     out = {key: value for key, value in head.items() if key != "canonical_insight_id"}
+    out.update(counted)
     out["members"] = members
     return out
 
@@ -2957,15 +2976,17 @@ def _clusters(
         row["member_items"] = row["detail"].pop("member_items", None) or {}
         row["members"] = []
         row["canonicals"] = []
-    hidden = set() if viewer.sees_review else _not_public(conn, by_id.values())
+    named_hidden, unserved = _named_items(conn, by_id.values())
+    hidden = set() if viewer.sees_review else named_hidden
     if not viewer.sees_review:
         for row in by_id.values():
             row["detail"] = _detail_without(row["detail"], hidden)
     for m in rows:
         cluster = by_id[m.pop("cluster_id")]
         lists = cluster["member_items"].get(m["topic_id"]) or {}
-        m["episode_ids"] = [i for i in lists.get("episode_ids") or [] if i not in hidden]
-        m["news_item_ids"] = [i for i in lists.get("news_item_ids") or [] if i not in hidden]
+        gone = hidden | unserved
+        m["episode_ids"] = [i for i in lists.get("episode_ids") or [] if i not in gone]
+        m["news_item_ids"] = [i for i in lists.get("news_item_ids") or [] if i not in gone]
         cluster["canonicals"].append(m.pop("canonical"))
         cluster["members"].append(m)
     if shown:
@@ -2976,10 +2997,13 @@ def _clusters(
     return found
 
 
-def _not_public(conn: Connection, found: Collection[dict[str, Any]]) -> set[str]:
-    """Of the items the clusters' stored member lists name, those whose audience is not public
-    (RFC-138 §3). The lists are the enricher's file lists, kept as written; only the audience is
-    applied here, so an admin's read is the lists as stored."""
+def _named_items(conn: Connection, found: Collection[dict[str, Any]]) -> tuple[set[str], set[str]]:
+    """Of the items the clusters' stored member lists name, ``(not public, not served)``: the first
+    are the ones whose audience is not public (RFC-138 §3), the second the ones whose row says they
+    are not served now (every audience: :func:`_reach`'s rule). The lists are the enricher's, kept
+    as written, so an item an operator rolled back (corpus_0050) or that became unusable since the
+    build is in them until the next one. An id no item row has is kept, as before: the lists name
+    the files' ids, and only a row can say an item is not served."""
     named = {
         str(i)
         for row in found
@@ -2989,12 +3013,20 @@ def _not_public(conn: Connection, found: Collection[dict[str, Any]]) -> set[str]
     }
     named |= {str(i) for row in found for i in _detail_item_ids(row["detail"])}
     if not named:
-        return set()
-    statement = select(content_items.c.natural_id).where(
-        content_items.c.natural_id == any_(literal(sorted(named), ARRAY(Text))),
-        content_items.c.audience != "public",
-    )
-    return {str(i) for i in conn.execute(statement).scalars()}
+        return set(), set()
+    statement = select(
+        content_items.c.natural_id,
+        content_items.c.audience,
+        _served(content_items, Viewer.ADMIN),
+    ).where(content_items.c.natural_id == any_(literal(sorted(named), ARRAY(Text))))
+    hidden: set[str] = set()
+    unserved: set[str] = set()
+    for natural_id, audience, is_served in conn.execute(statement):
+        if audience != "public":
+            hidden.add(str(natural_id))
+        if not is_served:
+            unserved.add(str(natural_id))
+    return hidden, unserved
 
 
 def _detail_item_ids(detail: dict[str, Any]) -> list[str]:
@@ -3247,7 +3279,7 @@ def clusters_of_kind(conn: Connection, kind: str, *, viewer: Viewer) -> list[dic
     corpus). Its storylines are not filtered by it, and its super themes stay as the bubbles'
     parents, structure rather than listener items.
 
-    Three statements (two for super themes and none for them shown)."""
+    Four statements (two for super themes and none for them shown)."""
     return _clusters(conn, kind, None, viewer=viewer)
 
 
@@ -3280,7 +3312,7 @@ def clusters_by_ids(
 ) -> list[dict[str, Any]]:
     """:func:`clusters_of_kind`'s clusters of these natural ids (``thc:``, ``tc:``), under the same
     read rules, each rule judged per cluster: a job's few clusters without the whole build (prod
-    #46). Three statements for a viewer who sees review; seven for one who does not (the unseen
+    #46). Four statements for a viewer who sees review; seven for one who does not (the unseen
     clusters' naming, ``clusters_named_for_unseen``, and the not-public items); none for no ids.
     An unknown ``kind`` with no ids gives ``[]``, as :func:`clusters_of_topics` does."""
     keys = _keys(natural_ids, "cluster ids")

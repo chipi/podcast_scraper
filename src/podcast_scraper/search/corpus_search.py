@@ -208,22 +208,27 @@ def _attach_storyline_metadata(
 
 
 def _hide_review_members(rows: List[Dict[str, Any]], *, viewer: Viewer) -> List[Dict[str, Any]]:
-    """For a viewer who does not see review, a storyline hit's ``storyline_episode_ids`` without
-    the episodes of a show in review, and no storyline hit whose every member is one: storylines
-    are built over every audience (RFC-138), and a storyline hit has no episode of its own for the
-    drops by episode to judge. Read only when a storyline names an episode."""
-    if viewer.sees_review or not any(
+    """A storyline hit's ``storyline_episode_ids`` without the episodes that are not served
+    (unusable, withheld or rolled back by an operator, corpus_0050: the lists are the enricher's,
+    kept as written) for every viewer, and, for a viewer who does not see review, without those of a
+    show in review; and no storyline hit whose every member is one: storylines are built over every
+    audience (RFC-138), and a storyline hit has no episode of its own for the drops by episode to
+    judge. Read only when a storyline names an episode."""
+    if not any(
         isinstance(m := r.get("metadata"), dict) and m.get("storyline_episode_ids") for r in rows
     ):
         return rows
-    hidden = _not_public_episodes()
+    unserved = _unserved_episodes()
+    hidden = unserved if viewer.sees_review else unserved | _not_public_episodes()
     out: List[Dict[str, Any]] = []
     for row in rows:
         meta = row.get("metadata")
         if isinstance(meta, dict) and (members := meta.get("storyline_episode_ids")):
             shown = [e for e in members if e not in hidden]
             if not shown:
-                HYDRATION_DROPS["in_review"] += 1
+                HYDRATION_DROPS[
+                    "not_served" if all(e in unserved for e in members) else "in_review"
+                ] += 1
                 continue
             meta["storyline_episode_ids"] = shown
         out.append(row)
@@ -1364,6 +1369,30 @@ def _not_public_episodes() -> frozenset[str]:
 
     found: frozenset[str] = perf_cache.get_or_compute(
         "search_not_public_episodes", "all", catalog_cache.catalog_token(), _read
+    )
+    return found
+
+
+def _unserved_episodes() -> frozenset[str]:
+    """The natural ids of the items that are not served (unusable, withheld or rolled back by an
+    operator), read on the catalog token and never stale, as :func:`_not_public_episodes` is."""
+    from sqlalchemy import not_, select
+
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.graph import _served
+    from podcast_scraper.db.schema import content_items
+    from podcast_scraper.db.viewer import Viewer
+    from podcast_scraper.server import catalog_cache
+
+    def _read() -> frozenset[str]:
+        statement = select(content_items.c.natural_id).where(
+            not_(_served(content_items, Viewer.ADMIN))
+        )
+        with read_connection(corpus_ro_engine()) as conn:
+            return frozenset(str(n) for n in conn.execute(statement).scalars())
+
+    found: frozenset[str] = perf_cache.get_or_compute(
+        "search_unserved_episodes", "all", catalog_cache.catalog_token(), _read
     )
     return found
 

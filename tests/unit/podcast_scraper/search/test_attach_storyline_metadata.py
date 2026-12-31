@@ -70,6 +70,7 @@ def test_a_storyline_names_no_episode_in_review_to_the_public(
     from podcast_scraper.db.viewer import Viewer
 
     monkeypatch.setattr(corpus_search, "_not_public_episodes", lambda: frozenset({"e2", "e3"}))
+    monkeypatch.setattr(corpus_search, "_unserved_episodes", lambda: frozenset())
 
     def page() -> list[dict[str, Any]]:
         return corpus_search._attach_storyline_metadata(
@@ -86,3 +87,25 @@ def test_a_storyline_names_no_episode_in_review_to_the_public(
         ["e1", "e2"],
         ["e3"],
     ]
+
+
+def test_a_storyline_names_no_episode_that_is_not_served_to_anyone(
+    calls: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stored lists are the enricher's, so an episode an operator rolled back (corpus_0050) is
+    in them until the next build: it is left out for every viewer, the admin too, and a storyline
+    whose every member is one is not offered."""
+    from podcast_scraper.db.viewer import Viewer
+
+    monkeypatch.setattr(corpus_search, "_not_public_episodes", lambda: frozenset())
+    monkeypatch.setattr(corpus_search, "_unserved_episodes", lambda: frozenset({"e2", "e3"}))
+    corpus_search.HYDRATION_DROPS.clear()
+
+    for viewer in (Viewer.PUBLIC, Viewer.ADMIN):
+        rows = corpus_search._attach_storyline_metadata(
+            [_row("storyline", "thc:a"), _row("storyline", "thc:b")], Path("/c")
+        )
+        out = corpus_search._hide_review_members(rows, viewer=viewer)
+        assert [r["id"] for r in out] == ["thc:a"]
+        assert out[0]["metadata"]["storyline_episode_ids"] == ["e1"]
+    assert corpus_search.HYDRATION_DROPS == {"not_served": 2}
