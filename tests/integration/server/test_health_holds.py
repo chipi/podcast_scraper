@@ -153,6 +153,9 @@ def test_a_scrape_reads_the_schema_revision_from_the_probe(
         probe = health_contract.component("database")
         assert probe is not None
         probe.probe_once()
+        # The app's start checks the schema revision once (the corpus engine's readiness), unless
+        # an earlier test set the engine up: only what a scrape configures counts.
+        configured.clear()
         event.listen(Engine, "before_cursor_execute", record)
         try:
             for _ in range(3):
