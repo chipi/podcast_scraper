@@ -2264,7 +2264,7 @@ def test_the_decided_names_map_is_written_with_the_partial_index_predicate(
 
 def test_the_corpus_history_has_one_head() -> None:
     scripts = ScriptDirectory.from_config(migrate._config(history=migrate.CORPUS))
-    assert scripts.get_heads() == ["corpus_0050_item_rollbacks"]
+    assert scripts.get_heads() == ["corpus_0051_theme_embeddings"]
     assert [r.revision for r in reversed(list(scripts.walk_revisions()))] == [
         "corpus_0001_bookkeeping",
         "corpus_0002_operations",
@@ -2315,8 +2315,9 @@ def test_the_corpus_history_has_one_head() -> None:
         "corpus_0047_identity_decisions",
         "corpus_0049_job_missed",
         "corpus_0050_item_rollbacks",
+        "corpus_0051_theme_embeddings",
     ]
-    assert migrate.head_revision("corpus") == "corpus_0050_item_rollbacks"
+    assert migrate.head_revision("corpus") == "corpus_0051_theme_embeddings"
 
 
 def test_the_metadata_is_the_migrated_shape(conn: Connection) -> None:
@@ -2977,9 +2978,11 @@ def test_a_fresh_corpus_schema_writes_a_history_row_per_revision(
             "corpus_0047_identity_decisions",
             "corpus_0049_job_missed",
             "corpus_0050_item_rollbacks",
+            "corpus_0051_theme_embeddings",
         ]
-        rows = migrate.history_rows(url, "corpus", limit=49)
+        rows = migrate.history_rows(url, "corpus", limit=50)
         assert [r["revision"] for r in rows] == [
+            "corpus_0051_theme_embeddings",
             "corpus_0050_item_rollbacks",
             "corpus_0049_job_missed",
             "corpus_0047_identity_decisions",
@@ -3091,7 +3094,7 @@ def test_two_parallel_corpus_upgrades_apply_each_revision_once(url: str) -> None
         for w in workers:
             w.join(120)
         assert not failed, failed
-        assert sorted(len(r) for r in results) == [0, 49]
+        assert sorted(len(r) for r in results) == [0, 50]
         assert len(migrate.history_rows(url, "corpus", limit=18)) == 18
     finally:
         admin.dispose()
