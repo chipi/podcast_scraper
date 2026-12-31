@@ -81,3 +81,9 @@ class TestTheRows:
         self, attrs: Dict[str, Any], text: Any
     ) -> None:
         assert rows_source._summary_row_text(attrs) == text
+
+    def test_the_rule_is_public_under_its_own_name(self) -> None:
+        # Common's episode reader takes the index's own text rule (batch 5); the old name stays.
+        assert rows_source._summary_row_text is rows_source.summary_row_text
+        attrs = {"summary_text": PROSE, "summary_is_prose": True, "summary_short": TODAY}
+        assert rows_source.summary_row_text(attrs) == PROSE

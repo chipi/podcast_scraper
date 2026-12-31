@@ -73,13 +73,17 @@ UNTITLED = "(untitled)"
 _NODE_TYPE = {"person": "Person", "org": "Organization", "topic": "Topic", "object": "Object"}
 
 
-def _summary_row_text(attrs: Dict[str, Any]) -> Any:
+def summary_row_text(attrs: Dict[str, Any]) -> Any:
     """The ``summary_short`` row's text: the prose ``summary_text`` when the row's
     ``summary_is_prose`` is set, else the stored ``summary_short``. New runs write none (batch 4
     item A19), so an item without prose from a new run has no such row."""
     if attrs.get("summary_is_prose") is True and attrs.get("summary_text"):
         return attrs.get("summary_text")
     return attrs.get("summary_short")
+
+
+#: The old private name, for any caller that imports it.
+_summary_row_text = summary_row_text
 
 
 def _kg_rows(
@@ -321,7 +325,7 @@ def _docs(
             published,
             title=item.title if has_title else None,
             description=attrs.get("description"),
-            short_summary=_summary_row_text(attrs),
+            short_summary=summary_row_text(attrs),
             bullets=attrs.get("summary_bullets"),
             title_original=attrs.get("title_original"),
             description_original=attrs.get("description_original"),
