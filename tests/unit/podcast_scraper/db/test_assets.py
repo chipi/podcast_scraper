@@ -465,6 +465,99 @@ def test_an_assets_own_identifier_keeps_what_it_says_of_the_version(app: Connect
         store.add(app, {"name": "nginx", "version": "1.24.0", "note": "web-2"}, by="ann")
 
 
+OSV_CUT = ROOT / "tests" / "fixtures" / "knowledge" / "osv_exploited_cut.json"
+OSV = replace(SPEC, provider="osv", dataset_id="osv-exploited", title="OSV")
+
+
+def test_a_package_is_watched_by_its_package_identifier(
+    app: Connection, corpus: Connection
+) -> None:
+    """A component of an SBOM that carries a PURL and no CPE: held against the records of its
+    ecosystem, from the real records of four packages."""
+    _load(corpus, sk.read_osv(OSV_CUT.read_bytes()), spec=OSV)
+    _show(corpus, spec=OSV)
+
+    def package(purl: str, name: str = "") -> dict[str, Any]:
+        return {"name": name or purl.rpartition("/")[2].partition("@")[0], "purl": purl}
+
+    for row in (
+        # Inside "from 2.13.0, before 2.15.0", and listed by the record itself.
+        package("pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"),
+        # The fixed version: outside.
+        package("pkg:maven/org.apache.logging.log4j/log4j-core@2.15.0", "log4j-core (new)"),
+        # A version in a form of its own, which the record lists one by one: affected.
+        package("pkg:maven/org.springframework/spring-beans@5.2.19.RELEASE"),
+        # The same form, not listed and not to be put in order by a guess: by hand.
+        package("pkg:maven/org.springframework/spring-beans@5.2.21.RELEASE", "spring-beans (new)"),
+        # "Before 2.5.10.1": the version that fixed it is outside.
+        package("pkg:maven/org.apache.struts/struts2-core@2.5.10.1"),
+        # A name written another way than its ecosystem's catalogue writes it.
+        package("pkg:pypi/LangFlow@1.0.0"),
+        # Brought in and never fixed: every version.
+        package("pkg:golang/github.com/argoproj/argo-cd@v1.8.7"),
+        # A package no record is about, and text that is no package identifier.
+        package("pkg:pypi/requests@2.31.0"),
+    ):
+        store.add(app, row, by="ann")
+    with pytest.raises(store.Refused, match="not a package identifier"):
+        store.add(app, {"name": "x", "purl": "maven:org/x"}, by="ann")
+    found = af.findings(app, corpus)
+    got = {
+        (f["asset"]["name"], f["subject"]["number"]): (f["level"], f["fixed_in"])
+        for f in found["findings"]
+    }
+    assert got == {
+        ("log4j-core", "CVE-2021-44228"): ("affected_by_version", ["2.15.0"]),
+        ("spring-beans", "CVE-2022-22965"): ("affected_by_version", []),
+        ("spring-beans (new)", "CVE-2022-22965"): ("check_by_hand", ["5.2.20.RELEASE", "5.3.18"]),
+        ("LangFlow", "CVE-2025-34291"): ("affected_by_version", ["1.7.0"]),
+        ("argo-cd", "CVE-2024-37152"): ("affected_by_version", []),
+    }
+    assert sorted(o["asset"]["name"] for o in found["outside"]) == [
+        "log4j-core (new)",
+        "struts2-core",
+    ]
+    by_name = {a["name"]: a for a in found["assets"]}
+    assert by_name["requests"]["not_watched"] == af._NOT_LISTED
+    assert by_name["log4j-core"]["matched"] == {
+        "id": "object:purl:maven/org.apache.logging.log4j/log4j-core",
+        "label": "org.apache.logging.log4j:log4j-core (Maven)",
+        "how": "identifier",
+    }
+    # The version came from the identifier, a Go module's without its "v".
+    assert (by_name["log4j-core"]["version"], by_name["argo-cd"]["version"]) == ("2.14.1", "1.8.7")
+    (listed,) = [f for f in found["findings"] if f["asset"]["name"] == "spring-beans"]
+    assert listed["stated_versions"][0] == {"exact": "5.2.19.RELEASE", "listed": "yes"}
+    assert listed["path"][0]["sources"][0]["version"] == (
+        "by its identifier, pkg:maven/org.springframework/spring-beans"
+    )
+    # An asset that names both a product and a package is held against both catalogues: what
+    # only one of them states is not missed, and what both state is one finding.
+    both = {"name": "Broker", "version": "5.18.2", "cpe": "cpe:2.3:a:apache:struts"}
+    store.add(app, {**both, "purl": "pkg:maven/org.apache.activemq/activemq-client"}, by="ann")
+    again = af.findings(app, corpus)
+    of_broker = [f for f in again["findings"] if f["asset"]["name"] == "Broker"]
+    assert [f["subject"]["number"] for f in of_broker] == ["CVE-2023-46604"]
+    twice = {"name": "Log4j", "version": "2.14.1", "cpe": "cpe:2.3:a:apache:log4j"}
+    store.add(app, {**twice, "purl": "pkg:maven/org.apache.logging.log4j/log4j-core"}, by="ann")
+    again = af.findings(app, corpus)
+    of_log4j = [f for f in again["findings"] if f["asset"]["name"] == "Log4j"]
+    # CVE-2021-44228 by both catalogues, once; CVE-2021-45046 by the NVD alone.
+    assert sorted(f["subject"]["number"] for f in of_log4j) == ["CVE-2021-44228", "CVE-2021-45046"]
+    (asset,) = [a for a in again["assets"] if a["name"] == "Log4j"]
+    assert asset["not_watched"] is None and asset["matched"]["label"] == "Apache Log4j"
+    assert asset["also_matched"] == ["org.apache.logging.log4j:log4j-core (Maven)"]
+    # An SBOM's component gives its package identifier, and the table a column for it.
+    sbom = {
+        "bomFormat": "CycloneDX",
+        "components": [{"name": "struts2-core", "purl": "pkg:maven/a/b@1"}],
+    }
+    assert store.read_file(json.dumps(sbom))[0]["purl"] == "pkg:maven/a/b@1"
+    assert store.read_file("name,purl\nx,pkg:pypi/x@1\n")[0]["purl"] == "pkg:pypi/x@1"
+    # One box for either identifier: a package's begins with "pkg:".
+    assert store._clean({"name": "x", "cpe": "pkg:pypi/X_y@2"})["purl"] == "pkg:pypi/X_y@2"
+
+
 def test_a_catalogue_that_is_not_shown_says_nothing(app: Connection, corpus: Connection) -> None:
     listed = store.add(
         app, {"name": "nginx", "version": "1.24.0", "cpe": "cpe:2.3:a:f5:nginx"}, by="ann"
@@ -485,8 +578,8 @@ def test_the_big_company_comes_from_one_file_and_most_of_it_is_not_watched(
     app: Connection, corpus: Connection
 ) -> None:
     rows = store.read_file(BIG.read_text(encoding="utf-8"))
-    assert len(rows) == 166
-    assert store.add_all(app, rows, by="ann")["added"] == 166
+    assert len(rows) == 170
+    assert store.add_all(app, rows, by="ann")["added"] == 170
     found = af.findings(app, corpus)
     assert Counter(f["level"] for f in found["findings"]) == {
         "affected_by_version": 11,
@@ -495,10 +588,31 @@ def test_the_big_company_comes_from_one_file_and_most_of_it_is_not_watched(
         "versions_not_stated": 1,
     }
     assert found["not_affected_by_version"] == 18
+    # Every component carries an identifier, as a real SBOM does: 154 are packages by their
+    # PURL, and no catalogue of packages is loaded here, so none of those is listed.
     assert Counter(a["not_watched"] for a in found["assets"]) == {
         None: 11,
-        af._NOT_LISTED: 5,
-        af._NO_IDENTIFIER: 150,
+        af._NOT_LISTED: 159,
+    }
+    # With the records of package ecosystems loaded, the packages they are about are watched,
+    # each by the range its own ecosystem's record states.
+    _load(corpus, sk.read_osv(OSV_CUT.read_bytes()), spec=OSV)
+    _show(corpus, spec=OSV)
+    with_packages = af.findings(app, corpus)
+    assert Counter(a["not_watched"] for a in with_packages["assets"]) == {
+        None: 15,
+        af._NOT_LISTED: 155,
+    }
+    by_package = {
+        f["asset"]["name"]: (f["subject"]["number"], f["level"], f["fixed_in"])
+        for f in with_packages["findings"]
+        if f["matched"]["id"].startswith("object:purl:")
+    }
+    assert by_package == {
+        "spring-beans": ("CVE-2022-22965", "affected_by_version", []),
+        "struts2-core": ("CVE-2017-5638", "affected_by_version", ["2.5.10.1"]),
+        "activemq-client": ("CVE-2023-46604", "affected_by_version", ["5.18.3"]),
+        "langflow": ("CVE-2025-34291", "affected_by_version", ["1.7.0"]),
     }
     (redis,) = [f for f in found["findings"] if f["asset"]["name"] == "Redis"]
     assert (redis["subject"]["number"], redis["only_with"]) == (
@@ -655,6 +769,22 @@ def test_the_routes_take_an_inventory_from_a_file_to_an_answered_finding(
         )
         assert place["not_watched"] == af._NO_PLACES
         assert client.get("/api/assets/findings").json()["over"] == 0
+        # What the map is drawn from: the events that give a point, and the outlines shipped here.
+        drawn = client.get("/api/assets/map").json()
+        assert drawn == {"events": [], "watch_km": af.WATCH_KM}
+        shapes = client.get("/api/assets/outlines").json()
+        assert "Natural Earth" in shapes["about"] and len(shapes["outlines"]) == 240
+        # An area, and a package by its identifier, go the same way.
+        area = {"kind": "area", "name": "The Netherlands", "country": "Netherlands"}
+        assert client.post("/api/assets", json=area).status_code == 200
+        package = {"name": "x", "purl": "pkg:pypi/X_y@2"}
+        assert client.post("/api/assets", json=package).status_code == 200
+        rows = {a["name"]: a for a in client.get("/api/assets/findings").json()["assets"]}
+        assert (rows["The Netherlands"]["kind"], rows["The Netherlands"]["outline"]) == (
+            "area",
+            True,
+        )
+        assert (rows["x"]["purl"], rows["x"]["version"]) == ("pkg:pypi/X_y@2", "2")
         added = client.post("/api/assets", json={"name": "Gate", "version": "1"}).json()["id"]
         assert (
             client.post("/api/assets", json={"name": "Gate", "cpe": "nonsense"}).status_code == 400
@@ -701,31 +831,30 @@ def test_the_inventory_tables_go_with_their_revision_and_come_back(
                 command.upgrade(migrate._config("player", c, history), "head")
                 c.commit()
             assert c.execute(there).scalar_one() == 2
-            assert migrate.current_revision(c, "player", history) == "assets_0002_places"
-            # One step back keeps the inventory and takes the places out of it.
+            assert migrate.current_revision(c, "player", history) == "assets_0001_inventory"
+            # The tables hold each kind of asset, and refuse what is none of them.
             c.execute(
                 text(
-                    "INSERT INTO player.assets_asset (kind, name, country, created_by)"
-                    " VALUES ('site', 'Home', 'DEU', 'ann'), ('software', 'nginx', '', 'ann')"
+                    "INSERT INTO player.assets_asset (kind, name, country, purl, created_by) VALUES"
+                    " ('area', 'Netherlands', 'NLD', '', 'ann'),"
+                    " ('site', 'Home', 'DEU', '', 'ann'),"
+                    " ('software', 'log4j-core', '', 'pkg:maven/a/b@1', 'ann')"
                 )
             )
-            c.commit()
-            try:
-                command.downgrade(migrate._config("player", c, history), "assets_0001_inventory")
-                c.commit()
-                kept = c.execute(text("SELECT name FROM player.assets_asset")).scalars().all()
-                assert kept == ["nginx"]
-                columns = text(
-                    "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'player'"
-                    " AND table_name = 'assets_asset' AND column_name IN ('country', 'lat', 'lon')"
+            c.rollback()
+            for wrong in (
+                "'site', 'Nowhere', '', NULL, NULL",
+                "'software', 'nginx', 'DEU', NULL, NULL",
+                "'area', 'A point', 'NLD', 52.0, 5.0",
+                "'site', 'Half', 'DEU', 52.0, NULL",
+            ):
+                refused = text(
+                    "INSERT INTO player.assets_asset (kind, name, country, lat, lon, created_by)"
+                    f" VALUES ({wrong}, 'ann')"  # nosec B608 - the four rows above, no input
                 )
-                assert c.execute(columns).scalar_one() == 0
-            finally:
+                with pytest.raises(Exception, match="assets_asset_place_check"):
+                    c.execute(refused)
                 c.rollback()
-                command.upgrade(migrate._config("player", c, history), "head")
-                c.execute(text("DELETE FROM player.assets_asset"))
-                c.commit()
-            assert c.execute(columns).scalar_one() == 3
     finally:
         engine.dispose()
 

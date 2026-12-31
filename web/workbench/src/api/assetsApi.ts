@@ -16,17 +16,23 @@ export interface AssetMatched {
 /** An asset with the catalogue entry it means, or why it is not watched. */
 export interface Asset {
   id: number
-  /** Software that is run, or a place of one's own (a "site"). */
-  kind: 'software' | 'site'
+  /** Software that is run, a place of one's own (a "site"), or a whole country that is watched. */
+  kind: 'software' | 'site' | 'area'
   name: string
   version: string
   cpe: string
+  /** The package identifier (PURL) of a package, as given; empty when there is none. */
+  purl: string
   note: string
+  /** Of an area: whether an outline of its country is kept here, to tell a point inside it. */
+  outline: boolean | null
   /** Of a place: its country's ISO 3166 code, and where it is when the person gave that. */
   country: string
   lat: number | null
   lon: number | null
   matched: AssetMatched | null
+  /** The other catalogue entries it is held against: its package beside its product, say. */
+  also_matched: string[]
   not_watched: string | null
 }
 
@@ -37,6 +43,8 @@ export type FindingLevel =
   | 'check_by_hand'
   /** Of a place: an event whose source gives a point near it, or names its country and no more. */
   | 'near_stated_point'
+  /** Of an area: an event whose source names no country and gives a point inside its outline. */
+  | 'point_in_area'
   | 'in_named_country'
 export type FindingStatus = 'affected' | 'not_affected' | 'fixed' | 'under_investigation'
 
@@ -79,6 +87,8 @@ export interface Finding {
    * point counts as near.
    */
   distance_km: number | null
+  /** Of an area: whether the point the event's source gives lies inside the country's outline. */
+  inside_outline: boolean | null
   country_named: boolean | null
   watch_km: number | null
   worked_out: string
@@ -146,7 +156,7 @@ export async function fetchFindings() {
 }
 
 export async function addAsset(asset: {
-  kind?: 'software' | 'site'
+  kind?: 'software' | 'site' | 'area'
   name: string
   version?: string
   cpe?: string
@@ -156,6 +166,33 @@ export async function addAsset(asset: {
   lon?: number | null
 }) {
   return answer<{ id: number }>(await send('POST', '/api/assets', asset))
+}
+
+/** An event whose source gives a point, for the map. */
+export interface EventOnMap {
+  id: string
+  label: string
+  entity_type: string
+  known_on: string
+  lat: number
+  lon: number
+  /** Its source says it no longer matters. */
+  over: boolean
+}
+
+/** Every event that gives a point, and the distance within which a point counts as near a place. */
+export async function fetchMap() {
+  return answer<{ events: EventOnMap[]; watch_km: number }>(await fetchWithTimeout('/api/assets/map'))
+}
+
+/**
+ * The outlines of countries that the platform ships, by ISO 3166 code: polygons of rings of
+ * [longitude, latitude]. Drawn here; no map service is asked.
+ */
+export async function fetchOutlines() {
+  return answer<{ about: string; outlines: Record<string, [number, number][][][]> }>(
+    await fetchWithTimeout('/api/assets/outlines'),
+  )
 }
 
 export async function removeAsset(id: number) {

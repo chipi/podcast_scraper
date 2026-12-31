@@ -176,7 +176,7 @@ async function mockReferenceData(page: Page): Promise<void> {
 }
 
 /** What an asset of software says of a place: nothing. */
-const NO_PLACE = { kind: 'software', country: '', lat: null, lon: null }
+const NO_PLACE = { kind: 'software', purl: '', outline: null, country: '', lat: null, lon: null }
 
 test.describe('Risks, known things and reference data (mocked API)', () => {
   test.beforeEach(async ({ page }) => {
@@ -283,6 +283,7 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
             conditions_vary: false,
             truncated: false,
             distance_km: null,
+            inside_outline: null,
             country_named: null,
             watch_km: null,
             worked_out: '',
@@ -317,6 +318,93 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
     await expect(page.getByTestId('assets-count')).toHaveText('3 assets, 1 not watched')
   })
 
+  test('the map draws my places and the events that give a point, and asks nobody for a map', async ({
+    page,
+  }) => {
+    const asked: string[] = []
+    page.on('request', (request) => {
+      const host = new URL(request.url()).hostname
+      if (!['127.0.0.1', 'localhost'].includes(host)) asked.push(request.url())
+    })
+    const box = (west: number, south: number) => [[[[west, south], [west + 6, south], [west + 6, south + 5], [west, south + 5]]]]
+    const turkey = { id: 'object:iso3166:TUR', label: 'Turkey', how: 'identifier' }
+    await page.route('**/api/assets/outlines', (route) =>
+      json(route, { about: 'Outlines for a test.', outlines: { TUR: box(40, 36), IRN: box(46, 34), NLD: box(3, 50) } }),
+    )
+    await page.route('**/api/assets/map', (route) =>
+      json(route, {
+        events: [
+          { id: 'q', label: 'M 5.8 earthquake, 34 km ESE of Erciş, Turkey', entity_type: 'event.disaster', known_on: '2026-12-19', lat: 38.91, lon: 43.7259, over: false },
+          { id: 'old', label: 'An earthquake of last year', entity_type: 'event.disaster', known_on: '2025-06-01', lat: 38.4, lon: 44.0, over: true },
+        ],
+        watch_km: 300,
+      }),
+    )
+    await page.route('**/api/assets/findings', (route) =>
+      json(route, {
+        assets: [
+          { id: 7, kind: 'site', name: 'Plant in Van', version: '', cpe: '', purl: '', outline: null, note: '', country: 'TUR', lat: 38.4942, lon: 43.38, matched: turkey, also_matched: [], not_watched: null },
+          { id: 8, kind: 'area', name: 'Netherlands', version: '', cpe: '', purl: '', outline: true, note: '', country: 'NLD', lat: null, lon: null, matched: { ...turkey, id: 'object:iso3166:NLD', label: 'Netherlands' }, also_matched: [], not_watched: null },
+        ],
+        findings: [
+          {
+            id: '7|q',
+            asset: { id: 7, name: 'Plant in Van', version: '' },
+            matched: turkey,
+            subject: { id: 'q', label: 'M 5.8 earthquake, 34 km ESE of Erciş, Turkey', entity_type: 'event.disaster', number: null, known_on: '2026-12-19', known_as: 'known on', action: '', url: null },
+            level: 'near_stated_point',
+            fixed_in: [],
+            stated_versions: [],
+            more_versions: 0,
+            every_version: false,
+            only_with: [],
+            only_for: [],
+            conditions_vary: false,
+            truncated: false,
+            distance_km: 55,
+            inside_outline: null,
+            country_named: true,
+            watch_km: 300,
+            worked_out: 'the distance between the two points',
+            path: [],
+            status: null,
+          },
+        ],
+        open: 1,
+        outside: [],
+        reached_by: [],
+        not_affected_by_version: 0,
+        over: 1,
+      }),
+    )
+    await page.getByTestId('main-tab-risks').click()
+    await page.waitForLoadState('networkidle')
+    asked.length = 0
+    await page.getByTestId('risks-map').click()
+    await expect(page.getByTestId('map-count')).toHaveText('2 events give a point; 1 concern your places or areas')
+    await expect(page.locator('path[data-testid^="map-country-"]')).toHaveCount(3)
+    await expect(page.getByTestId('map-country-NLD')).toHaveAttribute('data-watched', 'true')
+    await expect(page.getByTestId('map-ring-7')).toBeVisible()
+    await expect(page.getByTestId('map-link')).toHaveCount(1)
+    // The event that concerns my place, chosen on the map itself.
+    await page.getByTestId('map-event-q').click()
+    await expect(page.getByTestId('map-detail')).toContainText('Plant in Van · near the point its source gives')
+    await expect(page.getByTestId('map-detail')).toContainText('About 55 km from the point its source gives')
+    // One that its source says is over is held against nothing, and is said to be so.
+    await page.getByTestId('map-event-old').click()
+    await expect(page.getByTestId('map-detail')).toContainText('It is not held against your places and areas.')
+    // Nearer with the wheel: the map moves, and the place stays under the pointer.
+    const place = page.getByTestId('map-place-7')
+    const before = await place.boundingBox()
+    await page.mouse.move(before!.x + before!.width / 2, before!.y + before!.height / 2)
+    await page.mouse.wheel(0, -300)
+    const after = await place.boundingBox()
+    expect(Math.abs(after!.x + after!.width / 2 - (before!.x + before!.width / 2))).toBeLessThan(3)
+    expect(Math.abs(after!.y + after!.height / 2 - (before!.y + before!.height / 2))).toBeLessThan(3)
+    await expect(page.getByTestId('map-notes')).toContainText('No map service is asked.')
+    expect(asked).toEqual([])
+  })
+
   test('my assets: a place is recorded by its country and point, and its finding says what is worked out', async ({
     page,
   }) => {
@@ -331,7 +419,7 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
     await page.route('**/api/assets/findings', (route) =>
       json(route, {
         assets: added
-          ? [{ id: 7, kind: 'site', name: 'Plant in Van', version: '', cpe: '', note: '', country: 'TUR', lat: 38.4942, lon: 43.38, matched: turkey, not_watched: null }]
+          ? [{ id: 7, kind: 'site', name: 'Plant in Van', version: '', cpe: '', purl: '', outline: null, note: '', country: 'TUR', lat: 38.4942, lon: 43.38, matched: turkey, not_watched: null }]
           : [],
         findings: added
           ? [
@@ -350,6 +438,7 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
                 conditions_vary: false,
                 truncated: false,
                 distance_km: 55,
+                inside_outline: null,
                 country_named: true,
                 watch_km: 300,
                 worked_out: 'the distance between the two points',
@@ -418,6 +507,7 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
             conditions_vary: false,
             truncated: false,
             distance_km: null,
+            inside_outline: null,
             country_named: null,
             watch_km: null,
             worked_out: '',

@@ -31,6 +31,7 @@ words, and when somebody last read them.
 | `capec` | patterns of attack; last released in January 2023 | |
 | `cisa-kev` | weaknesses in use, each with its product | weaknesses |
 | `nvd-exploited` | the same weaknesses, with the products they are in by identifier (CPE) and the affected versions | weaknesses, products |
+| `osv-exploited` | the same weaknesses where they are in a package of seven ecosystems, by package identifier (PURL), with the affected versions | weaknesses, packages |
 | `cisa-advisories` | every advisory on CISA's list that has a STIX file | |
 | `cisa-aa23-353a` | one older advisory | |
 | `cisa-ics` | weaknesses in the equipment of plants, grids and hospitals, with how likely each is to be attacked (EPSS) | weaknesses |

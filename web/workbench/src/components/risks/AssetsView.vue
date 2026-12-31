@@ -21,11 +21,12 @@ import {
   type FindingStatus,
 } from '../../api/assetsApi'
 import { findKnowledge, type KnowledgeFound } from '../../api/knowledgeApi'
+import { reach } from '../../utils/findingWords'
 
 const held = ref<Findings | null>(null)
 const error = ref<string | null>(null)
 const busy = ref(false)
-const BLANK = { kind: 'software' as 'software' | 'site', name: '', version: '', cpe: '', note: '', country: '', lat: '', lon: '' }
+const BLANK = { kind: 'software' as 'software' | 'site' | 'area', name: '', version: '', cpe: '', note: '', country: '', lat: '', lon: '' }
 const draft = ref({ ...BLANK })
 const file = ref<{ text: string; name: string; read: FileRead } | null>(null)
 /** The asset an entry is being picked for, with what the search found. */
@@ -58,9 +59,14 @@ const LEVELS: { id: FindingLevel; title: string; hint: string }[] = [
     hint: 'The source of the event gives a point, and your place is near it. No source says how far the event reached.',
   },
   {
+    id: 'point_in_area',
+    title: 'A point inside an area you watch',
+    hint: 'The source of the event names no country and gives a point. The point lies inside the outline of a country you watch.',
+  },
+  {
     id: 'in_named_country',
     title: 'In a country a source names',
-    hint: 'The source of the event names the country of your place. It does not say which part of it.',
+    hint: 'The source of the event names the country of your place or area. It does not say which part of it.',
   },
 ]
 const STATUSES: { id: FindingStatus; label: string }[] = [
@@ -99,7 +105,9 @@ function range(r: Record<string, string>): string {
     r.to && `up to ${r.to}`,
     r.to_excluding && `before ${r.to_excluding}`,
   ].filter(Boolean)
-  const what = r.any
+  const what = r.listed
+    ? `${r.exact}, which the source lists itself`
+    : r.any
     ? 'every version'
     : r.unstated
       ? 'no version stated'
@@ -153,17 +161,16 @@ async function change(what: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
+const NAME_HINT = {
+  software: 'Name, such as Apache ActiveMQ',
+  site: 'Name, such as Home or Plant in Van',
+  area: 'Name, if another than the country',
+}
+
 /** A place as it is shown: its country, with its coordinates when it has them. */
 function where(a: Asset): string {
   const country = a.matched?.label || a.country
   return a.lat === null || a.lon === null ? country : `${country} (${a.lat.toFixed(4)}, ${a.lon.toFixed(4)})`
-}
-
-/** What a finding of a place rests on, the stated and the worked out kept apart. */
-function reach(f: Finding): string {
-  const named = f.country_named ? 'Its source names the country of your place.' : 'Its source does not name the country of your place.'
-  if (f.distance_km === null) return named
-  return `About ${f.distance_km} km from the point its source gives (${f.worked_out}, worked out here). ${named}`
 }
 
 async function add(): Promise<void> {
@@ -177,7 +184,9 @@ async function add(): Promise<void> {
   const asset =
     d.kind === 'site'
       ? { kind: d.kind, name: d.name, note: d.note, country: d.country, lat: number(d.lat), lon: number(d.lon) }
-      : { kind: d.kind, name: d.name, version: d.version, cpe: d.cpe, note: d.note }
+      : d.kind === 'area'
+        ? { kind: d.kind, name: d.name || d.country, note: d.note, country: d.country }
+        : { kind: d.kind, name: d.name, version: d.version, cpe: d.cpe, note: d.note }
   let added = false
   await change(async () => {
     await addAsset(asset)
@@ -261,14 +270,31 @@ onMounted(() => void load())
             <input v-model="draft.kind" type="radio" value="site" data-testid="asset-kind-site">
             Place
           </label>
+          <label class="flex items-center gap-1">
+            <input v-model="draft.kind" type="radio" value="area" data-testid="asset-kind-area">
+            Area
+          </label>
         </div>
         <input
           v-model="draft.name"
           class="h-7 rounded border border-border bg-surface px-2"
-          :placeholder="draft.kind === 'site' ? 'Name, such as Home or Plant in Van' : 'Name, such as Apache ActiveMQ'"
+          :placeholder="NAME_HINT[draft.kind]"
           aria-label="Asset name"
           data-testid="asset-name"
         >
+        <div v-if="draft.kind === 'area'" class="flex flex-col gap-1">
+          <input
+            v-model="draft.country"
+            class="h-7 rounded border border-border bg-surface px-2"
+            placeholder="Country, such as Netherlands"
+            aria-label="Country to watch"
+            data-testid="asset-area-country"
+          >
+          <p class="text-xs text-muted">
+            A whole country. An event concerns it when its source names the country, or gives a point inside
+            the country's outline.
+          </p>
+        </div>
         <div v-if="draft.kind === 'site'" class="flex gap-1">
           <input
             v-model="draft.country"
@@ -298,7 +324,7 @@ onMounted(() => void load())
           Nothing looks an address up: what you record stays here. With coordinates, an event near the place is
           found whatever country its source names.
         </p>
-        <div v-else class="flex gap-1">
+        <div v-if="draft.kind === 'software'" class="flex gap-1">
           <input
             v-model="draft.version"
             class="h-7 w-28 rounded border border-border bg-surface px-2"
@@ -309,7 +335,7 @@ onMounted(() => void load())
           <input
             v-model="draft.cpe"
             class="h-7 min-w-0 flex-1 rounded border border-border bg-surface px-2"
-            placeholder="Identifier (cpe:2.3:a:vendor:product), if you have it"
+            placeholder="Identifier, if you have it: cpe:2.3:a:vendor:product or pkg:type/name"
             aria-label="Product identifier"
             data-testid="asset-cpe"
           >
@@ -317,7 +343,7 @@ onMounted(() => void load())
         <button
           type="submit"
           class="self-start rounded border border-border px-2 py-1 hover:bg-overlay"
-          :disabled="busy || !draft.name.trim()"
+          :disabled="busy || !(draft.name.trim() || (draft.kind === 'area' && draft.country.trim()))"
           data-testid="asset-add"
         >
           Add
@@ -355,7 +381,7 @@ onMounted(() => void load())
         >
           <p>
             <span class="font-medium text-surface-foreground">{{ a.name }}</span>
-            {{ a.kind === 'site' ? `· ${where(a)}` : a.version }}
+            {{ a.kind === 'software' ? a.version : `· ${where(a)}` }}
             <button
               type="button"
               class="float-right text-xs text-muted underline"
@@ -366,7 +392,16 @@ onMounted(() => void load())
               remove
             </button>
           </p>
-          <p v-if="a.kind === 'site'" class="text-xs text-muted" :data-testid="`asset-place-${a.id}`">
+          <p v-if="a.kind === 'area'" class="text-xs text-muted" :data-testid="`asset-place-${a.id}`">
+            <template v-if="a.not_watched">Not watched: {{ a.not_watched }}.</template>
+            <template v-else-if="a.outline">
+              A whole country: watched by its name and by points inside its outline.
+            </template>
+            <template v-else>
+              A whole country: watched by its name only. No outline of it is kept here.
+            </template>
+          </p>
+          <p v-else-if="a.kind === 'site'" class="text-xs text-muted" :data-testid="`asset-place-${a.id}`">
             <template v-if="a.not_watched">Not watched: {{ a.not_watched }}.</template>
             <template v-else>
               Watched by its country{{ a.lat === null ? '' : ' and by where it is' }}.
@@ -374,7 +409,8 @@ onMounted(() => void load())
           </p>
           <p v-else-if="a.matched" class="text-xs text-muted">
             Watched as {{ a.matched.label }}
-            ({{ a.matched.how === 'picked' ? 'picked' : 'by its identifier' }})
+            ({{ a.matched.how === 'picked' ? 'picked' : 'by its identifier'
+            }})<template v-if="a.also_matched?.length">, and as {{ a.also_matched.join(', ') }}</template>
             <button
               v-if="a.matched.how === 'picked'"
               type="button"
@@ -456,7 +492,9 @@ onMounted(() => void load())
               <template v-else>{{ f.subject.number || f.subject.label }}</template>
               <span v-if="f.subject.number" class="text-muted"> {{ f.subject.label }}</span>
             </p>
-            <p v-if="f.country_named !== null" class="text-xs" data-testid="finding-reach">{{ reach(f) }}</p>
+            <p v-if="f.country_named !== null" class="text-xs" data-testid="finding-reach">
+              {{ reach(f, 'your place') }}
+            </p>
             <p class="text-xs text-muted">
               <template v-if="f.subject.known_on">{{ f.subject.known_as }} {{ f.subject.known_on }}</template>
               <template v-if="f.stated_versions.length">

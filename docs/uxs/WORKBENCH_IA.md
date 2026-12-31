@@ -311,7 +311,8 @@ A part "My assets" holds what the installation records as its own (software with
 country with coordinates where the person has them, typed or from a file)
 and the findings the catalogues give for it: by version, with the path and the source of each step, and the
 person's answer. An event's page says which of these assets it concerns and which it does not reach, and the
-list of events can show only those that concern an asset. A last part lists the stated facts that carry their evidence. Admin only.
+list of events can show only those that concern an asset. A part "Map" draws the places, the areas that are
+watched and the events that give a point, from country outlines the platform ships: no map service is asked. A last part lists the stated facts that carry their evidence. Admin only.
 
 ### Dashboard
 

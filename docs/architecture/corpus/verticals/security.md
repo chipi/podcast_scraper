@@ -65,7 +65,8 @@ What the module `security` adds to the core of the [ontology design](../ontology
 | MITRE ATLAS, threats to AI systems | curator | `security.attributed_to`, `security.based_on`, `security.covers`, `security.detects`, `security.indicates`, `security.located_at`, `security.mitigates`, `security.part_of`, `security.related_to`, `security.serves`, `security.targets`, `security.uses` | Techniques, case studies and mitigations for attacks on AI systems. | Groups; products. | Apache-2.0 |
 | MITRE CAPEC, ways to attack software | curator | `security.attributed_to`, `security.based_on`, `security.covers`, `security.detects`, `security.indicates`, `security.located_at`, `security.mitigates`, `security.part_of`, `security.related_to`, `security.serves`, `security.targets`, `security.uses` | Patterns of attack on software, with what works against each. | Who uses them; products. | CAPEC terms of use |
 | CISA known exploited vulnerabilities | curator | `security.weakness_in` | Vulnerabilities known to be exploited, each with the vendor and product words of its entry and the day it was listed. | Affected versions; a publisher's product identifier; who exploited it. | CC0-1.0 |
-| NVD records of known exploited vulnerabilities | curator | `security.weakness_in` | The vulnerabilities CISA lists as exploited, each with the products it is in by their identifier (CPE) and the versions stated as affected. | Vulnerabilities that are not listed as exploited; product titles; package names (PURL). | NVD terms of use |
+| NVD records of known exploited vulnerabilities | curator | `security.weakness_in` | The vulnerabilities CISA lists as exploited, each with the products it is in by their identifier (CPE) and the versions stated as affected. | Vulnerabilities that are not listed as exploited; product titles; package names (PURL: see osv-exploited). | NVD terms of use |
+| OSV records of known exploited vulnerabilities in packages | curator | `security.weakness_in` | The vulnerabilities CISA lists as exploited that are in a package of Maven, PyPI, Go, NuGet, RubyGems, crates.io or Packagist: each with the package by its identifier (PURL), the affected ranges, and the versions listed one by one. | Vulnerabilities that are not listed as exploited; npm; ranges by commits of a repository; packages of operating systems. | CC-BY-4.0 and CC0-1.0, by database |
 | CISA cybersecurity advisories | curator | `security.attributed_to`, `security.based_on`, `security.covers`, `security.detects`, `security.indicates`, `security.located_at`, `security.mitigates`, `security.part_of`, `security.related_to`, `security.serves`, `security.targets`, `security.uses` | CISA's advisories that come with a STIX file: the actors, software, techniques and indicators each reports. | Advisories without a STIX file; products. | TLP:CLEAR |
 | AA23-353A ALPHV Blackcat | curator | `security.attributed_to`, `security.based_on`, `security.covers`, `security.detects`, `security.indicates`, `security.located_at`, `security.mitigates`, `security.part_of`, `security.related_to`, `security.serves`, `security.targets`, `security.uses` | One advisory, kept as the example of an older one. | Everything but that advisory. | TLP:CLEAR |
 | CISA advisories on industrial and medical equipment | curator | `security.weakness_in` | The newest 150 advisories on industrial and medical equipment: each vulnerability with its products. | Older advisories; affected versions; whether a vulnerability is exploited. | TLP:CLEAR |
@@ -111,7 +112,7 @@ Counted on 2026-12-31, on a platform with the default sources loaded and shown.
 | `security.serves` | 1,732 |
 | `security.targets` | 942 |
 | `security.uses` | 23,575 |
-| `security.weakness_in` | 20,677 |
+| `security.weakness_in` | 20,921 |
 | `security.went_through` | 0 |
 
 **Gaps.**
@@ -125,7 +126,8 @@ Counted on 2026-12-31, on a platform with the default sources loaded and shown.
 - MITRE ATLAS, threats to AI systems: Groups; products.
 - MITRE CAPEC, ways to attack software: Who uses them; products.
 - CISA known exploited vulnerabilities: Affected versions; a publisher's product identifier; who exploited it.
-- NVD records of known exploited vulnerabilities: Vulnerabilities that are not listed as exploited; product titles; package names (PURL).
+- NVD records of known exploited vulnerabilities: Vulnerabilities that are not listed as exploited; product titles; package names (PURL: see osv-exploited).
+- OSV records of known exploited vulnerabilities in packages: Vulnerabilities that are not listed as exploited; npm; ranges by commits of a repository; packages of operating systems.
 - CISA cybersecurity advisories: Advisories without a STIX file; products.
 - AA23-353A ALPHV Blackcat: Everything but that advisory.
 - CISA advisories on industrial and medical equipment: Older advisories; affected versions; whether a vulnerability is exploited.

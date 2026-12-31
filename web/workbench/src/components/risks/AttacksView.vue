@@ -2,7 +2,8 @@
 /** Something happens, an attack or a shortage: who is at risk by it, in their own words, and what could it do to them. */
 import { computed, onActivated, onMounted, ref } from 'vue'
 
-import { fetchFindings, type Finding, type FindingLevel, type Findings } from '../../api/assetsApi'
+import { fetchFindings, type Finding, type Findings } from '../../api/assetsApi'
+import { LEVEL_WORDS, reach } from '../../utils/findingWords'
 
 import {
   fetchAttack,
@@ -56,14 +57,7 @@ const inventory = ref<Findings | null>(null)
 /** Show only the events that concern an asset of the inventory. */
 const mineOnly = ref(false)
 
-const LEVEL: Record<FindingLevel, string> = {
-  affected_by_version: 'affected by version',
-  version_unknown: 'no version recorded, so it may be affected',
-  versions_not_stated: 'the source states no versions',
-  check_by_hand: 'compare the version by hand',
-  near_stated_point: 'near the point its source gives',
-  in_named_country: 'in a country its source names',
-}
+const LEVEL = LEVEL_WORDS
 const ANSWER: Record<string, string> = {
   affected: 'affected',
   under_investigation: 'looking into it',
@@ -75,18 +69,6 @@ const ANSWER: Record<string, string> = {
 function watchedAs(f: Finding): string {
   if (f.country_named !== null) return `Watched by its country, ${f.matched.label}`
   return `Watched as ${f.matched.label} (${f.matched.how === 'picked' ? 'picked' : 'by its identifier'})`
-}
-
-/** How a place stands to the event: what its source states, and what is worked out here. */
-function reach(f: Finding): string {
-  const far =
-    f.distance_km === null
-      ? ''
-      : `About ${f.distance_km} km from the point its source gives (${f.worked_out}, worked out here). `
-  const named = f.country_named
-    ? 'Its source names the country of the place.'
-    : 'Its source does not name the country of the place.'
-  return `${far}${named} No source says how far it reached.`
 }
 
 async function readInventory(): Promise<void> {
@@ -520,7 +502,7 @@ onMounted(() => {
                   That it affects whoever has it is not stated.
                 </p>
                 <p v-if="f.country_named !== null" class="text-xs text-muted" data-testid="attack-asset-reach">
-                  {{ reach(f) }}
+                  {{ reach(f, 'the place') }} No source says how far it reached.
                 </p>
                 <p v-if="f.fixed_in.length" class="text-xs">
                   <span class="font-medium text-surface-foreground">{{

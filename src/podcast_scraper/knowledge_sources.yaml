@@ -136,7 +136,7 @@ sources:
     authority: curator
     asserts: [security.weakness_in]
     covers: "The vulnerabilities CISA lists as exploited, each with the products it is in by their identifier (CPE) and the versions stated as affected."
-    lacks: "Vulnerabilities that are not listed as exploited; product titles; package names (PURL)."
+    lacks: "Vulnerabilities that are not listed as exploited; product titles; package names (PURL: see osv-exploited)."
     reader: nvd
     provider: nist
     dataset_id: nvd-exploited
@@ -154,6 +154,28 @@ sources:
       commercial: "yes"
       train: "unclear"
     about: Which versions of which product a known exploited vulnerability is in.
+  - name: osv-exploited
+    authority: curator
+    asserts: [security.weakness_in]
+    covers: "The vulnerabilities CISA lists as exploited that are in a package of Maven, PyPI, Go, NuGet, RubyGems, crates.io or Packagist: each with the package by its identifier (PURL), the affected ranges, and the versions listed one by one."
+    lacks: "Vulnerabilities that are not listed as exploited; npm; ranges by commits of a repository; packages of operating systems."
+    reader: osv
+    provider: osv
+    dataset_id: osv-exploited
+    title: OSV records of known exploited vulnerabilities in packages
+    url: https://storage.googleapis.com/osv-vulnerabilities
+    landing_url: https://osv.dev/
+    licence: CC-BY-4.0 and CC0-1.0, by database
+    licence_url: https://google.github.io/osv.dev/data/#current-data-sources
+    credit: "Source: OSV (osv.dev), from the GitHub Advisory Database, the PyPI Advisory Database, the Go Vulnerability Database and the Rust Advisory Database."
+    terms:
+      url: https://google.github.io/osv.dev/data/#current-data-sources
+      says: "GitHub Advisory Database (CC-BY 4.0) ... PyPI Advisory Database (CC-BY 4.0) ... Go Vulnerability Database (CC-BY 4.0) ... Rust Advisory Database (CC0 1.0). The page states a licence for each database it draws on, and none for OSV as a whole."
+      checked_on: 2026-12-31
+      show: "yes"
+      commercial: "yes"
+      train: "unclear"
+    about: Which versions of which package a known exploited vulnerability is in.
   - name: cisa-advisories
     authority: curator
     asserts: [kind_of, replaced_by, security.attributed_to, security.based_on, security.covers, security.detects, security.indicates, security.located_at, security.mitigates, security.part_of, security.related_to, security.serves, security.targets, security.uses]

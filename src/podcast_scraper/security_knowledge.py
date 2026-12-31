@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Optional, Sequence
 from urllib.parse import quote
 
-from podcast_scraper import cpe_names
+from podcast_scraper import cpe_names, purl_names
 from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
@@ -948,6 +948,198 @@ def read_nvd(raw: bytes) -> Release:
     return Release(stamp[:10], _time(stamp), tuple(things.values()), tuple(links), skipped)
 
 
+#: The package ecosystems whose vulnerability records are read. npm is left out for now: its
+#: file is some 230 MB at every refresh.
+OSV_ECOSYSTEMS = ("Maven", "PyPI", "Go", "NuGet", "RubyGems", "crates.io", "Packagist")
+#: CISA's list, for the numbers of the vulnerabilities that are known to be exploited.
+_KEV_LIST = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+#: The most versions kept of those a record lists one by one as affected.
+MAX_LISTED = 2000
+#: What a record of a package is kept with: enough to read it, and nothing that moves by itself.
+_OSV_KEPT = ("id", "aliases", "upstream", "modified", "summary", "affected")
+
+
+def gather_osv(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
+    """The records of the package ecosystems that are about a vulnerability CISA lists as
+    exploited, as one document: each ecosystem's whole file is fetched and only those records
+    are kept. Nothing about anybody's packages is asked of anyone."""
+    import io
+    import zipfile
+
+    try:
+        listed = json.loads(fetch(_KEV_LIST))["vulnerabilities"]
+        exploited = {str(row["cveID"]).strip() for row in listed}
+    except (ValueError, KeyError, TypeError) as exc:
+        raise UnreadableDataset(f"not CISA's list of exploited vulnerabilities: {exc!r}") from exc
+    kept: dict[str, dict[str, Any]] = {}
+    for ecosystem in OSV_ECOSYSTEMS:
+        try:
+            with zipfile.ZipFile(io.BytesIO(fetch(f"{spec.url}/{ecosystem}/all.zip"))) as files:
+                for name in files.namelist():
+                    record = json.loads(files.read(name))
+                    said = {
+                        record.get("id"),
+                        *record.get("aliases", ()),
+                        *record.get("upstream", ()),
+                    }
+                    if exploited & said and not record.get("withdrawn"):
+                        kept[str(record["id"])] = {k: record[k] for k in _OSV_KEPT if k in record}
+        except (ValueError, KeyError, TypeError, zipfile.BadZipFile) as exc:
+            raise UnreadableDataset(f"not the records of {ecosystem}: {exc!r}") from exc
+    if not kept:
+        raise UnreadableDataset("no record of a package is about an exploited vulnerability")
+    found = {
+        "exploited": sorted(
+            exploited
+            & {
+                i
+                for r in kept.values()
+                for i in (r["id"], *r.get("aliases", ()), *r.get("upstream", ()))
+            }
+        ),
+        "records": [kept[key] for key in sorted(kept)],
+    }
+    return json.dumps(found, sort_keys=True).encode()
+
+
+def _osv_ranges(affected: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The ranges an entry states by the versions of its ecosystem, each from the version that
+    brought the fault in to the one that fixed it (excluded) or the last one affected (included).
+    Ranges by commits of a repository say nothing of a released version, and are left out."""
+    out: list[dict[str, Any]] = []
+    for stated in affected.get("ranges") or ():
+        if stated.get("type") not in ("ECOSYSTEM", "SEMVER"):
+            continue
+        start: Optional[str] = None
+        ends = {"fixed": "to_excluding", "limit": "to_excluding", "last_affected": "to"}
+        for event in stated.get("events") or ():
+            if "introduced" in event:
+                # Brought in again before any end: where it began is the first of them.
+                start = str(event["introduced"]) if start is None else start
+                continue
+            for theirs, ours in ends.items():
+                if theirs not in event:
+                    continue
+                if start is None:
+                    # An end with no beginning: where it began is not stated, and not made up.
+                    out.append({"unstated": True})
+                else:
+                    out.append(
+                        {**({} if start == "0" else {"from": start}), ours: str(event[theirs])}
+                    )
+                start = None
+        if start is not None:
+            # Brought in, and no end stated: every version from there on.
+            out.append({"any": True} if start == "0" else {"from": start})
+    return out
+
+
+def read_osv(raw: bytes) -> Release:
+    """Records of package ecosystems (OSV) about exploited vulnerabilities: each vulnerability by
+    its CVE number, the packages it is in by their package identifier (PURL), and the versions
+    stated as affected, both as ranges and as the versions a record lists one by one."""
+    try:
+        doc = json.loads(raw)
+        exploited, records = set(doc["exploited"]), list(doc["records"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise UnreadableDataset(f"not records of packages: {exc!r}") from exc
+    things: dict[str, Entity] = {}
+    stated: dict[str, dict[str, Any]] = {}
+    skipped: Counter[str] = Counter()
+    latest = ""
+    rows_read = Rows(skipped)
+    for record in records:
+        with rows_read.one():
+            said = {record["id"], *record.get("aliases", ()), *record.get("upstream", ())}
+            numbers = sorted(n for n in exploited & said if _CVE.fullmatch(n))
+            if not numbers:
+                skipped["record of no exploited vulnerability"] += 1
+                continue
+            latest = max(latest, str(record.get("modified") or "")[:10])
+            for cve in numbers:
+                things.setdefault(
+                    cve,
+                    Entity(
+                        key=cve,
+                        scheme="cve",
+                        entity_type="security.weakness",
+                        label=_text(record.get("summary")) or cve,
+                        props={"number": cve, "url": f"https://osv.dev/vulnerability/{cve}"},
+                        identifiers=(("cve", cve),),
+                    ),
+                )
+            for affected in record.get("affected") or ():
+                package = affected.get("package") or {}
+                if str(package.get("ecosystem") or "").partition(":")[0] not in OSV_ECOSYSTEMS:
+                    # A record may name packages of several ecosystems. One that is not read
+                    # whole here would look watched for the few packages such records name.
+                    skipped["entry of an ecosystem that is not read"] += 1
+                    continue
+                purl = purl_names.package(str(package.get("purl") or ""))
+                if not purl or not package.get("name"):
+                    skipped["entry with no package identifier"] += 1
+                    continue
+                key = purl.removeprefix("pkg:")
+                if key not in things:
+                    name, ecosystem = str(package["name"]), str(package.get("ecosystem") or "")
+                    things[key] = Entity(
+                        key=key,
+                        scheme="purl",
+                        entity_type="product",
+                        label=f"{name} ({ecosystem})" if ecosystem else name,
+                        props={"ecosystem": ecosystem, "name": name, "part": "package"},
+                        identifiers=(("purl", purl),),
+                    )
+                ranges = _osv_ranges(affected)
+                listed = [str(v) for v in affected.get("versions") or ()]
+                if not ranges and not listed:
+                    # The entry names the package and no version: that is what it states.
+                    ranges = [{"unstated": True}]
+                for cve in numbers:
+                    found = stated.setdefault(
+                        f"{cve}|in|{key}",
+                        {"cve": cve, "package": key, "versions": [], "listed": {}},
+                    )
+                    found["versions"] += [r for r in ranges if r not in found["versions"]]
+                    found["listed"].update(dict.fromkeys(listed))
+    rows_read.check()
+    if not stated:
+        raise UnreadableDataset("the records name no package")
+    links = []
+    for key, found in stated.items():
+        ranges = found["versions"]
+        if len(ranges) > MAX_RANGES:
+            skipped[f"version ranges beyond {MAX_RANGES} for one product"] += (
+                len(ranges) - MAX_RANGES
+            )
+            ranges = ranges[:MAX_RANGES]
+        said_of = _fitted(ranges, [], skipped, cut=len(ranges) < len(found["versions"]))
+        listed = list(found["listed"])
+        if listed:
+            # A version the record lists is affected, whatever the order of versions is. Fewer
+            # of them only means that fewer are known exactly: the ranges still stand.
+            kept = listed[:MAX_LISTED]
+            while kept and len(json.dumps({**said_of, "listed": kept})) > MAX_STATED_BYTES:
+                kept = kept[: len(kept) * 3 // 4]
+            said_of["listed"] = kept
+            if len(kept) < len(listed):
+                said_of["listed_cut"] = True
+                skipped["versions listed one by one, beyond what one statement holds"] += len(
+                    listed
+                ) - len(kept)
+        links.append(
+            Relationship(
+                key=key,
+                type="security.weakness_in",
+                from_key=found["cve"],
+                to_key=found["package"],
+                props=said_of,
+            )
+        )
+    when = _time(latest) if latest else None
+    return Release(latest or "none", when, tuple(things.values()), tuple(links), skipped)
+
+
 def read_kev(raw: bytes) -> Release:
     """CISA's catalogue of known exploited vulnerabilities: each weakness, its product, and the
     link between them. A product's key is the publisher's vendor and product words."""
@@ -1365,6 +1557,7 @@ dataset_readers: Mapping[str, Reader] = {
     "taxii": Reader(read_stix, gather=gather_taxii),
     "cisa-kev": Reader(read_kev),
     "nvd": Reader(read_nvd, gather=gather_nvd),
+    "osv": Reader(read_osv, gather=gather_osv),
     "cisa-advisories": Reader(read_stix, discover=cisa_advisories),
     "cisa-ics": Reader(read_ics, gather=gather_ics),
     "misp-actors": Reader(read_misp_actors),

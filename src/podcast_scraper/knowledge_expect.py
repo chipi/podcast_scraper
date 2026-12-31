@@ -106,7 +106,9 @@ def _stands(conn: Connection, row: dict[str, Any]) -> tuple[bool, Any]:
     hit = next((h for h in hits if h["number"] == number), None)
     if hit is None:
         return False, "no shown catalogue states it of this product"
-    where, _ = version_ranges.stand(version, hit["versions"], truncated=hit["truncated"])
+    where, _ = version_ranges.stand(
+        version, hit["versions"], truncated=hit["truncated"], listed=hit["listed"]
+    )
     return where == expect, where
 
 

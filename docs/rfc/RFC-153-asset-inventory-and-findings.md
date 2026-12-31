@@ -204,6 +204,82 @@ the point decides; without them the finding may be of an event off the coast.
 **Cut:** a distance of one's own per place; areas (a storm's path, a flood's extent, a shake map); an address
 looked up; the kind of interest in a place; answers that fit a place; places from a file other than a table.
 
+## Three more parts of the MVP: packages, areas, and a map (2026-12-31)
+
+**Packages, so that an SBOM is watched.** The first run showed that an SBOM of packages was almost blind: 150
+of 166 components had no identifier a catalogue lists. A new source, `osv-exploited`, reads the vulnerability
+records of seven package ecosystems (Maven, PyPI, Go, NuGet, RubyGems, crates.io, Packagist) and keeps those
+about a vulnerability CISA lists as exploited: 140 vulnerabilities in 170 packages, 248 statements. A component
+is matched by its package identifier (PURL), written the one way its ecosystem compares names.
+
+| Decision | Why |
+| --- | --- |
+| The whole file of each ecosystem is fetched, and nothing is asked about one's own packages | Asking a service "is this package affected" would tell it what one runs. The inventory never leaves the installation |
+| Only the exploited set is kept | The same choice as for the NVD: the first set that matters, and small. All records of these ecosystems are some 64,000 |
+| npm is left out | Its file is some 230 MB at every refresh. It is the largest gap of this source |
+| A version that a record lists one by one is affected, whatever its form | "5.2.19.RELEASE" cannot be put in order by a guess, and the record names it itself |
+| One bound that can be compared decides | "From 2.0-beta9, before 2.3.1": 2.14.1 is not before 2.3.1, whatever beta9 means. Without this, a fixed version could not be named beside such a range |
+| An asset with both identifiers is watched as the product | One vulnerability stated of a product and of its package is one finding, not two |
+
+The proof: the example SBOM got real package identifiers and four packages of exploited vulnerabilities. Written
+down from the records before the run: 10 findings "affected by version" (spring-beans 1, struts2-core 3,
+activemq-client 1, langflow 5) with their fixed versions, and 4 "not reached". The run gave the same, and one
+more that was not predicted: starlette 0.36.3, one of the SBOM's 150 ordinary libraries, is in a listed
+exploited vulnerability.
+
+**Areas: "I want to watch the Netherlands".** A third kind of asset, a whole country. An event concerns it in
+two ways:
+
+| Level | It rests on | Stated or worked out |
+| --- | --- | --- |
+| In a country a source names | The source of the event names the country | Stated |
+| A point inside an area you watch | The source names no country and gives a point; the point lies inside the country's outline | The point is stated. "Inside the outline" is worked out here, by a coarse outline, and the finding says so |
+
+The outlines are data the platform ships: Natural Earth at 1:50 million, in the public domain, 240 outlines
+with coordinates rounded to about one kilometre. They are coarse at coasts and borders, and 13 small
+territories have none: such an area is watched by its name alone, and says so. On today's events nothing names
+the Netherlands and no point lies inside it, and that is what the screen says.
+
+**A map.** One view in the Risks tab: the places with their 300 km circle, every event that gives a point, a
+line from a place to an event near it, the areas that are watched, and the countries a source names. It is
+drawn here from the shipped outlines, as a plain map with longitude and latitude as its two axes.
+
+| Decision | Why |
+| --- | --- |
+| No map service, and no map library | A map service is sent the part of the world one looks at, which gives away where one's places are. Checked in a browser: opening and using the map asks nothing outside the installation. A plain map needs no library, so none was added |
+| An event is one point | That is what its source gives. No area is drawn that no source gives, and the map says so under it |
+| What is not on the map is listed beside it | A place without coordinates, an area, an event without a point: said, not left out |
+
+**What an independent review of these three parts found** (no blocker; each fixed with a test that failed
+first):
+
+- **A fixed version could be named although the source lists that very version as affected**, where two
+  records of one vulnerability are read as one. A version that is listed is never named as the fix.
+- **An asset with both a product and a package identifier was held against one catalogue only**, so what only
+  the other states was missed without a word. It is held against both; what both state is one finding.
+- **The outlines follow who holds the land, not the ISO codes.** A watcher of Somalia, Cyprus or Ukraine would
+  have missed a point in Somaliland, northern Cyprus or Crimea. The first two are read as part of their
+  country. A point on Crimea is told to whoever watches Ukraine or Russia: missing it for one of them is the
+  worse error, and the choice is ours to make and to say.
+- **A Go module of a later major version is another module** (`…/argo-cd/v2`). Some tools write that version
+  after the `#` of the identifier, where it was dropped: the fixed 2.9.17 was then read against the first
+  major version, which is never fixed.
+- **The map said "concerns none of yours" of an event that is over.** Such an event is held against nothing:
+  that is what is said of it now.
+- **The pointer's place on the map was off where the map does not fill its frame**, so zooming drifted. It is
+  read from the drawing's own transform, and a browser test checks that a place stays under the pointer.
+- Smaller: a few packages of npm came in through records of several ecosystems and made npm look watched
+  (entries of an ecosystem that is not read are left out and counted); event sequences that no real record has
+  today (brought in twice, a limit, an end with no beginning) are read as they are written; a table's row of
+  an area needs no name of its own; the outlines are sent as the file they are, for a browser to keep.
+
+**Limits to know:** the outlines are coarse: Monaco, Hong Kong and the Vatican are not told apart from what
+surrounds them. Thirteen small territories have no outline. For a Go module the tools do not agree on how the
+major version is written; both ways that are known are read.
+
+**Cut:** npm; ranges by commits; an area other than a whole country (a region drawn by hand, a distance from a
+border); a finer outline; a map projection that keeps areas true; a way from the map to the event's own page.
+
 ## Abstract
 
 An installation keeps an **asset inventory**: software with versions, places, accounts. Each asset is matched to

@@ -629,6 +629,8 @@ def bearing_on(conn: Connection, natural_ids: Iterable[str]) -> dict[str, list[d
                 "relationship": kind.label if kind else said.type,
                 "versions": list(said.props.get("versions") or []),
                 "truncated": bool(said.props.get("truncated")),
+                # The versions a source names one by one as affected.
+                "listed": [str(v) for v in said.props.get("listed") or ()],
                 # Of an event: where its source says it was, and until when it matters.
                 "where": _point(what.props),
                 "matters_until": str(what.props.get("matters_until") or ""),

@@ -58,8 +58,7 @@ def _by_version(mine: str, stated: Mapping[str, Any]) -> str:
             return INSIDE
         return CANNOT_COMPARE if a is None or b is None else OUTSIDE
     at = plain(mine)
-    read = {k: plain(v) for k, v in bounds.items()}
-    if at is None or any(v is None for v in read.values()):
+    if at is None:
         return CANNOT_COMPARE
     checks = (
         ("from", lambda bound: at >= bound),
@@ -67,18 +66,38 @@ def _by_version(mine: str, stated: Mapping[str, Any]) -> str:
         ("to", lambda bound: at <= bound),
         ("to_excluding", lambda bound: at < bound),
     )
-    return INSIDE if all(test(read[k]) for k, test in checks if k in read) else OUTSIDE
+    unsure = False
+    for key, test in checks:
+        if key not in bounds:
+            continue
+        bound = plain(bounds[key])
+        if bound is None:
+            unsure = True
+        elif not test(bound):
+            # One bound that can be compared leaves the version out, whatever the other says.
+            return OUTSIDE
+    return CANNOT_COMPARE if unsure else INSIDE
 
 
 def stand(
-    version: str, ranges: Sequence[Mapping[str, Any]], *, truncated: bool = False
+    version: str,
+    ranges: Sequence[Mapping[str, Any]],
+    *,
+    truncated: bool = False,
+    listed: Sequence[str] = (),
 ) -> tuple[str, list[Mapping[str, Any]]]:
     """Where ``version`` stands against what a source states as affected, with the ranges that
     decide it: ``inside`` one of them; ``unknown`` when there is no version to hold against
     ranges that could have told; ``cannot_compare`` when it is outside every range that could be
     compared and at least one could not be, or the statement was cut short (``truncated``);
     ``not_stated`` when the source states the product and no version that decides; else
-    ``outside``. A wrong ``outside`` hides a finding, so it is the last answer, never a default."""
+    ``outside``. A wrong ``outside`` hides a finding, so it is the last answer, never a default.
+    ``listed`` are the versions the source names one by one as affected: one of them is inside
+    whatever its form, and a version that is not among them is left to the ranges."""
+    mine = version.strip().casefold()
+    if mine and mine in {str(one).strip().casefold() for one in listed}:
+        # The source lists this very version as affected: no order of versions is needed.
+        return INSIDE, [{"exact": version.strip(), "listed": True}]
     by: dict[str, list[Mapping[str, Any]]] = {}
     for stated in ranges:
         by.setdefault(_in_one(version, stated), []).append(stated)
@@ -87,14 +106,24 @@ def stand(
             return where, by[where]
     if CANNOT_COMPARE in by or truncated:
         return CANNOT_COMPARE, by.get(CANNOT_COMPARE, [])
+    if not ranges and listed:
+        # It lists versions one by one and no range: ours is not among them, and whether the
+        # list is whole is not ours to say.
+        return (CANNOT_COMPARE if mine else UNKNOWN), []
     if NOT_STATED in by or not ranges:
         return NOT_STATED, by.get(NOT_STATED, [])
     return OUTSIDE, []
 
 
-def compare(version: str, ranges: Sequence[Mapping[str, Any]], *, truncated: bool = False) -> str:
+def compare(
+    version: str,
+    ranges: Sequence[Mapping[str, Any]],
+    *,
+    truncated: bool = False,
+    listed: Sequence[str] = (),
+) -> str:
     """:func:`stand`, without the ranges that decide."""
-    return stand(version, ranges, truncated=truncated)[0]
+    return stand(version, ranges, truncated=truncated, listed=listed)[0]
 
 
 def conditions(deciding: Sequence[Mapping[str, Any]]) -> tuple[list[str], list[str]]:
@@ -120,15 +149,24 @@ def conditions_vary(deciding: Sequence[Mapping[str, Any]]) -> bool:
 
 
 def fixed_in(
-    version: str, ranges: Sequence[Mapping[str, Any]], *, truncated: bool = False
+    version: str,
+    ranges: Sequence[Mapping[str, Any]],
+    *,
+    truncated: bool = False,
+    listed: Sequence[str] = (),
 ) -> list[str]:
     """The first fixed versions that the ranges holding ``version`` name: the end of a range that
     is stated as excluded is the first version that is not affected. Named only when the whole
     statement leaves it outside: none when a range states every version, when another range
-    holds it, could not be compared with it or states no version, or when the statement was cut
-    short (``truncated``)."""
+    holds it, could not be compared with it or states no version, when the source lists it one
+    by one as affected (``listed``), or when the statement was cut short (``truncated``)."""
     holding = [stated for stated in ranges if _in_one(version, stated) == INSIDE]
     if truncated or any(stated.get("any") for stated in holding):
         return []
+    named = {str(one).strip().casefold() for one in listed}
     ends = {str(stated["to_excluding"]) for stated in holding if stated.get("to_excluding")}
-    return sorted(end for end in ends if all(_in_one(end, r) == OUTSIDE for r in ranges))
+    return sorted(
+        end
+        for end in ends
+        if end.strip().casefold() not in named and all(_in_one(end, r) == OUTSIDE for r in ranges)
+    )

@@ -15,8 +15,9 @@ from typing import Any, Mapping, Optional, Sequence
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.engine import Connection
 
-from podcast_scraper import countries, cpe_names
+from podcast_scraper import countries, cpe_names, purl_names
 from podcast_scraper.assets.tables import (
+    AREA,
     assets,
     BY_IDENTIFIER,
     PICKED,
@@ -50,6 +51,12 @@ def product_identifier(cpe: str) -> str:
     return ":".join(parts[:5])
 
 
+def package_identifier(purl: str) -> str:
+    """The package a PURL names, written the way a catalogue writes it; empty when it names
+    none."""
+    return purl_names.package(purl)
+
+
 def _version(typed: str, cpe: str) -> str:
     """The version an asset is held by: what the person gave, else what the identifier carries,
     with the update the identifier names (a release candidate, a service pack) where it speaks
@@ -72,7 +79,9 @@ def kind_of(written: object) -> str:
         return SOFTWARE
     if said in (SITE, "place"):
         return SITE
-    raise Refused(f"an asset is {SOFTWARE!r} or a place, not {said!r}")
+    if said in (AREA, "country"):
+        return AREA
+    raise Refused(f"an asset is {SOFTWARE!r}, a place or an area, not {said!r}")
 
 
 def _country(written: object) -> str:
@@ -112,24 +121,52 @@ def _clean(row: Mapping[str, Any]) -> dict[str, Any]:
     its country, and its coordinates when it has them."""
     kind = kind_of(row.get("kind"))
     name = " ".join(str(row.get("name") or "").split())[:MAX_TEXT]
+    if not name and kind == AREA and str(row.get("country") or "").strip():
+        # An area is a whole country: without a name of its own, the country's is its name.
+        name = countries.NAMES[_country(row.get("country"))]
     if not name:
         raise Refused("an asset has a name")
     note = " ".join(str(row.get("note") or "").split())[:MAX_TEXT]
-    plain = {"version": "", "cpe": "", "country": "", "lat": None, "lon": None}
+    plain = {"version": "", "cpe": "", "purl": "", "country": "", "lat": None, "lon": None}
     if kind == SITE:
         lat, lon = _point(row)
         where = {"country": _country(row.get("country")), "lat": lat, "lon": lon}
         return {"kind": kind, "name": name, "note": note, **plain, **where}
+    if kind == AREA:
+        if _point(row) != (None, None):
+            raise Refused("an area is a whole country: with a point it is a place")
+        return {
+            "kind": kind,
+            "name": name,
+            "note": note,
+            **plain,
+            "country": _country(row.get("country")),
+        }
     if any(
         str(row.get(k) if row.get(k) is not None else "").strip() for k in ("country", "lat", "lon")
     ):
         # Dropped in silence, the place would not be watched by where it is.
         raise Refused(f"{name!r} gives a country or a point: say that it is a place (kind: place)")
     cpe = str(row.get("cpe") or "").strip()[:MAX_TEXT]
+    purl = str(row.get("purl") or "").strip()[:MAX_TEXT]
+    if cpe.startswith("pkg:") and not purl:
+        # One box takes either identifier: a package's begins with "pkg:".
+        cpe, purl = "", cpe
     if cpe and not product_identifier(cpe):
         raise Refused(f"{cpe!r} is not a product identifier (cpe:2.3:a:vendor:product)")
-    version = _version(str(row.get("version") or "").strip(), cpe)[:MAX_TEXT]
-    return {"kind": kind, "name": name, "note": note, **plain, "version": version, "cpe": cpe}
+    if purl and not package_identifier(purl):
+        raise Refused(f"{purl!r} is not a package identifier (pkg:type/name@version)")
+    typed = str(row.get("version") or "").strip()
+    version = (_version(typed, cpe) or purl_names.version(purl))[:MAX_TEXT]
+    return {
+        "kind": kind,
+        "name": name,
+        "note": note,
+        **plain,
+        "version": version,
+        "cpe": cpe,
+        "purl": purl,
+    }
 
 
 def listed(conn: Connection) -> list[dict[str, Any]]:
@@ -150,6 +187,7 @@ def listed(conn: Connection) -> list[dict[str, Any]]:
             "name": r.name,
             "version": r.version,
             "cpe": r.cpe,
+            "purl": r.purl,
             "note": r.note,
             "country": r.country,
             "lat": r.lat,
@@ -172,7 +210,7 @@ def _alone(conn: Connection) -> None:
     conn.execute(select(func.pg_advisory_xact_lock(func.hashtext("assets.inventory"))))
 
 
-_SAME = ("kind", "version", "note", "country", "lat", "lon")
+_SAME = ("kind", "version", "purl", "note", "country", "lat", "lon")
 #: Other names a table may give its columns.
 _COLUMNS = {"latitude": "lat", "longitude": "lon", "type": "kind"}
 
@@ -305,8 +343,8 @@ def read_file(text: str) -> list[dict[str, str]]:
                 _COLUMNS.get(key, key): str(v or "").strip()
                 for key, v in ((str(k or "").strip().lower(), v) for k, v in row.items())
             }
-            if one.get("name"):
-                given = ("name", "version", "cpe", "note", "country", "lat", "lon")
+            if one.get("name") or (one.get("country") and kind_of(one.get("kind")) == AREA):
+                given = ("name", "version", "cpe", "purl", "note", "country", "lat", "lon")
                 out.append({"kind": kind_of(one.get("kind")), **{k: one.get(k, "") for k in given}})
                 # Refused here, as a whole file, and not row by row when it is added.
                 _clean(out[-1])
@@ -326,6 +364,7 @@ def _components(parts: list[Any], depth: int = 0) -> Iterator[dict[str, str]]:
                 "name": str(c.get("name") or ""),
                 "version": str(c.get("version") or ""),
                 "cpe": str(c.get("cpe") or ""),
+                "purl": str(c.get("purl") or ""),
                 "note": str(c.get("group") or ""),
             }
         held = c.get("components")

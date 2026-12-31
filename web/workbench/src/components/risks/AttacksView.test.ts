@@ -54,6 +54,7 @@ const mine = (asset: number, subject: string, over: Partial<Finding> = {}): Find
   conditions_vary: false,
   truncated: false,
   distance_km: null,
+  inside_outline: null,
   country_named: null,
   watch_km: null,
   worked_out: '',
@@ -61,7 +62,18 @@ const mine = (asset: number, subject: string, over: Partial<Finding> = {}): Find
   status: null,
   ...over,
 })
-const SOFTWARE = { kind: 'software' as const, cpe: '', note: '', country: '', lat: null, lon: null, matched: null }
+const SOFTWARE = {
+  kind: 'software' as const,
+  cpe: '',
+  purl: '',
+  outline: null,
+  note: '',
+  country: '',
+  lat: null,
+  lon: null,
+  matched: null,
+  also_matched: [],
+}
 const held = (over: Partial<Findings> = {}): Findings => ({
   assets: [
     { ...SOFTWARE, id: 1, name: 'Broker', version: '5.1', not_watched: null },
@@ -419,6 +431,24 @@ describe('AttacksView', () => {
       'Its source names the country of the place. No source says how far it reached.',
     )
     expect(view.get('[data-testid="attack-mine-a"]').text()).toBe('concerns 2 of your assets')
+  })
+
+  it('says of an area whether the point of the event lies inside its outline', async () => {
+    const area = mine(1, 'a', {
+      asset: { id: 1, name: 'The Netherlands', version: '' },
+      level: 'point_in_area',
+      fixed_in: [],
+      inside_outline: true,
+      country_named: false,
+      worked_out: 'whether the point lies inside the outline of the country',
+    })
+    inventory.mockResolvedValue(held({ findings: [area], outside: [] }))
+    const view = await open()
+    const row = view.get('[data-testid="attack-asset-1"]')
+    expect(row.text()).toContain('The Netherlands · the point its source gives lies inside it')
+    expect(row.get('[data-testid="attack-asset-reach"]').text()).toBe(
+      'The point its source gives lies inside the outline of the country (worked out here, by a coarse outline). Its source names no country. No source says how far it reached.',
+    )
   })
 
   it('says "not reached" of an asset that the vulnerability of an event leaves outside', async () => {

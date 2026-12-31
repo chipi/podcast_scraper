@@ -24,7 +24,8 @@ metadata = MetaData()
 
 #: The kinds of asset: software that is run, and a place that is one's own (the "site" of the
 #: ontology's core: a home, an office, a plant).
-SOFTWARE, SITE = "software", "site"
+#: An area is a whole country that is watched (the "place" of the ontology's core).
+SOFTWARE, SITE, AREA = "software", "site", "area"
 #: How an asset came to mean a catalogue entry: by its identifier, or a person picked it.
 BY_IDENTIFIER, PICKED = "identifier", "picked"
 #: A person's answer to a finding, in the words of VEX.
@@ -39,6 +40,8 @@ assets = Table(
     Column("version", Text, nullable=False, server_default=""),
     # The product identifier as the person or the file gave it; empty when there is none.
     Column("cpe", Text, nullable=False, server_default=""),
+    # The package identifier (PURL) of a package, as given; empty when there is none.
+    Column("purl", Text, nullable=False, server_default=""),
     Column("note", Text, nullable=False, server_default=""),
     # Of a place: its country by ISO 3166 code, and where it is when the person gave that.
     Column("country", Text, nullable=False, server_default=""),
@@ -49,9 +52,9 @@ assets = Table(
     Column("matched_by", Text, nullable=True),
     Column("created_by", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    CheckConstraint("kind IN ('software', 'site')", name="assets_asset_kind_check"),
+    CheckConstraint("kind IN ('software', 'site', 'area')", name="assets_asset_kind_check"),
     CheckConstraint(
-        "(kind = 'site') = (btrim(country) <> '') AND (lat IS NULL) = (lon IS NULL) "
+        "(kind IN ('site', 'area')) = (btrim(country) <> '') AND (lat IS NULL) = (lon IS NULL) "
         "AND (lat IS NULL OR (kind = 'site' AND lat BETWEEN -90 AND 90 "
         "AND lon BETWEEN -180 AND 180))",
         name="assets_asset_place_check",

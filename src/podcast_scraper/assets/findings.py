@@ -14,9 +14,9 @@ from typing import Any, Optional
 
 from sqlalchemy.engine import Connection
 
-from podcast_scraper import countries, version_ranges as vr
+from podcast_scraper import countries, outlines, version_ranges as vr
 from podcast_scraper.assets import store
-from podcast_scraper.assets.tables import BY_IDENTIFIER, PICKED, SITE, SOFTWARE
+from podcast_scraper.assets.tables import AREA, BY_IDENTIFIER, PICKED, SITE, SOFTWARE
 from podcast_scraper.db import exposure, knowledge
 
 #: How a finding stands, the one to look at first first. An asset whose version is outside every
@@ -29,6 +29,8 @@ LEVELS = (
     # Of a place: an event whose source gives a point near it, and one whose source names its
     # country and no more.
     "near_stated_point",
+    # Of an area: an event whose source names no country and gives a point inside its outline.
+    "point_in_area",
     "in_named_country",
 )
 #: How near the point a source gives for an event a place is, to be told of it whatever country
@@ -41,7 +43,7 @@ MAX_SHOWN_RANGES = 8
 _NO_IDENTIFIER = "it has no identifier, and no catalogue entry was picked for it"
 _NOT_LISTED = "no catalogue that is loaded and shown lists its identifier"
 _GONE = "the entry picked for it is no longer in a catalogue that is shown"
-_SHOWN = ("id", "kind", "name", "version", "cpe", "note", "country", "lat", "lon")
+_SHOWN = ("id", "kind", "name", "version", "cpe", "purl", "note", "country", "lat", "lon")
 _NO_PLACES = "no catalogue of events by place is loaded and shown"
 #: What a finding says of versions, when it is not about a version at all.
 _NO_VERSIONS: dict[str, Any] = {
@@ -57,6 +59,7 @@ _NO_VERSIONS: dict[str, Any] = {
 #: What a finding says of a place, when it is about software.
 _NO_PLACE: dict[str, Any] = {
     "distance_km": None,
+    "inside_outline": None,
     "country_named": None,
     "watch_km": None,
     "worked_out": "",
@@ -75,42 +78,57 @@ _BOUNDS = ("from", "from_excluding", "to", "to_excluding", "exact", "update", "o
 def _level(asset: dict[str, Any], hit: dict[str, Any]) -> tuple[Optional[str], list[Any]]:
     """How the asset's version stands against what the source states, with the stated ranges
     that decide it. No level when the version is outside everything the source states."""
-    where, deciding = vr.stand(asset["version"], hit["versions"], truncated=hit["truncated"])
+    where, deciding = vr.stand(
+        asset["version"], hit["versions"], truncated=hit["truncated"], listed=hit["listed"]
+    )
     return _LEVEL_OF.get(where), deciding
 
 
 def _in_words(stated: dict[str, Any]) -> dict[str, str]:
     """One stated range for whoever shows it: every value as text."""
     out = {k: str(stated[k]) for k in _BOUNDS if stated.get(k)}
-    out.update({k: "yes" for k in ("any", "unstated") if stated.get(k)})
+    out.update({k: "yes" for k in ("any", "unstated", "listed") if stated.get(k)})
     if stated.get("only_with"):
         out["only_with"] = ", ".join(str(name) for name in stated["only_with"])
     return out
 
 
-def _matches(held: list[dict[str, Any]], corpus: Connection) -> dict[int, dict[str, Any]]:
-    """The catalogue entry each asset means, by asset id: the one a person picked, else the one
-    its identifier names. An asset that means none is not in the answer."""
+def _matches(held: list[dict[str, Any]], corpus: Connection) -> dict[int, list[dict[str, Any]]]:
+    """The catalogue entries each asset means, by asset id: the one a person picked, else every
+    one that an identifier of it names (a product by its CPE, a package by its PURL: a catalogue
+    of one says nothing of the other, so both are held against it). An asset that means none is
+    not in the answer."""
     picked = knowledge.named(corpus, [a["matched_id"] for a in held if a["matched_id"]])
-    wanted = {store.product_identifier(a["cpe"]) for a in held if a["cpe"] and not a["matched_id"]}
-    by_identifier = knowledge.by_identifier(corpus, "cpe", wanted)
-    out: dict[int, dict[str, Any]] = {}
+    free = [a for a in held if not a["matched_id"]]
+    by_identifier = knowledge.by_identifier(
+        corpus, "cpe", {store.product_identifier(a["cpe"]) for a in free if a["cpe"]}
+    )
+    by_package = knowledge.by_identifier(
+        corpus, "purl", {store.package_identifier(a["purl"]) for a in free if a["purl"]}
+    )
+    out: dict[int, list[dict[str, Any]]] = {}
     for asset in held:
         if asset["matched_id"]:
             entry = picked.get(asset["matched_id"])
             if entry is not None:
-                out[asset["id"]] = {**entry, "how": PICKED, "by": asset["matched_by"]}
-        else:
-            entry = by_identifier.get(store.product_identifier(asset["cpe"]))
+                out[asset["id"]] = [{**entry, "how": PICKED, "by": asset["matched_by"]}]
+            continue
+        for written, listed in (
+            (store.product_identifier(asset["cpe"]), by_identifier),
+            (store.package_identifier(asset["purl"]), by_package),
+        ):
+            entry = listed.get(written) if written else None
             if entry is not None:
-                out[asset["id"]] = {**entry, "how": BY_IDENTIFIER, "by": None}
+                found = {**entry, "how": BY_IDENTIFIER, "by": None, "as": written}
+                out.setdefault(asset["id"], []).append(found)
     return out
 
 
 def _why_not(asset: dict[str, Any]) -> str:
     if asset["matched_id"]:
         return _GONE
-    return _NOT_LISTED if store.product_identifier(asset["cpe"]) else _NO_IDENTIFIER
+    named = store.product_identifier(asset["cpe"]) or store.package_identifier(asset["purl"])
+    return _NOT_LISTED if named else _NO_IDENTIFIER
 
 
 def _finding(
@@ -122,7 +140,7 @@ def _finding(
 ) -> dict[str, Any]:
     version = asset["version"]
     fixed = (
-        vr.fixed_in(version, hit["versions"], truncated=hit["truncated"])
+        vr.fixed_in(version, hit["versions"], truncated=hit["truncated"], listed=hit["listed"])
         if level == "affected_by_version"
         else sorted({str(r["to_excluding"]) for r in hit["versions"] if r.get("to_excluding")})
     )
@@ -132,7 +150,7 @@ def _finding(
     how = (
         f"picked by {entry['by']}"
         if entry["how"] == PICKED
-        else f"by its identifier, {store.product_identifier(asset['cpe'])}"
+        else f"by its identifier, {entry['as']}"
     )
     return {
         "id": f"{asset['id']}|{hit['id']}",
@@ -197,15 +215,19 @@ def _written(point: tuple[float, float]) -> str:
 def _of_place(
     site: dict[str, Any], event: dict[str, Any], named: Optional[dict[str, Any]]
 ) -> Optional[dict[str, Any]]:
-    """The finding of a place about an event, or None when nothing ties them: the event's source
-    names the place's country (``named`` is that statement), or gives a point within
-    :data:`WATCH_KM` of the place. What is stated and what is worked out are kept apart: the
-    distance is ours, and no source says how far the event reached."""
+    """The finding of a place or an area about an event, or None when nothing ties them. A place
+    is tied when the event's source names its country (``named`` is that statement), or gives a
+    point within :data:`WATCH_KM` of it. An area, which is a whole country, is tied when the
+    source names it, or gives a point inside its outline. What is stated and what is worked out
+    are kept apart: a distance and "inside the outline" are ours, and no source says how far the
+    event reached."""
     country = countries.NAMES[site["country"]]
+    area = site["kind"] == AREA
     at = (site["lat"], site["lon"]) if site["lat"] is not None else None
     far = _distance(at, event["where"]) if at and event["where"] else None
     near = far is not None and far <= WATCH_KM
-    if named is None and not near:
+    held = outlines.inside(site["country"], *event["where"]) if area and event["where"] else None
+    if named is None and not near and not held:
         return None
     mine = [{"dataset": "Your inventory", "version": "as you recorded it", "released_at": None}]
     path = []
@@ -225,7 +247,17 @@ def _of_place(
             },
         ]
     else:
-        path.append({"from": site["name"], "relationship": "is in", "to": country, "sources": mine})
+        said = "is the whole of" if area else "is in"
+        path.append({"from": site["name"], "relationship": said, "to": country, "sources": mine})
+        if held is not None:
+            path.append(
+                {
+                    "from": event["label"],
+                    "relationship": "is at",
+                    "to": _written(event["where"]),
+                    "sources": event["sources"],
+                }
+            )
     if named is not None:
         path.append(
             {
@@ -235,6 +267,11 @@ def _of_place(
                 "sources": named["sources"],
             }
         )
+    worked_out = ""
+    if far is not None:
+        worked_out = "the distance between the two points"
+    elif held is not None:
+        worked_out = "whether the point lies inside the outline of the country"
     return {
         "id": f"{site['id']}|{event['id']}",
         "asset": {"id": site["id"], "name": site["name"], "version": ""},
@@ -252,12 +289,15 @@ def _of_place(
                 "url",
             )
         },
-        "level": "near_stated_point" if near else "in_named_country",
+        "level": (
+            "near_stated_point" if near else "in_named_country" if named else "point_in_area"
+        ),
         **_NO_VERSIONS,
         "distance_km": far,
+        "inside_outline": held,
         "country_named": named is not None,
-        "watch_km": WATCH_KM,
-        "worked_out": "the distance between the two points" if far is not None else "",
+        "watch_km": WATCH_KM if not area else None,
+        "worked_out": worked_out,
         "path": path,
         "status": site["statuses"].get(event["id"]),
     }
@@ -300,28 +340,56 @@ def _places(
     return found, len(over), bool(points) or exposure.states_countries(corpus)
 
 
+def on_map(corpus: Connection) -> dict[str, Any]:
+    """Every event of a shown catalogue that gives a point, for a map: where it was, and whether
+    its source says it no longer matters. The places are the inventory's own, with its findings."""
+    today = datetime.now(timezone.utc).date().isoformat()
+    return {
+        "events": [
+            {
+                **{k: event[k] for k in ("id", "label", "entity_type", "known_on")},
+                "lat": event["where"][0],
+                "lon": event["where"][1],
+                "over": _over(event, today),
+            }
+            for event in exposure.events_at_a_point(corpus)
+        ],
+        "watch_km": WATCH_KM,
+    }
+
+
 def findings(app: Connection, corpus: Connection) -> dict[str, Any]:
     """The inventory held against the catalogues: each asset with the entry it means, those that
     mean none and why, and the findings, the ones to look at first first."""
     every = store.listed(app)
     held = [a for a in every if a["kind"] == SOFTWARE]
-    sites = [a for a in every if a["kind"] == SITE]
+    sites = [a for a in every if a["kind"] in (SITE, AREA)]
     matched = _matches(held, corpus)
-    bearing = exposure.bearing_on(corpus, {entry["id"] for entry in matched.values()})
+    bearing = exposure.bearing_on(
+        corpus, {entry["id"] for entries in matched.values() for entry in entries}
+    )
     found: list[dict[str, Any]] = []
     # What a source states of an asset's product in versions that are not the asset's.
     outside: list[dict[str, Any]] = []
     for asset in held:
-        entry = matched.get(asset["id"])
-        if entry is None:
-            continue
-        for hit in bearing.get(entry["id"], []):
-            level, deciding = _level(asset, hit)
-            if level is None:
-                mine = {k: asset[k] for k in ("id", "name", "version")}
-                outside.append({"asset": mine, "subject_id": hit["id"]})
-            else:
-                found.append(_finding(asset, entry, hit, level, deciding))
+        # One finding of an asset about one vulnerability, however many of its entries a
+        # catalogue states it of: the one that says most (a level first in :data:`LEVELS`).
+        of_asset: dict[str, dict[str, Any]] = {}
+        cleared: set[str] = set()
+        for entry in matched.get(asset["id"], []):
+            for hit in bearing.get(entry["id"], []):
+                level, deciding = _level(asset, hit)
+                if level is None:
+                    cleared.add(hit["id"])
+                    continue
+                one = _finding(asset, entry, hit, level, deciding)
+                before = of_asset.get(hit["id"])
+                if before is None or LEVELS.index(level) < LEVELS.index(before["level"]):
+                    of_asset[hit["id"]] = one
+        found += of_asset.values()
+        mine = {k: asset[k] for k in ("id", "name", "version")}
+        # Not reached only where no entry of the asset gives a finding.
+        outside += [{"asset": mine, "subject_id": i} for i in sorted(cleared - set(of_asset))]
     # The events that a catalogue states of what a finding is about, in the catalogue's own
     # word: a campaign that "targets" a vulnerability. Named beside the finding, and no more.
     reached = [
@@ -346,16 +414,20 @@ def findings(app: Connection, corpus: Connection) -> dict[str, Any]:
                 **{k: asset[k] for k in _SHOWN},
                 "matched": (
                     _country_of(asset)
-                    if asset["kind"] == SITE
+                    if asset["kind"] != SOFTWARE
                     else (
-                        {k: matched[asset["id"]][k] for k in ("id", "label", "how")}
+                        {k: matched[asset["id"]][0][k] for k in ("id", "label", "how")}
                         if asset["id"] in matched
                         else None
                     )
                 ),
+                # The other entries it is held against: a product and its package, say.
+                "also_matched": [entry["label"] for entry in matched.get(asset["id"], [])[1:]],
+                # Of an area: whether an outline of its country is kept, to tell a point inside.
+                "outline": outlines.has(asset["country"]) if asset["kind"] == AREA else None,
                 "not_watched": (
                     (None if watched else _NO_PLACES)
-                    if asset["kind"] == SITE
+                    if asset["kind"] != SOFTWARE
                     else (None if asset["id"] in matched else _why_not(asset))
                 ),
             }

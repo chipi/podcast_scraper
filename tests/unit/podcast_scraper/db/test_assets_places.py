@@ -304,7 +304,8 @@ def test_what_is_over_is_counted_by_event_and_the_edges_are_on_the_right_side(
     # An event matters through the day its source gives, that day included.
     today = TODAY.isoformat()
     still = {"id": "e", "label": "E", "where": None, "matters_until": today, "sources": []}
-    site = {"id": 1, "name": "P", "country": "JPN", "lat": None, "lon": None, "statuses": {}}
+    site = {"id": 1, "kind": "site", "name": "P", "country": "JPN", "lat": None, "lon": None}
+    site["statuses"] = {}
     assert (
         af._over(still, today) is False and af._over({**still, "matters_until": ""}, today) is False
     )
@@ -327,3 +328,69 @@ def test_what_is_over_is_counted_by_event_and_the_edges_are_on_the_right_side(
         af._distance((90.0, 0.0), (-90.0, 0.0)) == 20015
         and af._distance((5.0, 5.0), (5.0, 5.0)) == 0
     )
+
+
+def test_a_whole_country_is_watched_by_name_and_by_a_point_inside_its_outline(
+    app: Connection, corpus: Connection
+) -> None:
+    """ "I want to watch the Netherlands": an area. An event concerns it when its source names
+    the country, or gives a point that lies inside the country's outline."""
+    week = (TODAY - timedelta(days=7)).isoformat()
+
+    def event(key: str, label: str, lon: float, lat: float) -> Entity:
+        props = {"known_on": week, "where": [lon, lat]}
+        return Entity(key, "test", "event.disaster", label, props)
+
+    events = (
+        event("inland", "Storm over Utrecht", 5.12, 52.09),  # names no country
+        event("sea", "Storm on the North Sea", 3.0, 55.0),  # at sea
+        event("flood", "Flood on the Waal", 5.86, 51.84),  # named, and inside (Nijmegen)
+        event("named", "Drought, Western Europe", 2.35, 48.85),  # named, with a point in France
+    )
+    netherlands = Entity("NLD", "iso3166", "country", "Netherlands")
+    hits = tuple(Relationship(f"{k}|NLD", "event.hit", k, "NLD") for k in ("flood", "named"))
+    spec = replace(SPEC, provider="test", dataset_id="storms", title="Storms")
+    stated = Release("1", datetime(2026, 12, 1, tzinfo=timezone.utc), (*events, netherlands), hits)
+    assert not _load(corpus, stated, spec=spec).skipped
+    _show(corpus, spec=spec)
+    area = {"kind": "area", "name": "The Netherlands", "country": "Netherlands"}
+    store.add(app, area, by="ann")
+    # A table's row of an area needs no name of its own: the country is its name.
+    (row,) = store.read_file("kind,name,country\narea,,Japan\n")
+    assert store._clean(row)["name"] == "Japan"
+    with pytest.raises(store.Refused, match="with a point it is a place"):
+        store.add(app, {**area, "name": "A point", "lat": 52.0, "lon": 5.0}, by="ann")
+    found = af.findings(app, corpus)
+    by = {f["subject"]["label"]: f for f in found["findings"]}
+    assert {label: f["level"] for label, f in by.items()} == {
+        "Storm over Utrecht": "point_in_area",
+        "Flood on the Waal": "in_named_country",
+        "Drought, Western Europe": "in_named_country",
+    }
+    inland = by["Storm over Utrecht"]
+    assert (inland["inside_outline"], inland["country_named"], inland["distance_km"]) == (
+        True,
+        False,
+        None,
+    )
+    assert inland["worked_out"] == "whether the point lies inside the outline of the country"
+    assert [(p["from"], p["relationship"], p["to"]) for p in inland["path"]] == [
+        ("The Netherlands", "is the whole of", "Netherlands"),
+        ("Storm over Utrecht", "is at", "52.0900, 5.1200"),
+    ]
+    # Named by its source: said so, with whether its point is inside as well.
+    flood = by["Flood on the Waal"]
+    assert (flood["inside_outline"], flood["country_named"]) == (True, True)
+    assert by["Drought, Western Europe"]["inside_outline"] is False
+    (asset,) = found["assets"]
+    assert (asset["kind"], asset["outline"], asset["not_watched"]) == ("area", True, None)
+    # The map is drawn from every event that gives a point, the one at sea too.
+    drawn = af.on_map(corpus)
+    assert drawn["watch_km"] == af.WATCH_KM
+    at = {e["label"]: (e["lat"], e["lon"], e["over"]) for e in drawn["events"]}
+    assert at["Storm on the North Sea"] == (55.0, 3.0, False)
+    assert at["10 km N of Sendai, Japan".join(["M 6.2 earthquake, ", ""])][2] is True
+    # A country no outline is kept for is watched by name alone, and says so.
+    store.add(app, {"kind": "area", "name": "The Rock", "country": "Gibraltar"}, by="ann")
+    rock = [a for a in af.findings(app, corpus)["assets"] if a["name"] == "The Rock"][0]
+    assert (rock["country"], rock["outline"], rock["not_watched"]) == ("GIB", False, None)

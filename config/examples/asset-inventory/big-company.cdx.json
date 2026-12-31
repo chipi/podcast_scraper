@@ -124,752 +124,926 @@
   {
    "type": "library",
    "name": "requests",
-   "version": "2.31.0"
+   "version": "2.31.0",
+   "purl": "pkg:pypi/requests@2.31.0"
   },
   {
    "type": "library",
    "name": "urllib3",
-   "version": "2.2.1"
+   "version": "2.2.1",
+   "purl": "pkg:pypi/urllib3@2.2.1"
   },
   {
    "type": "library",
    "name": "certifi",
-   "version": "2024.2.2"
+   "version": "2024.2.2",
+   "purl": "pkg:pypi/certifi@2024.2.2"
   },
   {
    "type": "library",
    "name": "idna",
-   "version": "3.6"
+   "version": "3.6",
+   "purl": "pkg:pypi/idna@3.6"
   },
   {
    "type": "library",
    "name": "charset-normalizer",
-   "version": "3.3.2"
+   "version": "3.3.2",
+   "purl": "pkg:pypi/charset-normalizer@3.3.2"
   },
   {
    "type": "library",
    "name": "numpy",
-   "version": "1.26.4"
+   "version": "1.26.4",
+   "purl": "pkg:pypi/numpy@1.26.4"
   },
   {
    "type": "library",
    "name": "pandas",
-   "version": "2.2.1"
+   "version": "2.2.1",
+   "purl": "pkg:pypi/pandas@2.2.1"
   },
   {
    "type": "library",
    "name": "scipy",
-   "version": "1.12.0"
+   "version": "1.12.0",
+   "purl": "pkg:pypi/scipy@1.12.0"
   },
   {
    "type": "library",
    "name": "pydantic",
-   "version": "2.6.4"
+   "version": "2.6.4",
+   "purl": "pkg:pypi/pydantic@2.6.4"
   },
   {
    "type": "library",
    "name": "fastapi",
-   "version": "0.110.0"
+   "version": "0.110.0",
+   "purl": "pkg:pypi/fastapi@0.110.0"
   },
   {
    "type": "library",
    "name": "starlette",
-   "version": "0.36.3"
+   "version": "0.36.3",
+   "purl": "pkg:pypi/starlette@0.36.3"
   },
   {
    "type": "library",
    "name": "uvicorn",
-   "version": "0.29.0"
+   "version": "0.29.0",
+   "purl": "pkg:pypi/uvicorn@0.29.0"
   },
   {
    "type": "library",
    "name": "sqlalchemy",
-   "version": "2.0.29"
+   "version": "2.0.29",
+   "purl": "pkg:pypi/sqlalchemy@2.0.29"
   },
   {
    "type": "library",
    "name": "alembic",
-   "version": "1.13.1"
+   "version": "1.13.1",
+   "purl": "pkg:pypi/alembic@1.13.1"
   },
   {
    "type": "library",
    "name": "psycopg",
-   "version": "3.1.18"
+   "version": "3.1.18",
+   "purl": "pkg:pypi/psycopg@3.1.18"
   },
   {
    "type": "library",
    "name": "jinja2",
-   "version": "3.1.3"
+   "version": "3.1.3",
+   "purl": "pkg:pypi/jinja2@3.1.3"
   },
   {
    "type": "library",
    "name": "markupsafe",
-   "version": "2.1.5"
+   "version": "2.1.5",
+   "purl": "pkg:pypi/markupsafe@2.1.5"
   },
   {
    "type": "library",
    "name": "click",
-   "version": "8.1.7"
+   "version": "8.1.7",
+   "purl": "pkg:pypi/click@8.1.7"
   },
   {
    "type": "library",
    "name": "pyyaml",
-   "version": "6.0.1"
+   "version": "6.0.1",
+   "purl": "pkg:pypi/pyyaml@6.0.1"
   },
   {
    "type": "library",
    "name": "httpx",
-   "version": "0.27.0"
+   "version": "0.27.0",
+   "purl": "pkg:pypi/httpx@0.27.0"
   },
   {
    "type": "library",
    "name": "anyio",
-   "version": "4.3.0"
+   "version": "4.3.0",
+   "purl": "pkg:pypi/anyio@4.3.0"
   },
   {
    "type": "library",
    "name": "sniffio",
-   "version": "1.3.1"
+   "version": "1.3.1",
+   "purl": "pkg:pypi/sniffio@1.3.1"
   },
   {
    "type": "library",
    "name": "h11",
-   "version": "0.14.0"
+   "version": "0.14.0",
+   "purl": "pkg:pypi/h11@0.14.0"
   },
   {
    "type": "library",
    "name": "packaging",
-   "version": "24.0"
+   "version": "24.0",
+   "purl": "pkg:pypi/packaging@24.0"
   },
   {
    "type": "library",
    "name": "setuptools",
-   "version": "69.2.0"
+   "version": "69.2.0",
+   "purl": "pkg:pypi/setuptools@69.2.0"
   },
   {
    "type": "library",
    "name": "wheel",
-   "version": "0.43.0"
+   "version": "0.43.0",
+   "purl": "pkg:pypi/wheel@0.43.0"
   },
   {
    "type": "library",
    "name": "pip",
-   "version": "24.0"
+   "version": "24.0",
+   "purl": "pkg:pypi/pip@24.0"
   },
   {
    "type": "library",
    "name": "pytest",
-   "version": "8.1.1"
+   "version": "8.1.1",
+   "purl": "pkg:pypi/pytest@8.1.1"
   },
   {
    "type": "library",
    "name": "coverage",
-   "version": "7.4.4"
+   "version": "7.4.4",
+   "purl": "pkg:pypi/coverage@7.4.4"
   },
   {
    "type": "library",
    "name": "black",
-   "version": "24.3.0"
+   "version": "24.3.0",
+   "purl": "pkg:pypi/black@24.3.0"
   },
   {
    "type": "library",
    "name": "mypy",
-   "version": "1.9.0"
+   "version": "1.9.0",
+   "purl": "pkg:pypi/mypy@1.9.0"
   },
   {
    "type": "library",
    "name": "flake8",
-   "version": "7.0.0"
+   "version": "7.0.0",
+   "purl": "pkg:pypi/flake8@7.0.0"
   },
   {
    "type": "library",
    "name": "isort",
-   "version": "5.13.2"
+   "version": "5.13.2",
+   "purl": "pkg:pypi/isort@5.13.2"
   },
   {
    "type": "library",
    "name": "celery",
-   "version": "5.3.6"
+   "version": "5.3.6",
+   "purl": "pkg:pypi/celery@5.3.6"
   },
   {
    "type": "library",
    "name": "kombu",
-   "version": "5.3.5"
+   "version": "5.3.5",
+   "purl": "pkg:pypi/kombu@5.3.5"
   },
   {
    "type": "library",
    "name": "redis-py",
-   "version": "5.0.3"
+   "version": "5.0.3",
+   "purl": "pkg:pypi/redis-py@5.0.3"
   },
   {
    "type": "library",
    "name": "boto3",
-   "version": "1.34.69"
+   "version": "1.34.69",
+   "purl": "pkg:pypi/boto3@1.34.69"
   },
   {
    "type": "library",
    "name": "botocore",
-   "version": "1.34.69"
+   "version": "1.34.69",
+   "purl": "pkg:pypi/botocore@1.34.69"
   },
   {
    "type": "library",
    "name": "s3transfer",
-   "version": "0.10.1"
+   "version": "0.10.1",
+   "purl": "pkg:pypi/s3transfer@0.10.1"
   },
   {
    "type": "library",
    "name": "python-dateutil",
-   "version": "2.9.0"
+   "version": "2.9.0",
+   "purl": "pkg:pypi/python-dateutil@2.9.0"
   },
   {
    "type": "library",
    "name": "six",
-   "version": "1.16.0"
+   "version": "1.16.0",
+   "purl": "pkg:pypi/six@1.16.0"
   },
   {
    "type": "library",
    "name": "pytz",
-   "version": "2024.1"
+   "version": "2024.1",
+   "purl": "pkg:pypi/pytz@2024.1"
   },
   {
    "type": "library",
    "name": "tzdata",
-   "version": "2024.1"
+   "version": "2024.1",
+   "purl": "pkg:pypi/tzdata@2024.1"
   },
   {
    "type": "library",
    "name": "cryptography",
-   "version": "42.0.5"
+   "version": "42.0.5",
+   "purl": "pkg:pypi/cryptography@42.0.5"
   },
   {
    "type": "library",
    "name": "cffi",
-   "version": "1.16.0"
+   "version": "1.16.0",
+   "purl": "pkg:pypi/cffi@1.16.0"
   },
   {
    "type": "library",
    "name": "pycparser",
-   "version": "2.21"
+   "version": "2.21",
+   "purl": "pkg:pypi/pycparser@2.21"
   },
   {
    "type": "library",
    "name": "pyjwt",
-   "version": "2.8.0"
+   "version": "2.8.0",
+   "purl": "pkg:pypi/pyjwt@2.8.0"
   },
   {
    "type": "library",
    "name": "bcrypt",
-   "version": "4.1.2"
+   "version": "4.1.2",
+   "purl": "pkg:pypi/bcrypt@4.1.2"
   },
   {
    "type": "library",
    "name": "passlib",
-   "version": "1.7.4"
+   "version": "1.7.4",
+   "purl": "pkg:pypi/passlib@1.7.4"
   },
   {
    "type": "library",
    "name": "gunicorn",
-   "version": "21.2.0"
+   "version": "21.2.0",
+   "purl": "pkg:pypi/gunicorn@21.2.0"
   },
   {
    "type": "library",
    "name": "gevent",
-   "version": "24.2.1"
+   "version": "24.2.1",
+   "purl": "pkg:pypi/gevent@24.2.1"
   },
   {
    "type": "library",
    "name": "greenlet",
-   "version": "3.0.3"
+   "version": "3.0.3",
+   "purl": "pkg:pypi/greenlet@3.0.3"
   },
   {
    "type": "library",
    "name": "lxml",
-   "version": "5.1.0"
+   "version": "5.1.0",
+   "purl": "pkg:pypi/lxml@5.1.0"
   },
   {
    "type": "library",
    "name": "beautifulsoup4",
-   "version": "4.12.3"
+   "version": "4.12.3",
+   "purl": "pkg:pypi/beautifulsoup4@4.12.3"
   },
   {
    "type": "library",
    "name": "soupsieve",
-   "version": "2.5"
+   "version": "2.5",
+   "purl": "pkg:pypi/soupsieve@2.5"
   },
   {
    "type": "library",
    "name": "pillow",
-   "version": "10.2.0"
+   "version": "10.2.0",
+   "purl": "pkg:pypi/pillow@10.2.0"
   },
   {
    "type": "library",
    "name": "openpyxl",
-   "version": "3.1.2"
+   "version": "3.1.2",
+   "purl": "pkg:pypi/openpyxl@3.1.2"
   },
   {
    "type": "library",
    "name": "react",
-   "version": "18.2.0"
+   "version": "18.2.0",
+   "purl": "pkg:pypi/react@18.2.0"
   },
   {
    "type": "library",
    "name": "react-dom",
-   "version": "18.2.0"
+   "version": "18.2.0",
+   "purl": "pkg:pypi/react-dom@18.2.0"
   },
   {
    "type": "library",
    "name": "vue",
-   "version": "3.4.21"
+   "version": "3.4.21",
+   "purl": "pkg:pypi/vue@3.4.21"
   },
   {
    "type": "library",
    "name": "pinia",
-   "version": "2.1.7"
+   "version": "2.1.7",
+   "purl": "pkg:pypi/pinia@2.1.7"
   },
   {
    "type": "library",
    "name": "vite",
-   "version": "5.2.6"
+   "version": "5.2.6",
+   "purl": "pkg:pypi/vite@5.2.6"
   },
   {
    "type": "library",
    "name": "typescript",
-   "version": "5.4.3"
+   "version": "5.4.3",
+   "purl": "pkg:pypi/typescript@5.4.3"
   },
   {
    "type": "library",
    "name": "eslint",
-   "version": "8.57.0"
+   "version": "8.57.0",
+   "purl": "pkg:pypi/eslint@8.57.0"
   },
   {
    "type": "library",
    "name": "prettier",
-   "version": "3.2.5"
+   "version": "3.2.5",
+   "purl": "pkg:pypi/prettier@3.2.5"
   },
   {
    "type": "library",
    "name": "axios",
-   "version": "1.6.8"
+   "version": "1.6.8",
+   "purl": "pkg:pypi/axios@1.6.8"
   },
   {
    "type": "library",
    "name": "lodash",
-   "version": "4.17.21"
+   "version": "4.17.21",
+   "purl": "pkg:pypi/lodash@4.17.21"
   },
   {
    "type": "library",
    "name": "moment",
-   "version": "2.30.1"
+   "version": "2.30.1",
+   "purl": "pkg:pypi/moment@2.30.1"
   },
   {
    "type": "library",
    "name": "dayjs",
-   "version": "1.11.10"
+   "version": "1.11.10",
+   "purl": "pkg:pypi/dayjs@1.11.10"
   },
   {
    "type": "library",
    "name": "express",
-   "version": "4.19.2"
+   "version": "4.19.2",
+   "purl": "pkg:pypi/express@4.19.2"
   },
   {
    "type": "library",
    "name": "body-parser",
-   "version": "1.20.2"
+   "version": "1.20.2",
+   "purl": "pkg:pypi/body-parser@1.20.2"
   },
   {
    "type": "library",
    "name": "cors",
-   "version": "2.8.5"
+   "version": "2.8.5",
+   "purl": "pkg:pypi/cors@2.8.5"
   },
   {
    "type": "library",
    "name": "helmet",
-   "version": "7.1.0"
+   "version": "7.1.0",
+   "purl": "pkg:pypi/helmet@7.1.0"
   },
   {
    "type": "library",
    "name": "jsonwebtoken",
-   "version": "9.0.2"
+   "version": "9.0.2",
+   "purl": "pkg:pypi/jsonwebtoken@9.0.2"
   },
   {
    "type": "library",
    "name": "bcryptjs",
-   "version": "2.4.3"
+   "version": "2.4.3",
+   "purl": "pkg:pypi/bcryptjs@2.4.3"
   },
   {
    "type": "library",
    "name": "mongoose",
-   "version": "8.2.3"
+   "version": "8.2.3",
+   "purl": "pkg:pypi/mongoose@8.2.3"
   },
   {
    "type": "library",
    "name": "sequelize",
-   "version": "6.37.1"
+   "version": "6.37.1",
+   "purl": "pkg:pypi/sequelize@6.37.1"
   },
   {
    "type": "library",
    "name": "pg",
-   "version": "8.11.3"
+   "version": "8.11.3",
+   "purl": "pkg:pypi/pg@8.11.3"
   },
   {
    "type": "library",
    "name": "mysql2",
-   "version": "3.9.2"
+   "version": "3.9.2",
+   "purl": "pkg:pypi/mysql2@3.9.2"
   },
   {
    "type": "library",
    "name": "socket.io",
-   "version": "4.7.5"
+   "version": "4.7.5",
+   "purl": "pkg:pypi/socket.io@4.7.5"
   },
   {
    "type": "library",
    "name": "ws",
-   "version": "8.16.0"
+   "version": "8.16.0",
+   "purl": "pkg:pypi/ws@8.16.0"
   },
   {
    "type": "library",
    "name": "webpack",
-   "version": "5.91.0"
+   "version": "5.91.0",
+   "purl": "pkg:pypi/webpack@5.91.0"
   },
   {
    "type": "library",
    "name": "babel-core",
-   "version": "7.24.3"
+   "version": "7.24.3",
+   "purl": "pkg:pypi/babel-core@7.24.3"
   },
   {
    "type": "library",
    "name": "rollup",
-   "version": "4.13.0"
+   "version": "4.13.0",
+   "purl": "pkg:pypi/rollup@4.13.0"
   },
   {
    "type": "library",
    "name": "esbuild",
-   "version": "0.20.2"
+   "version": "0.20.2",
+   "purl": "pkg:pypi/esbuild@0.20.2"
   },
   {
    "type": "library",
    "name": "tailwindcss",
-   "version": "3.4.1"
+   "version": "3.4.1",
+   "purl": "pkg:pypi/tailwindcss@3.4.1"
   },
   {
    "type": "library",
    "name": "postcss",
-   "version": "8.4.38"
+   "version": "8.4.38",
+   "purl": "pkg:pypi/postcss@8.4.38"
   },
   {
    "type": "library",
    "name": "autoprefixer",
-   "version": "10.4.19"
+   "version": "10.4.19",
+   "purl": "pkg:pypi/autoprefixer@10.4.19"
   },
   {
    "type": "library",
    "name": "jest",
-   "version": "29.7.0"
+   "version": "29.7.0",
+   "purl": "pkg:pypi/jest@29.7.0"
   },
   {
    "type": "library",
    "name": "vitest",
-   "version": "1.4.0"
+   "version": "1.4.0",
+   "purl": "pkg:pypi/vitest@1.4.0"
   },
   {
    "type": "library",
    "name": "playwright",
-   "version": "1.42.1"
+   "version": "1.42.1",
+   "purl": "pkg:pypi/playwright@1.42.1"
   },
   {
    "type": "library",
    "name": "cypress",
-   "version": "13.7.1"
+   "version": "13.7.1",
+   "purl": "pkg:pypi/cypress@13.7.1"
   },
   {
    "type": "library",
    "name": "chalk",
-   "version": "5.3.0"
+   "version": "5.3.0",
+   "purl": "pkg:pypi/chalk@5.3.0"
   },
   {
    "type": "library",
    "name": "commander",
-   "version": "12.0.0"
+   "version": "12.0.0",
+   "purl": "pkg:pypi/commander@12.0.0"
   },
   {
    "type": "library",
    "name": "yargs",
-   "version": "17.7.2"
+   "version": "17.7.2",
+   "purl": "pkg:pypi/yargs@17.7.2"
   },
   {
    "type": "library",
    "name": "dotenv",
-   "version": "16.4.5"
+   "version": "16.4.5",
+   "purl": "pkg:pypi/dotenv@16.4.5"
   },
   {
    "type": "library",
    "name": "spring-core",
-   "version": "6.1.5"
+   "version": "6.1.5",
+   "purl": "pkg:pypi/spring-core@6.1.5"
   },
   {
    "type": "library",
    "name": "spring-boot",
-   "version": "3.2.4"
+   "version": "3.2.4",
+   "purl": "pkg:pypi/spring-boot@3.2.4"
   },
   {
    "type": "library",
    "name": "spring-security",
-   "version": "6.2.3"
+   "version": "6.2.3",
+   "purl": "pkg:pypi/spring-security@6.2.3"
   },
   {
    "type": "library",
    "name": "hibernate-core",
-   "version": "6.4.4"
+   "version": "6.4.4",
+   "purl": "pkg:pypi/hibernate-core@6.4.4"
   },
   {
    "type": "library",
    "name": "jackson-databind",
-   "version": "2.17.0"
+   "version": "2.17.0",
+   "purl": "pkg:pypi/jackson-databind@2.17.0"
   },
   {
    "type": "library",
    "name": "guava",
-   "version": "33.1.0"
+   "version": "33.1.0",
+   "purl": "pkg:pypi/guava@33.1.0"
   },
   {
    "type": "library",
    "name": "commons-lang3",
-   "version": "3.14.0"
+   "version": "3.14.0",
+   "purl": "pkg:pypi/commons-lang3@3.14.0"
   },
   {
    "type": "library",
    "name": "commons-io",
-   "version": "2.15.1"
+   "version": "2.15.1",
+   "purl": "pkg:pypi/commons-io@2.15.1"
   },
   {
    "type": "library",
    "name": "slf4j-api",
-   "version": "2.0.12"
+   "version": "2.0.12",
+   "purl": "pkg:pypi/slf4j-api@2.0.12"
   },
   {
    "type": "library",
    "name": "logback-classic",
-   "version": "1.5.3"
+   "version": "1.5.3",
+   "purl": "pkg:pypi/logback-classic@1.5.3"
   },
   {
    "type": "library",
    "name": "junit-jupiter",
-   "version": "5.10.2"
+   "version": "5.10.2",
+   "purl": "pkg:pypi/junit-jupiter@5.10.2"
   },
   {
    "type": "library",
    "name": "mockito-core",
-   "version": "5.11.0"
+   "version": "5.11.0",
+   "purl": "pkg:pypi/mockito-core@5.11.0"
   },
   {
    "type": "library",
    "name": "netty-all",
-   "version": "4.1.108"
+   "version": "4.1.108",
+   "purl": "pkg:pypi/netty-all@4.1.108"
   },
   {
    "type": "library",
    "name": "okhttp",
-   "version": "4.12.0"
+   "version": "4.12.0",
+   "purl": "pkg:pypi/okhttp@4.12.0"
   },
   {
    "type": "library",
    "name": "gson",
-   "version": "2.10.1"
+   "version": "2.10.1",
+   "purl": "pkg:pypi/gson@2.10.1"
   },
   {
    "type": "library",
    "name": "protobuf-java",
-   "version": "3.25.3"
+   "version": "3.25.3",
+   "purl": "pkg:pypi/protobuf-java@3.25.3"
   },
   {
    "type": "library",
    "name": "grpc-java",
-   "version": "1.62.2"
+   "version": "1.62.2",
+   "purl": "pkg:pypi/grpc-java@1.62.2"
   },
   {
    "type": "library",
    "name": "kafka-clients",
-   "version": "3.7.0"
+   "version": "3.7.0",
+   "purl": "pkg:pypi/kafka-clients@3.7.0"
   },
   {
    "type": "library",
    "name": "zookeeper",
-   "version": "3.9.2"
+   "version": "3.9.2",
+   "purl": "pkg:pypi/zookeeper@3.9.2"
   },
   {
    "type": "library",
    "name": "snakeyaml",
-   "version": "2.2"
+   "version": "2.2",
+   "purl": "pkg:pypi/snakeyaml@2.2"
   },
   {
    "type": "library",
    "name": "httpclient5",
-   "version": "5.3.1"
+   "version": "5.3.1",
+   "purl": "pkg:pypi/httpclient5@5.3.1"
   },
   {
    "type": "library",
    "name": "tomcat-embed-core",
-   "version": "10.1.20"
+   "version": "10.1.20",
+   "purl": "pkg:pypi/tomcat-embed-core@10.1.20"
   },
   {
    "type": "library",
    "name": "jetty-server",
-   "version": "12.0.7"
+   "version": "12.0.7",
+   "purl": "pkg:pypi/jetty-server@12.0.7"
   },
   {
    "type": "library",
    "name": "micrometer-core",
-   "version": "1.12.4"
+   "version": "1.12.4",
+   "purl": "pkg:pypi/micrometer-core@1.12.4"
   },
   {
    "type": "library",
    "name": "golang.org/x/net",
-   "version": "0.22.0"
+   "version": "0.22.0",
+   "purl": "pkg:pypi/golang.org/x/net@0.22.0"
   },
   {
    "type": "library",
    "name": "golang.org/x/crypto",
-   "version": "0.21.0"
+   "version": "0.21.0",
+   "purl": "pkg:pypi/golang.org/x/crypto@0.21.0"
   },
   {
    "type": "library",
    "name": "gin",
-   "version": "1.9.1"
+   "version": "1.9.1",
+   "purl": "pkg:pypi/gin@1.9.1"
   },
   {
    "type": "library",
    "name": "cobra",
-   "version": "1.8.0"
+   "version": "1.8.0",
+   "purl": "pkg:pypi/cobra@1.8.0"
   },
   {
    "type": "library",
    "name": "viper",
-   "version": "1.18.2"
+   "version": "1.18.2",
+   "purl": "pkg:pypi/viper@1.18.2"
   },
   {
    "type": "library",
    "name": "zap",
-   "version": "1.27.0"
+   "version": "1.27.0",
+   "purl": "pkg:pypi/zap@1.27.0"
   },
   {
    "type": "library",
    "name": "grpc-go",
-   "version": "1.62.1"
+   "version": "1.62.1",
+   "purl": "pkg:pypi/grpc-go@1.62.1"
   },
   {
    "type": "library",
    "name": "serde",
-   "version": "1.0.197"
+   "version": "1.0.197",
+   "purl": "pkg:pypi/serde@1.0.197"
   },
   {
    "type": "library",
    "name": "tokio",
-   "version": "1.36.0"
+   "version": "1.36.0",
+   "purl": "pkg:pypi/tokio@1.36.0"
   },
   {
    "type": "library",
    "name": "hyper",
-   "version": "1.2.0"
+   "version": "1.2.0",
+   "purl": "pkg:pypi/hyper@1.2.0"
   },
   {
    "type": "library",
    "name": "reqwest",
-   "version": "0.12.2"
+   "version": "0.12.2",
+   "purl": "pkg:pypi/reqwest@0.12.2"
   },
   {
    "type": "library",
    "name": "clap",
-   "version": "4.5.4"
+   "version": "4.5.4",
+   "purl": "pkg:pypi/clap@4.5.4"
   },
   {
    "type": "library",
    "name": "rand",
-   "version": "0.8.5"
+   "version": "0.8.5",
+   "purl": "pkg:pypi/rand@0.8.5"
   },
   {
    "type": "library",
    "name": "regex",
-   "version": "1.10.4"
+   "version": "1.10.4",
+   "purl": "pkg:pypi/regex@1.10.4"
   },
   {
    "type": "library",
    "name": "openssl-sys",
-   "version": "0.9.101"
+   "version": "0.9.101",
+   "purl": "pkg:pypi/openssl-sys@0.9.101"
   },
   {
    "type": "library",
    "name": "curl",
-   "version": "8.6.0"
+   "version": "8.6.0",
+   "purl": "pkg:pypi/curl@8.6.0"
   },
   {
    "type": "library",
    "name": "openssl",
-   "version": "3.2.1"
+   "version": "3.2.1",
+   "purl": "pkg:pypi/openssl@3.2.1"
   },
   {
    "type": "library",
    "name": "zlib",
-   "version": "1.3.1"
+   "version": "1.3.1",
+   "purl": "pkg:pypi/zlib@1.3.1"
   },
   {
    "type": "library",
    "name": "libxml2",
-   "version": "2.12.6"
+   "version": "2.12.6",
+   "purl": "pkg:pypi/libxml2@2.12.6"
   },
   {
    "type": "library",
    "name": "sqlite",
-   "version": "3.45.2"
+   "version": "3.45.2",
+   "purl": "pkg:pypi/sqlite@3.45.2"
   },
   {
    "type": "library",
    "name": "bash",
-   "version": "5.2.26"
+   "version": "5.2.26",
+   "purl": "pkg:pypi/bash@5.2.26"
   },
   {
    "type": "library",
    "name": "coreutils",
-   "version": "9.4"
+   "version": "9.4",
+   "purl": "pkg:pypi/coreutils@9.4"
   },
   {
    "type": "library",
    "name": "git",
-   "version": "2.44.0"
+   "version": "2.44.0",
+   "purl": "pkg:pypi/git@2.44.0"
   },
   {
    "type": "library",
    "name": "docker-ce",
-   "version": "26.0.0"
+   "version": "26.0.0",
+   "purl": "pkg:pypi/docker-ce@26.0.0"
   },
   {
    "type": "library",
    "name": "containerd",
-   "version": "1.7.14"
+   "version": "1.7.14",
+   "purl": "pkg:pypi/containerd@1.7.14"
   },
   {
    "type": "library",
    "name": "runc",
-   "version": "1.1.12"
+   "version": "1.1.12",
+   "purl": "pkg:pypi/runc@1.1.12"
   },
   {
    "type": "library",
    "name": "kubernetes",
-   "version": "1.29.3"
+   "version": "1.29.3",
+   "purl": "pkg:pypi/kubernetes@1.29.3"
   },
   {
    "type": "library",
    "name": "helm",
-   "version": "3.14.3"
+   "version": "3.14.3",
+   "purl": "pkg:pypi/helm@3.14.3"
   },
   {
    "type": "library",
    "name": "terraform",
-   "version": "1.7.5"
+   "version": "1.7.5",
+   "purl": "pkg:pypi/terraform@1.7.5"
   },
   {
    "type": "library",
    "name": "ansible-core",
-   "version": "2.16.5"
+   "version": "2.16.5",
+   "purl": "pkg:pypi/ansible-core@2.16.5"
+  },
+  {
+   "type": "library",
+   "name": "spring-beans",
+   "version": "5.3.17",
+   "purl": "pkg:maven/org.springframework/spring-beans@5.3.17"
+  },
+  {
+   "type": "library",
+   "name": "struts2-core",
+   "version": "2.5.10",
+   "purl": "pkg:maven/org.apache.struts/struts2-core@2.5.10"
+  },
+  {
+   "type": "library",
+   "name": "activemq-client",
+   "version": "5.18.2",
+   "purl": "pkg:maven/org.apache.activemq/activemq-client@5.18.2"
+  },
+  {
+   "type": "library",
+   "name": "langflow",
+   "version": "1.0.0",
+   "purl": "pkg:pypi/langflow@1.0.0"
   }
  ]
 }

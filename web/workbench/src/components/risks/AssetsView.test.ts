@@ -21,6 +21,8 @@ import AssetsView from './AssetsView.vue'
 const asset = (id: number, name: string, over: Partial<Asset> = {}): Asset => ({
   id,
   kind: 'software',
+  purl: '',
+  outline: null,
   country: '',
   lat: null,
   lon: null,
@@ -29,6 +31,7 @@ const asset = (id: number, name: string, over: Partial<Asset> = {}): Asset => ({
   cpe: '',
   note: '',
   matched: { id: 'object:cpe:a:apache:activemq', label: 'Apache Activemq', how: 'identifier' },
+  also_matched: [],
   not_watched: null,
   ...over,
 })
@@ -56,6 +59,7 @@ const finding = (over: Partial<Finding> = {}): Finding => ({
   conditions_vary: false,
   truncated: false,
   distance_km: null,
+  inside_outline: null,
   country_named: null,
   watch_km: null,
   worked_out: '',
@@ -267,6 +271,83 @@ describe('AssetsView', () => {
       lat: null,
       lon: null,
     })
+  })
+
+  it('watches a whole country as an area, by its name alone when no other is given', async () => {
+    const view = await open()
+    await view.get('[data-testid="asset-kind-area"]').setValue(true)
+    expect(view.find('[data-testid="asset-lat"]').exists()).toBe(false)
+    expect(view.find('[data-testid="asset-version"]').exists()).toBe(false)
+    expect(view.get('[data-testid="asset-add"]').attributes('disabled')).toBeDefined()
+    await view.get('[data-testid="asset-area-country"]').setValue('Netherlands')
+    api.addAsset.mockResolvedValue({ id: 5 })
+    await view.get('[data-testid="asset-form"]').trigger('submit')
+    await flushPromises()
+    expect(api.addAsset).toHaveBeenLastCalledWith({ kind: 'area', name: 'Netherlands', note: '', country: 'Netherlands' })
+    const netherlands = { id: 'object:iso3166:NLD', label: 'Netherlands', how: 'identifier' as const }
+    const storm = finding({
+      id: '5|s',
+      asset: { id: 5, name: 'Netherlands', version: '' },
+      matched: netherlands,
+      subject: { ...finding().subject, id: 's', label: 'Storm over Utrecht', number: null },
+      level: 'point_in_area',
+      fixed_in: [],
+      stated_versions: [],
+      more_versions: 0,
+      inside_outline: true,
+      country_named: false,
+      worked_out: 'whether the point lies inside the outline of the country',
+    })
+    api.fetchFindings.mockResolvedValue(
+      state({
+        assets: [
+          asset(5, 'Netherlands', { kind: 'area', version: '', country: 'NLD', outline: true, matched: netherlands }),
+          asset(6, 'The Rock', { kind: 'area', version: '', country: 'GIB', outline: false, matched: { ...netherlands, label: 'Gibraltar' } }),
+        ],
+        findings: [storm, { ...storm, id: '5|f', level: 'in_named_country', inside_outline: null, country_named: true }],
+      }),
+    )
+    const shown = await open()
+    expect(shown.get('[data-testid="asset-place-5"]').text()).toBe(
+      'A whole country: watched by its name and by points inside its outline.',
+    )
+    expect(shown.get('[data-testid="asset-place-6"]').text()).toBe(
+      'A whole country: watched by its name only. No outline of it is kept here.',
+    )
+    const inside = shown.get('[data-testid="findings-point_in_area"]')
+    expect(inside.text()).toContain('A point inside an area you watch (1)')
+    expect(inside.get('[data-testid="finding-reach"]').text()).toBe(
+      'The point its source gives lies inside the outline of the country (worked out here, by a coarse outline). Its source names no country.',
+    )
+    expect(shown.get('[data-testid="findings-in_named_country"] [data-testid="finding-reach"]').text()).toBe(
+      'Its source names the country.',
+    )
+  })
+
+  it('says of a package that the source lists its very version', async () => {
+    api.fetchFindings.mockResolvedValue(
+      state({
+        findings: [
+          finding({
+            stated_versions: [{ exact: '5.2.19.RELEASE', listed: 'yes' }, { to_excluding: '5.2.20.RELEASE' }],
+            more_versions: 0,
+          }),
+        ],
+      }),
+    )
+    const view = await open()
+    expect(view.get('[data-testid="findings-affected_by_version"]').text()).toContain(
+      'stated as affected: 5.2.19.RELEASE, which the source lists itself; before 5.2.20.RELEASE',
+    )
+    expect((view.get('[data-testid="asset-cpe"]').element as HTMLInputElement).placeholder).toContain('pkg:type/name')
+    // An asset held against two catalogues says so: its product, and its package beside it.
+    api.fetchFindings.mockResolvedValue(
+      state({ assets: [asset(1, 'Log4j', { also_matched: ['org.apache.logging.log4j:log4j-core (Maven)'] })] }),
+    )
+    const both = await open()
+    expect(both.get('[data-testid="asset-1"]').text()).toContain(
+      'Watched as Apache Activemq (by its identifier), and as org.apache.logging.log4j:log4j-core (Maven)',
+    )
   })
 
   it('refuses coordinates that are not numbers, and does not record the place without them', async () => {

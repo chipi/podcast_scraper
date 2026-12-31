@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter(tags=["assets"])
@@ -24,10 +24,11 @@ _MAX_FILE = 5_000_000
 class AssetIn(BaseModel):
     """An asset as a person gives it."""
 
-    kind: Literal["software", "site"] = "software"
+    kind: Literal["software", "site", "area"] = "software"
     name: str = Field(min_length=1, max_length=300)
     version: str = Field(default="", max_length=300)
     cpe: str = Field(default="", max_length=300)
+    purl: str = Field(default="", max_length=300)
     note: str = Field(default="", max_length=300)
     # Of a place: its country by name or ISO 3166 code, and where it is when that is known.
     country: str = Field(default="", max_length=100)
@@ -101,11 +102,14 @@ class AssetOut(BaseModel):
     name: str
     version: str
     cpe: str
+    purl: str
     note: str
+    outline: Optional[bool] = None
     country: str
     lat: Optional[float] = None
     lon: Optional[float] = None
     matched: Optional[Matched] = None
+    also_matched: list[str] = []
     not_watched: Optional[str] = None
 
 
@@ -143,12 +147,15 @@ class Finding(BaseModel):
         "versions_not_stated",
         "check_by_hand",
         "near_stated_point",
+        "point_in_area",
         "in_named_country",
     ]
     # Of a place: the kilometres to the point the event's source gives (worked out here, never
     # stated), whether the source names the place's country, and the distance within which a
     # point counts as near.
     distance_km: Optional[int] = None
+    # Of an area: whether the point the event's source gives lies inside the country's outline.
+    inside_outline: Optional[bool] = None
     country_named: Optional[bool] = None
     watch_km: Optional[int] = None
     worked_out: str = ""
@@ -318,6 +325,51 @@ def list_findings() -> dict[str, Any]:
 
     with rw_engine().connect() as app, read_connection(corpus_ro_engine()) as corpus:
         return findings.findings(app, corpus)
+
+
+class OnMap(BaseModel):
+    """An event whose source gives a point, for a map."""
+
+    id: str
+    label: str
+    entity_type: str
+    known_on: str
+    lat: float
+    lon: float
+    # Its source says it no longer matters.
+    over: bool
+
+
+class MapOut(BaseModel):
+    """What a map of the inventory is drawn from, beside the findings: every event that gives a
+    point, and the distance within which a point counts as near a place."""
+
+    events: list[OnMap]
+    watch_km: int
+
+
+@router.get("/assets/map", response_model=MapOut)
+def asset_map() -> dict[str, Any]:
+    """The events that give a point, for the map of the inventory."""
+    from podcast_scraper.assets import findings
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+    with read_connection(corpus_ro_engine()) as corpus:
+        return findings.on_map(corpus)
+
+
+@router.get("/assets/outlines", response_class=Response)
+def country_outlines() -> Response:
+    """The outlines of countries that the platform ships, for a map drawn here: no map service
+    is asked, so nobody learns which part of the world is looked at. The file as it is: the
+    same for everybody, so a browser may keep it for a day."""
+    from podcast_scraper import outlines
+
+    return Response(
+        content=outlines.document(),
+        media_type="application/json",
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
 
 
 @router.put("/assets/findings/status", response_model=dict[str, Optional[str]])
