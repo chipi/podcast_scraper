@@ -429,6 +429,8 @@ def _storyline(root: Path, ident: str, with_art: bool = True) -> OgCardModel | N
 
     if not groupings.available():
         return None  # no storylines installed: a topic card under a "Storyline" kicker would lie
+    if ident.startswith("thc:"):
+        return _storyline_by_id(root, ident, with_art)
     card = build_topic_card(
         root, ident, news=True, viewer=_VIEWER
     )  # an OG card has no listener (RFC-139)
@@ -446,6 +448,35 @@ def _storyline(root: Path, ident: str, with_art: bool = True) -> OgCardModel | N
         gallery=_show_tiles(root, card) if (with_art and spark is None) else (),
         kicker="Storyline",
         title=card.storyline_label or card.label,
+        blurb=_clip(" · ".join(members), _MAX_BLURB),
+        byline="Topics discussed together",
+        stats=stats,
+        hot=hot,
+        sparkline=spark,
+        trend_multiplier=mult,
+        accent=accent_for_kind("storyline"),
+    )
+
+
+def _storyline_by_id(root: Path, ident: str, with_art: bool) -> OgCardModel | None:
+    """A storyline shared by its own ``thc:`` id (CRFC-009): the storyline card, which reads an
+    episodes build's storyline from its own row, so one that no topic maps to and that has no
+    anchor still renders. The same layout as the topic-id form."""
+    from podcast_scraper.server.relational_view import build_storyline_card
+
+    card = build_storyline_card(root, ident, news=True, viewer=_VIEWER)
+    if card is None:
+        return None
+    members = [m.label for m in (card.member_topics or []) if m.label]
+    n_topics = len(members)
+    stats = f"{n_topics} {'topic' if n_topics == 1 else 'topics'}"
+    if card.episode_count:
+        stats += f" · {_eps(card.episode_count)}"
+    hot, spark, mult = _trend(root, "storyline", card.id)
+    return OgCardModel(
+        gallery=_show_tiles(root, card) if (with_art and spark is None) else (),
+        kicker="Storyline",
+        title=card.label,
         blurb=_clip(" · ".join(members), _MAX_BLURB),
         byline="Topics discussed together",
         stats=stats,
