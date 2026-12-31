@@ -221,7 +221,7 @@ admission. It is not trust: how reliable a source is, and how credible one state
 | --- | --- | --- | --- |
 | **Self-report** | an organisation's own document | claims whose **subject** is that organisation or what it provides; the object may be anybody | a company's report: what it depends on; a vendor: which of its versions are not affected |
 | **Designated curator** | a catalogue that a vertical names for given relationship types | what it publishes, within its scope | ATT&CK for *attributed to* and *uses*; CISA's list for known exploitation |
-| **Own records** | the installation | claims about itself: what it runs, whom it buys from | an asset list; a software bill of materials |
+| **Own records** | whoever runs the platform | claims about what they care about: what they run, whom they buy from, what the organisations they follow are known to use. A short list of their own, not a catalogue | an asset list; a software bill of materials; a watchlist |
 | **Attestation** | a named person, citing evidence | a claim no catalogue holds, as *reported* until confirmed | "the canal is blocked", from the authority's notice |
 | none | news, podcasts, a third party's report | nothing about the world; only what their own metadata says of the document | |
 
@@ -302,6 +302,10 @@ times in 10. The closed question was right 23 times in 26 on yearly reports, whi
 
 **It starts** with the core ontology, each covered vertical's module, the source mappings, and the catalogues
 loaded through them, before any document is read. Which verticals an installation runs is a setting.
+
+**It is never complete, and is not meant to be.** A vertical is entered with its module and its sources, and each
+one entered adds types, sources and assertions. Nobody loads the world: an installation holds the verticals it
+covers and, of dependence, what its user cares about.
 
 **It grows** by a new release of a catalogue; by the installation's own records; by an accepted assertion from an
 authoritative document; by an attestation; and by a person's decision. Content adds mentions and entities that
