@@ -44,6 +44,8 @@ LEVELS = ("dependent", "provider", "kind")
 MAX_LISTED = 200
 #: The most documents an event's page names; the count says how many there are.
 MAX_DOCUMENTED = 10
+#: The most items that name an entity of the page which the page lists.
+MAX_MENTIONS = 10
 
 
 def _events() -> frozenset[str]:
@@ -378,6 +380,7 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
                 best[(need.who_id, need.thing)] = row
     core = types.entity_types[me["entity_type"]].core
     day, day_of = _when(me["props"], (r.props for r in rows))
+    how, behind = _how(read, head)
     return {
         "id": me["id"],
         "label": me["label"],
@@ -403,14 +406,49 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
         "at_risk": sorted(
             best.values(), key=lambda x: (LEVELS.index(x["level"]), x["who"].lower(), x["named"])
         ),
-        **_how(read, head),
+        **how,
+        "mentioned": _mentioned(
+            conn, {head: me["label"], **{i: on[i].label for i in on}, **behind}, viewer
+        ),
     }
 
 
-def _how(read: _Read, pk: int) -> dict[str, Any]:
+def _mentioned(conn: Connection, on_page: Mapping[int, str], viewer: Viewer) -> dict[str, Any]:
+    """The served items whose text names an entity of the page, the newest first. By the name
+    alone: a text's entity and a catalogue's are not joined, so each row says whose name it is.
+    What the viewer may not be served is not there."""
+    from podcast_scraper.db import intents
+
+    found: dict[int, dict[str, Any]] = {}
+    for head, written in knowledge.named_in_texts(conn, sorted(on_page)).items():
+        for natural_id in written:
+            items = intents.entity_items(conn, natural_id, limit=MAX_MENTIONS + 1, viewer=viewer)
+            for item in items:
+                row = found.setdefault(
+                    int(item["item_id"]),
+                    {
+                        "slug": item["slug"],
+                        "title": item["title"],
+                        "content_type": item["content_type"],
+                        "published": (
+                            item["published_at"].date().isoformat() if item["published_at"] else ""
+                        ),
+                        "names": [],
+                    },
+                )
+                if on_page[head] not in row["names"]:
+                    row["names"].append(on_page[head])
+    rows = sorted(found.values(), key=lambda r: (r["published"], r["title"] or ""), reverse=True)
+    for row in rows:
+        row["names"].sort()
+    return {"count": len(rows), "items": rows[:MAX_MENTIONS], "more": len(rows) > MAX_MENTIONS}
+
+
+def _how(read: _Read, pk: int) -> tuple[dict[str, Any], dict[int, str]]:
     """Three plain queries over what its sources state, by the core parent of each relationship
     type: who is said to be behind it; what it was done with, by entity type, and what works
-    against most of that; and the documents that are about it, the newest first."""
+    against most of that; and the documents that are about it, the newest first. With them,
+    those said to be behind it by id, for what else the page reads of them."""
     types = registry()
     by = {r.to_id: r for r in read.current(types.of_core("attributed_to"), from_ids=[pk])}
     ways = {r.to_id for r in read.current(types.of_core("uses"), from_ids=[pk])}
@@ -439,7 +477,7 @@ def _how(read: _Read, pk: int) -> dict[str, Any]:
             out += [source for source in one.sources if source not in out]
         return out
 
-    return {
+    answers = {
         "by": sorted({known[i].label for i in by if i in known}),
         "behind": sorted(
             (
@@ -480,3 +518,4 @@ def _how(read: _Read, pk: int) -> dict[str, Any]:
             ],
         },
     }
+    return answers, {i: known[i].label for i in by if i in known}

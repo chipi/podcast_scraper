@@ -384,6 +384,21 @@ onMounted(() => {
           </ul>
         </section>
 
+        <section v-if="attack.mentioned.count" aria-labelledby="risk-named" data-testid="attack-mentioned">
+          <h3 id="risk-named" class="font-semibold text-surface-foreground">
+            Named in what we hold ({{ attack.mentioned.count }}{{ attack.mentioned.more ? ' or more' : '' }})
+          </h3>
+          <ul class="ml-4 list-disc">
+            <li v-for="m in attack.mentioned.items" :key="m.slug">
+              {{ m.title }}
+              <span class="text-xs text-muted">
+                <template v-if="m.published"> · {{ m.published }}</template> · names {{ m.names.join(', ') }}</span
+              >
+            </li>
+          </ul>
+          <p class="text-xs text-muted">By the name alone. Nothing joins a text’s entity to a catalogue’s.</p>
+        </section>
+
         <footer class="text-xs text-muted" data-testid="attack-sources">
           <p>According to {{ said(attack.sources) }}.</p>
           <p v-if="attack.same.length">

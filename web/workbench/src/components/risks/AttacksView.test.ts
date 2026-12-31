@@ -92,6 +92,19 @@ const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
   by: ['Gang'],
   behind: [{ id: 'object:test:gang', label: 'Gang', entity_type: 'security.group', sources: CATALOGUE }],
   ways: 11,
+  mentioned: {
+    count: 11,
+    more: true,
+    items: [
+      {
+        slug: 'ep-1',
+        title: 'The week in attacks',
+        content_type: 'podcast_episode',
+        published: '2024-05-02',
+        names: ['Gang', 'Sun Orion'],
+      },
+    ],
+  },
   documented: {
     count: 12,
     documents: [
@@ -179,6 +192,10 @@ describe('AttacksView (RFC-151)', () => {
     expect(view.get('[data-testid="attack-sources"]').text()).toBe(
       'According to Catalogue, version 7 (2026-12-30).',
     )
+    const named = view.get('[data-testid="attack-mentioned"]').text()
+    expect(named).toContain('Named in what we hold (11 or more)')
+    for (const part of ['The week in attacks', '· 2024-05-02', '· names Gang, Sun Orion']) expect(named).toContain(part)
+    expect(named).toContain('By the name alone')
   })
 
   it('reads a condition as something entities have, and says when catalogues are joined', async () => {

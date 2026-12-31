@@ -80,6 +80,12 @@ export interface Attack {
   /** How many ways of doing it its sources name. */
   ways: number
   measures: { id: string; label: string; against: number; sources: Stated[] }[]
+  /** The served items whose text names an entity of the page, by the name alone. */
+  mentioned: {
+    count: number
+    more: boolean
+    items: { slug: string; title: string; content_type: string; published: string; names: string[] }[]
+  }
   documented: {
     count: number
     documents: {

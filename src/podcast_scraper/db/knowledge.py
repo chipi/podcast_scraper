@@ -229,6 +229,48 @@ def possibly(conn: Connection, natural_id: str) -> list[dict[str, Any]]:
     ]
 
 
+def named_in_texts(conn: Connection, heads: Sequence[int]) -> dict[int, list[str]]:
+    """For each of ``heads``, the entities found in texts that go by exactly a name of it, or of
+    one it is one with, and whose type fits: :func:`possibly` the other way round. By the name
+    alone: nothing joins the two, and whoever shows it says so."""
+    wholes = _wholes(conn, heads)
+    head_of = {m: head for head in heads for m in wholes.get(head, (head,))}
+    if not head_of:
+        return {}
+    t, d = dataset_entities, datasets
+    rows = conn.execute(
+        select(t.c.entity_id, t.c.entity_type, t.c.label, t.c.props["aliases"].label("aliases"))
+        .join(d, d.c.dataset_pk == t.c.dataset_pk)
+        .where(t.c.until_ordinal.is_(None), _shown(d), t.c.entity_id.in_(sorted(head_of)))
+    )
+    types = registry().entity_types
+    names: dict[str, set[tuple[int, str]]] = {}
+    for row in rows:
+        core = types[row.entity_type].core if row.entity_type in types else ""
+        called = [row.label, *(row.aliases if isinstance(row.aliases, list) else [])]
+        for name in {" ".join(str(n).split()).lower() for n in called}:
+            if len(name) >= 3:
+                names.setdefault(name, set()).add((head_of[int(row.entity_id)], core))
+    if not names:
+        return {}
+    stated = fk_free(dataset_entities).alias("stated")
+    written = conn.execute(
+        select(entities.c.natural_id, entities.c.type, entities.c.normalized_label)
+        .where(
+            entities.c.type.in_(sorted(TEXT_MAY_BE)),
+            entities.c.normalized_label.in_(sorted(names)),
+            ~exists().where(stated.c.entity_id == entities.c.entity_id),
+        )
+        .order_by(entities.c.natural_id)
+    )
+    out: dict[int, list[str]] = {}
+    for text in written:
+        for head, core in sorted(names[text.normalized_label]):
+            if core in TEXT_MAY_BE[text.type]:
+                out.setdefault(head, []).append(str(text.natural_id))
+    return out
+
+
 def numbered(conn: Connection, scheme: str, value: str) -> Optional[dict[str, Any]]:
     """The thing that a shown dataset states now under this public number, with the dataset's
     title, licence and credit line; None when there is none."""

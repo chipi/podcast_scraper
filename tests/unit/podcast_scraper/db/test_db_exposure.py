@@ -5,17 +5,21 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import replace
+from datetime import datetime, timezone
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, insert
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import exposure, knowledge_assess, knowledge_same as same
+from podcast_scraper.db.corpus_entities import entity_row
+from podcast_scraper.db.schema import entities
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.knowledge_data import Relationship
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_graph import Corpus
 from tests.unit.podcast_scraper.db.test_db_knowledge import _load, _release, _show, _thing, SPEC
 
 pytestmark = pytest.mark.unit
@@ -331,3 +335,51 @@ def test_an_event_of_which_nothing_is_said_to_be_affected_is_still_listed(
     camp = exposure.attack(world, "object:test:camp", **ADMIN)
     assert (camp["known_on"], camp["known_as"]) == ("2020-12", "known since")
     assert [b["label"] for b in got["behind"]] == ["Gang"]
+
+
+def test_an_event_names_the_served_items_whose_text_names_what_is_on_its_page(
+    world: Connection,
+) -> None:
+    """By the name alone, and only where the type fits: the group, the product, the event."""
+    corpus = Corpus(world)
+    for natural_id, label in (
+        ("org:gang", "GANG"),
+        ("object:sun-orion", "Sun Orion"),
+        # A topic is no entity, and an organisation is no campaign: neither is taken for one.
+        ("topic:gang", "Gang"),
+        ("org:big-one", "Big One"),
+    ):
+        made = insert(entities).values(**entity_row(natural_id, label))
+        corpus.e[natural_id] = world.execute(made.returning(entities.c.entity_id)).scalar_one()
+    new, _ = corpus.item("m-new", datetime(2024, 5, 2, tzinfo=timezone.utc))
+    old, _ = corpus.item("m-old", datetime(2023, 1, 1, tzinfo=timezone.utc))
+    hidden, _ = corpus.item("m-hidden", datetime(2025, 1, 1, tzinfo=timezone.utc), served=0)
+    for item, natural_id in (
+        (new, "org:gang"),
+        (new, "object:sun-orion"),
+        (old, "object:sun-orion"),
+        (old, "org:big-one"),
+        (old, "topic:gang"),
+        (hidden, "org:gang"),
+    ):
+        corpus.mention(item, natural_id)
+    got = exposure.attack(world, "object:test:camp", **ADMIN)["mentioned"]
+    assert (got["count"], got["more"]) == (2, False)
+    assert got["items"] == [
+        {
+            "slug": "slug-m-new",
+            "title": "Episode m-new",
+            "content_type": "podcast_episode",
+            "published": "2024-05-02",
+            "names": ["Gang", "Sun Orion"],
+        },
+        {
+            "slug": "slug-m-old",
+            "title": "Episode m-old",
+            "content_type": "podcast_episode",
+            "published": "2023-01-01",
+            "names": ["Sun Orion"],
+        },
+    ]
+    # Ruby is on the other weakness's page, and nothing names it.
+    assert exposure.attack(world, "object:test:w2", **ADMIN)["mentioned"]["count"] == 0
