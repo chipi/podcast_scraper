@@ -37,6 +37,24 @@ Not covered by this page: changes to modules an extension imports beyond the two
 
 Dates are the commit dates on `main`.
 
+### 2026-12-31
+
+- A podcast episode or run can be rolled back by an operator, and the item's row then says so:
+  `content_items.rolled_back` (corpus revision `corpus_0050_item_rollbacks`), which joins the rule
+  `served` follows: served only when the item is not unusable, not withheld, not rolled back and its
+  text is kept. A read that applies `served` (`graph._served`, the rule every platform reader uses)
+  needs no change. Code that restates the rule in SQL, or computes `served` itself, must add `NOT
+  rolled_back`: the database refuses a row whose `served` disagrees. A writer of items computes
+  `served` with the stored `rolled_back` and never writes it
+  (`corpus_rows.served_from(..., rolled_back=...)`); a re-sync or a re-import of the item's files
+  keeps the rollback. A stored list of item ids that a build wrote (a cluster member's
+  `episode_ids`, a canonical insight's counts) can name a rolled-back item until the next build: the
+  platform's reads drop it at read time, and so should yours.
+- The search index is not rebuilt by a rollback: an incremental index job queued by it withdraws the
+  item's rows, and a hit of an item that is not served is dropped when the page is read. MCP's
+  `top_people` and `corpus_trending` (stored builds) stay stale until the nightly, and Player's
+  related-episodes cache is Player's to key on the catalog token, which the rollback moves.
+
 ### 2026-12-30
 
 - **Removed from `podcast_scraper.read_hooks`:** the `ReadHooks.bridge_node_episodes` field, the
