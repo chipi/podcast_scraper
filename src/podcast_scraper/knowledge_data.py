@@ -74,7 +74,7 @@ class Entity:
 
     key: str
     scheme: str
-    kind: str
+    entity_type: str
     label: str
     props: Mapping[str, Any] = field(default_factory=dict)
     #: The public numbers it goes by, as ``(scheme, value)``. A retired thing gives none.

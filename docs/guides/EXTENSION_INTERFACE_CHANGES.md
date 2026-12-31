@@ -41,7 +41,7 @@ Dates are the commit dates on `main`.
 
 - **An extension can declare kinds of things and links, and readers of datasets**
   ([RFC-148](../rfc/RFC-148-typed-things-and-stored-links.md)). Three new fields on `Extension`, all
-  empty by default: `thing_types`, `link_types` and `dataset_readers`. Each kind and link type is
+  empty by default: `entity_types`, `relationship_types` and `dataset_readers`. Each kind and link type is
   named with the extension's prefix (`security.technique`); an incomplete declaration, or a name
   declared twice, stops the registry with its name. `podcast_scraper.security_knowledge` is an example.
   The corpus schema gains seven tables and `entities.kind` (`db upgrade`). A dataset shows nothing

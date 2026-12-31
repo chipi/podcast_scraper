@@ -55,7 +55,7 @@ class Member:
 
     id: str
     datasets: tuple[str, ...]
-    kind: str
+    entity_type: str
     label: str
     names: tuple[str, ...] = ()
     #: The public numbers it goes by, as ``(scheme, value)``.
@@ -66,7 +66,7 @@ class Member:
 
     def __post_init__(self) -> None:
         if not self.family:
-            object.__setattr__(self, "family", self.kind)
+            object.__setattr__(self, "family", self.entity_type)
 
     def beside(self, other: "Member") -> Optional[str]:
         """A dataset that states both, or None: two things of one dataset are two things."""
@@ -361,7 +361,7 @@ def evidence(
         stated = sorted({d for i in ids for d in by_id[i].datasets})
         entry: dict[str, object] = {
             "scope": "object",
-            "kind": by_id[min(ids)].family,
+            "entity_type": by_id[min(ids)].family,
             "ids": sorted(ids),
             "source": _SOURCES[rule],
             "releases": {d: releases[d] for d in stated if d in releases},

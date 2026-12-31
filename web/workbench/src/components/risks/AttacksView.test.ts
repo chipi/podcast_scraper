@@ -29,7 +29,7 @@ vi.mock('../facts/FactsView.vue', () => ({ default: { template: '<p data-testid=
 const row = (id: string, over: Partial<AttackRow> = {}): AttackRow => ({
   id,
   label: `Attack ${id}`,
-  kind: 'security.campaign',
+  entity_type: 'security.campaign',
   number: 'C1',
   known_on: '2020-12',
   struck: ['Orion'],
@@ -50,7 +50,7 @@ const risk = (who: string, over: Partial<AtRisk> = {}): AtRisk => ({
 const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
   id,
   label: `Attack ${id}`,
-  kind: 'security.campaign',
+  entity_type: 'security.campaign',
   props: {
     description: 'It happened.',
     action: 'Update it.',
@@ -67,8 +67,8 @@ const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
   ],
   by: ['Gang'],
   used: [
-    { kind: 'Malware', names: ['Worm'] },
-    { kind: 'Techniques', names: Array.from({ length: 10 }, (_, i) => `Way ${i}`) },
+    { label: 'Malware', names: ['Worm'] },
+    { label: 'Techniques', names: Array.from({ length: 10 }, (_, i) => `Way ${i}`) },
   ],
   measures: [{ label: 'Train people', against: 3 }],
   ...over,
@@ -88,7 +88,7 @@ describe('AttacksView (RFC-151)', () => {
     vi.resetAllMocks()
     setActivePinia(createPinia())
     list.mockResolvedValue({ total: 2, attacks: [row('a'), row('b')] })
-    vi.mocked(fetchKnowledgeTypes).mockResolvedValue({ kinds: [], links: [] })
+    vi.mocked(fetchKnowledgeTypes).mockResolvedValue({ entity_types: [], relationship_types: [] })
     vi.mocked(fetchKnowledgeDatasets).mockResolvedValue({ datasets: [] })
     one.mockImplementation(async (id) => detail(id))
   })

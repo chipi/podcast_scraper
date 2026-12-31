@@ -90,7 +90,7 @@ def _state(conn: Connection, entity_id: int) -> None:  # noqa: F811
             external_key="k",
             first_ordinal=1,
             entity_id=entity_id,
-            kind="product",
+            entity_type="product",
             label="Hidden",
         )
     )

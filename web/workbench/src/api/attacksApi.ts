@@ -7,7 +7,7 @@ export type RiskLevel = 'product' | 'maker' | 'kind'
 export interface AttackRow {
   id: string
   label: string
-  kind: string
+  entity_type: string
   number: string | null
   known_on: string
   struck: string[]
@@ -36,7 +36,7 @@ export interface AtRisk {
 export interface Attack {
   id: string
   label: string
-  kind: string
+  entity_type: string
   props: Record<string, unknown>
   sources: KnowledgeSource[]
   known_on: string
@@ -44,7 +44,7 @@ export interface Attack {
   at_risk: AtRisk[]
   by: string[]
   /** What it was done with, by kind of thing as the kinds are declared. */
-  used: { kind: string; names: string[] }[]
+  used: { label: string; names: string[] }[]
   measures: { label: string; against: number }[]
 }
 

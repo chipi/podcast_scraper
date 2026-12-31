@@ -209,8 +209,8 @@ marks the result disputed. A relationship type that allows only one object at a 
 makes a contradiction detectable. A relationship among more than two entities (a shipment; a restriction on goods
 to a destination) is an entity with role relationships, not a claim with many qualifiers.
 
-`links` and `link_releases` of RFC-148 already have this shape for datasets: the first is the claim, the second one
-kind of assertion. The design extends them; it does not replace them.
+The tables `claims` and `assertions` already have this shape for datasets: the first is the claim, the second one
+source's statement of it. The design extends them; it does not replace them.
 
 ## Authority: who may assert what
 
@@ -517,7 +517,7 @@ step that rests on an identity join or a disputed assertion says so.
 
 | This design | Built today |
 | --- | --- |
-| the names of this page | thing, kind and link in code, tables, Studio and RFC-148 to RFC-152 |
+| the names of this page | in code, tables, the API and Studio. RFC-148 to RFC-152 still say thing, kind and link |
 | a registry of types with definitions | built. No version, no attributes, no parent type; 18 of its 22 relationship types accept any type at either end |
 | core relationship types | in part: a relationship type declares a role (depends, makes, kind of, done by, done with, counters, strikes) that name-free code reads |
 | core entity types; Condition; individuals and kinds | not built: a vulnerability, a shortage and a rule are declared as events |

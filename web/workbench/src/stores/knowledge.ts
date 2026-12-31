@@ -74,12 +74,12 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   async function hydrate(): Promise<void> {
     try {
       const [types, held] = await Promise.all([fetchKnowledgeTypes(), fetchKnowledgeDatasets()])
-      kinds.value = Object.fromEntries(types.kinds.map((k) => [k.name, k]))
-      linkTypes.value = Object.fromEntries(types.links.map((l) => [l.name, l]))
-      for (const l of types.links) {
+      kinds.value = Object.fromEntries(types.entity_types.map((k) => [k.name, k]))
+      linkTypes.value = Object.fromEntries(types.relationship_types.map((l) => [l.name, l]))
+      for (const l of types.relationship_types) {
         LINK_LAYOUT[canonicalArtifactEdgeType(l.name)] = { length: 170, elasticity: 60 }
       }
-      learnKinds(types.kinds)
+      learnKinds(types.entity_types)
       datasets.value = held.datasets
     } catch {
       datasets.value = []
@@ -191,7 +191,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     if (nodes.value.size === 0) return null
     const drawnNodes = [...nodes.value.values()].map((n) => ({
       id: n.id,
-      type: n.kind,
+      type: n.entity_type,
       // The panel section reads the rest from here, so the generic text and rows do not repeat it.
       properties: { name: n.label, label: n.label },
     }))

@@ -122,7 +122,7 @@ def test_a_bundle_becomes_things_and_links() -> None:
     release = security.read_stix(_bundle(TECHNIQUE, MALWARE, _uses()))
     technique, malware = release.entities
     assert technique.natural_id == "object:stix:attack-pattern--1"
-    assert (technique.kind, technique.label) == ("security.technique", "Phishing")
+    assert (technique.entity_type, technique.label) == ("security.technique", "Phishing")
     assert technique.identifiers == (("mitre-attack", "T1566"),)
     assert technique.props["description"] == "By mail."
     assert malware.props["aliases"] == ["Crawly"]
@@ -189,7 +189,7 @@ def test_the_exploited_list_ties_a_weakness_to_its_product() -> None:
     )
     release = security.read_kev(raw.encode())
     product, weakness = release.entities
-    assert (product.kind, product.label) == ("product", "Progress MOVEit Transfer")
+    assert (product.entity_type, product.label) == ("product", "Progress MOVEit Transfer")
     assert weakness.identifiers == (("cve", "CVE-2023-34362"),)
     assert [(k.from_key, k.type, k.to_key) for k in release.relationships] == [
         ("CVE-2023-34362", "security.weakness_in", "progress|moveit transfer")

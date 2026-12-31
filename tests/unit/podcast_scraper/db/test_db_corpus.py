@@ -120,7 +120,7 @@ TABLES = {
 INDEXES = {
     "dataset_releases_current_idx",
     "dataset_show_changes_dataset_idx",
-    "entities_kind_idx",
+    "entities_entity_type_idx",
     "assertions_current_idx",
     "assertions_first_idx",
     "assertions_claim_idx",

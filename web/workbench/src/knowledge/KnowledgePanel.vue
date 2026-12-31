@@ -40,7 +40,7 @@ async function search(text: string, seq: number): Promise<void> {
   try {
     const got = await findKnowledge(text)
     if (gate.isStale(seq)) return
-    found.value = got.things
+    found.value = got.entities
     searched.value = text
     active.value = 0
   } catch (e) {
@@ -99,7 +99,7 @@ function move(step: number): void {
         v-if="found.length"
         id="knowledge-results"
         role="listbox"
-        aria-label="Things found"
+        aria-label="Entities found"
         class="absolute left-0 right-0 top-full mt-1 max-h-80 overflow-auto rounded border border-border bg-elevated shadow-lg"
         data-testid="knowledge-results"
       >
@@ -115,24 +115,24 @@ function move(step: number): void {
           @click="pick(t)"
         >
           <img
-            v-if="iconOf(t.id, t.kind)"
-            :src="iconOf(t.id, t.kind) ?? undefined"
+            v-if="iconOf(t.id, t.entity_type)"
+            :src="iconOf(t.id, t.entity_type) ?? undefined"
             alt=""
             class="size-6 shrink-0"
           />
           <span
             v-else
             class="flex size-6 shrink-0 items-center justify-center rounded text-[10px] font-bold text-white"
-            :style="{ backgroundColor: LOOKS[t.kind]?.background ?? '#495057' }"
+            :style="{ backgroundColor: LOOKS[t.entity_type]?.background ?? '#495057' }"
             aria-hidden="true"
-            >{{ store.kindLabel(t.kind).slice(0, 1) }}</span
+            >{{ store.kindLabel(t.entity_type).slice(0, 1) }}</span
           >
           <span class="min-w-0 flex-1">
             <span class="block truncate text-surface-foreground">{{ t.label }}</span>
             <span class="block truncate text-[10px] text-muted">
               {{
                 [
-                  store.kindLabel(t.kind),
+                  store.kindLabel(t.entity_type),
                   t.number,
                   t.datasets.join(', '),
                   t.retired ? 'retired' : '',

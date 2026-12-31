@@ -38,7 +38,7 @@ watch(
     timer = setTimeout(async () => {
       try {
         const got = await findKnowledge(text, MOST)
-        if (!gate.isStale(seq)) found.value = got.things
+        if (!gate.isStale(seq)) found.value = got.entities
       } catch {
         // The corpus search beside it goes on: this is an extra, and a server without it is no fault.
         if (!gate.isStale(seq)) found.value = []
@@ -59,28 +59,28 @@ async function open(id: string): Promise<void> {
   <section
     v-if="found.length"
     class="mb-2 rounded border border-border bg-surface px-3 py-2 text-xs"
-    aria-label="Known things with this name"
+    aria-label="Entities with this name"
     data-testid="known-things"
   >
     <h3 class="mb-1 font-medium text-surface-foreground">
-      {{ found[0]?.guess ? 'Nothing known by that name. Did you mean' : 'Known things' }}
+      {{ found[0]?.guess ? 'Nothing known by that name. Did you mean' : 'Entities' }}
     </h3>
     <ul class="flex flex-wrap gap-1.5">
       <li v-for="t in found" :key="t.id">
         <button
           type="button"
           class="max-w-xs truncate rounded border border-border bg-elevated px-2 py-1 text-left hover:bg-overlay"
-          :title="`${t.label} (${knowledge.kindLabel(t.kind)}, ${t.datasets.join(', ')})`"
+          :title="`${t.label} (${knowledge.kindLabel(t.entity_type)}, ${t.datasets.join(', ')})`"
           :data-testid="`known-${t.id}`"
           @click="open(t.id)"
         >
           <img
-            v-if="iconOf(t.id, t.kind)"
-            :src="iconOf(t.id, t.kind) ?? undefined"
+            v-if="iconOf(t.id, t.entity_type)"
+            :src="iconOf(t.id, t.entity_type) ?? undefined"
             alt=""
             class="mr-1 inline size-4 align-text-bottom"
           />
-          <span class="text-muted">{{ knowledge.kindLabel(t.kind) }}</span>
+          <span class="text-muted">{{ knowledge.kindLabel(t.entity_type) }}</span>
           <span class="ml-1 text-surface-foreground">{{ t.label }}</span>
         </button>
       </li>

@@ -17,7 +17,7 @@ export interface KnowledgeSource {
 
 export interface KnowledgeNode {
   id: string
-  kind: string
+  entity_type: string
   label: string
   retired: boolean
   props: Record<string, unknown>
@@ -43,7 +43,7 @@ export interface KnowledgeNeighbourhood {
 export interface KnowledgeLeft {
   type: string
   way: 'in' | 'out'
-  kind: string
+  entity_type: string
   count: number
 }
 
@@ -51,7 +51,7 @@ export interface KnowledgeFound {
   /** Nothing was found, and this is only spelled much like it. */
   guess?: boolean
   id: string
-  kind: string
+  entity_type: string
   label: string
   number: string | null
   retired: boolean
@@ -82,8 +82,8 @@ export interface KnowledgeDataset {
   id: string
   title: string
   show: string
-  links: number
-  kinds: Record<string, number>
+  relationships: number
+  entity_types: Record<string, number>
   release: { version: string; released_at: string | null }
 }
 
@@ -91,8 +91,8 @@ export interface KnowledgeDataset {
 export interface StatedFact {
   key: string
   type: string
-  from: { id: string; label: string; kind: string }
-  to: { id: string; label: string; kind: string }
+  from: { id: string; label: string; entity_type: string }
+  to: { id: string; label: string; entity_type: string }
   proof: unknown
   checked: string | null
   dataset: string
@@ -108,7 +108,7 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export function fetchKnowledgeTypes() {
-  return get<{ kinds: KnowledgeKind[]; links: KnowledgeLinkType[] }>('/api/knowledge/types')
+  return get<{ entity_types: KnowledgeKind[]; relationship_types: KnowledgeLinkType[] }>('/api/knowledge/types')
 }
 
 export function fetchKnowledgeDatasets() {
@@ -117,12 +117,12 @@ export function fetchKnowledgeDatasets() {
 
 export function findKnowledge(q: string, limit = 12) {
   const params = new URLSearchParams({ q, limit: String(limit) })
-  return get<{ things: KnowledgeFound[] }>(`/api/knowledge/things?${params.toString()}`)
+  return get<{ entities: KnowledgeFound[] }>(`/api/knowledge/entities?${params.toString()}`)
 }
 
 export function fetchKnowledgeThing(id: string) {
   const params = new URLSearchParams({ id })
-  return get<KnowledgeNeighbourhood>(`/api/knowledge/thing?${params.toString()}`)
+  return get<KnowledgeNeighbourhood>(`/api/knowledge/entity?${params.toString()}`)
 }
 
 export function fetchStatedFacts(q: string, limit: number, offset: number) {

@@ -540,7 +540,7 @@ def _stated(*kinds: str) -> list[str]:
             " source_url, sha256, size_bytes, state) SELECT dataset_pk, 1, 'v', now(), 'u',"
             f" repeat('0', 64), 0, 'current' FROM corpus.datasets WHERE dataset_id = '{kind}'",
             "INSERT INTO corpus.dataset_entities (dataset_pk, external_key, first_ordinal,"
-            f" entity_id, kind, label) SELECT dataset_pk, '1', 1, e.entity_id, '{kind}', 'X'"
+            f" entity_id, entity_type, label) SELECT dataset_pk, '1', 1, e.entity_id, '{kind}', 'X'"
             " FROM corpus.datasets, corpus.entities e"
             f" WHERE dataset_id = '{kind}' AND e.natural_id = 'object:x:1'",
         ]

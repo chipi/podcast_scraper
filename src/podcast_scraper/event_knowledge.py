@@ -222,7 +222,7 @@ def read_fda(raw: bytes) -> Release:
             Entity(
                 key=key,
                 scheme="fda-drug",
-                kind="product",
+                entity_type="product",
                 label=label,
                 props=_kept(
                     {
@@ -241,7 +241,7 @@ def read_fda(raw: bytes) -> Release:
             Entity(
                 key=f"shortage|{key}",
                 scheme="fda-drug",
-                kind="event.shortage",
+                entity_type="event.shortage",
                 label=f"Shortage of {label}",
                 props=_kept(
                     {
@@ -258,7 +258,9 @@ def read_fda(raw: bytes) -> Release:
         )
         for maker in sorted(makers):
             firm = f"firm|{maker.casefold()}"
-            firms.setdefault(firm, Entity(key=firm, scheme="fda-drug", kind="company", label=maker))
+            firms.setdefault(
+                firm, Entity(key=firm, scheme="fda-drug", entity_type="company", label=maker)
+            )
             links.append(
                 Relationship(key=f"{firm}|makes|{key}", type="makes", from_key=firm, to_key=key)
             )
@@ -279,7 +281,7 @@ def _kept(props: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _country(code: str) -> Entity:
-    return Entity(key=code, scheme="iso3166", kind="country", label=NAMES[code])
+    return Entity(key=code, scheme="iso3166", entity_type="country", label=NAMES[code])
 
 
 def _struck(event: str, link: str, things: Sequence[Entity]) -> list[Relationship]:

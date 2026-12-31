@@ -55,7 +55,7 @@ def test_a_thing_is_read_once_with_all_that_its_datasets_say(conn: Connection) -
     one = found["turla"]
     assert one.datasets == ("test/catalogue", "test/other") and one.label == "Turla"
     assert one.names == ("Snake", "Venomous Bear") and one.numbers == (("n", "G1"),)
-    assert (found["loki"].platforms, found["loki"].kind) == (("Android",), MALWARE)
+    assert (found["loki"].platforms, found["loki"].entity_type) == (("Android",), MALWARE)
 
 
 def test_the_report_says_what_is_one_what_is_held_and_what_is_proposed(conn: Connection) -> None:
@@ -72,12 +72,12 @@ def test_the_report_says_what_is_one_what_is_held_and_what_is_proposed(conn: Con
     _show(conn)
     _show(conn, spec=OTHER)
     got = knowledge_members.report(conn, order=["test/other"])
-    assert (got["things"], got["joined_sets"], got["things_in_them"]) == (4, 1, 2)
+    assert (got["entities"], got["joined_sets"], got["entities_in_them"]) == (4, 1, 2)
     assert got["by_rule"] == {"name+number": 1} and got["by_kind"] == {GROUP: 1}
     assert got["largest"] == [["Turla (test/catalogue)", "TURLA (test/other)"]]
     assert got["held"] == {"count": 0, "such_as": []}
     assert got["proposed"]["by_reason"] == {"another name they both go by": 1}
-    assert got["proposed"]["such_as"][0]["things"] == [
+    assert got["proposed"]["such_as"][0]["entities"] == [
         "Akira (test/catalogue)",
         "Megazord (test/other)",
     ]

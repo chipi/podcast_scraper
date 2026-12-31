@@ -9,7 +9,7 @@ const props = defineProps<{ ctx: NodeDetailContext }>()
 const store = useKnowledgeStore()
 
 const thing = computed(() => store.nodes.get(props.ctx.nodeId) ?? null)
-const kind = computed(() => (thing.value ? store.kinds[thing.value.kind] : undefined))
+const kind = computed(() => (thing.value ? store.kinds[thing.value.entity_type] : undefined))
 
 function text(key: string): string {
   const v = thing.value?.props[key]
@@ -57,7 +57,7 @@ const stated = computed(() => store.facts(props.ctx.nodeId))
 
 const heldBack = computed(() =>
   (store.left.get(props.ctx.nodeId) ?? []).map(
-    (g) => `${g.count} more ${store.kindPlural(g.kind)} (${store.linkLabel(g.type, g.way === 'in')})`,
+    (g) => `${g.count} more ${store.kindPlural(g.entity_type)} (${store.linkLabel(g.type, g.way === 'in')})`,
   ),
 )
 </script>
@@ -65,7 +65,7 @@ const heldBack = computed(() =>
 <template>
   <section v-if="thing" class="space-y-3 text-xs" data-testid="knowledge-section">
     <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span class="font-semibold text-surface-foreground">{{ store.kindLabel(thing.kind) }}</span>
+      <span class="font-semibold text-surface-foreground">{{ store.kindLabel(thing.entity_type) }}</span>
       <a
         v-if="text('number') && web(text('url'))"
         :href="web(text('url'))"

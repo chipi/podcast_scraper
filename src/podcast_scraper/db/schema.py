@@ -758,9 +758,9 @@ entities = Table(
     _flag("filler"),
     _created_at(),
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    # corpus_0048: the registered kind of a thing a dataset states (``knowledge_types``), NULL for
+    # corpus_0048: the registered type of an entity a dataset states (``knowledge_types``), NULL for
     # every other row. Such a row is read through ``db.knowledge``, which asks the dataset's rule.
-    Column("kind", Text, nullable=True),
+    Column("entity_type", Text, nullable=True),
     UniqueConstraint("natural_id", name="entities_natural_id_key"),
     ForeignKeyConstraint(
         ["canonical_id"],
@@ -770,8 +770,12 @@ entities = Table(
         initially="DEFERRED",
     ),
     CheckConstraint(f"type IN ({_ENTITY_TYPES})", name="entities_type_check"),
-    CheckConstraint(r"kind ~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$'", name="entities_kind_check"),
-    Index("entities_kind_idx", "kind", postgresql_where=text("kind IS NOT NULL")),
+    CheckConstraint(
+        r"entity_type ~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$'", name="entities_entity_type_check"
+    ),
+    Index(
+        "entities_entity_type_idx", "entity_type", postgresql_where=text("entity_type IS NOT NULL")
+    ),
     Index("entities_canonical_idx", "canonical_id"),
     Index("entities_type_label_idx", "type", "normalized_label"),
     Index(
@@ -2390,7 +2394,7 @@ dataset_entities = Table(
     Column("first_ordinal", Integer, nullable=False),
     Column("until_ordinal", Integer, nullable=True),
     Column("entity_id", BigInteger, nullable=False),
-    Column("kind", Text, nullable=False),
+    Column("entity_type", Text, nullable=False),
     Column("label", Text, nullable=False),
     Column("retired", Boolean, nullable=False, server_default=false()),
     Column("props", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
@@ -2404,7 +2408,7 @@ dataset_entities = Table(
         name="dataset_entities_entity_fkey",
         ondelete="RESTRICT",
     ),
-    CheckConstraint(f"kind ~ '{_TYPE_NAME}'", name="dataset_entities_kind_check"),
+    CheckConstraint(f"entity_type ~ '{_TYPE_NAME}'", name="dataset_entities_entity_type_check"),
     CheckConstraint(
         "octet_length(external_key) BETWEEN 1 AND 1024", name="dataset_entities_key_check"
     ),

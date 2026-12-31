@@ -45,9 +45,9 @@ def test_packages_of_one_medicine_are_one_shortage() -> None:
     )
     got = _read(_row(), second, _row(status="Resolved"), _row(""))
     drug, short, *firms = got.entities
-    assert (drug.kind, drug.label) == ("product", "Lidocaine Injection")
+    assert (drug.entity_type, drug.label) == ("product", "Lidocaine Injection")
     assert drug.props["aliases"] == ["Lidocaine", "Xylocaine"]
-    assert [(f.kind, f.label) for f in firms] == [("company", "Eugia"), ("company", "Hikma")]
+    assert [(f.entity_type, f.label) for f in firms] == [("company", "Eugia"), ("company", "Hikma")]
     assert short.props["known_on"] == "2017-02-01" and short.props["updated_on"] == "2026-12-16"
     assert short.props["description"] == (
         "1 of 2 packages cannot be had, from 2 companies. Reasons given: Demand increase."
@@ -89,7 +89,9 @@ def test_what_is_not_the_whole_list_is_refused(raw: bytes) -> None:
 
 def _links(release: Any) -> dict[str, list[str]]:
     names = {t.key: t.label for t in release.entities}
-    out: dict[str, list[str]] = {t.key: [] for t in release.entities if t.kind.startswith("event.")}
+    out: dict[str, list[str]] = {
+        t.key: [] for t in release.entities if t.entity_type.startswith("event.")
+    }
     for link in release.relationships:
         out[link.from_key].append(names[link.to_key])
     return out
@@ -227,7 +229,7 @@ def test_one_earthquake_or_storm_that_cannot_be_read_is_left_out_and_counted() -
         }
 
     got = ek.read_usgs(json.dumps([quake(1), quake(2, time=None), quake(3)]).encode())
-    assert {t.key for t in got.entities if t.kind == "event.disaster"} == {"q1", "q3"}
+    assert {t.key for t in got.entities if t.entity_type == "event.disaster"} == {"q1", "q3"}
     assert got.skipped[BAD_ROW] == 1
     storm = {"id": "al01", "name": "Ana", "lastUpdate": "2026-08-01T00:00:00Z"}
     storms = {"activeStorms": [storm, {"id": "al02", "name": "Bo"}, {**storm, "id": "al03"}]}

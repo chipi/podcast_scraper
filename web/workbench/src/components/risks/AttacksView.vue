@@ -110,8 +110,8 @@ const GROUPS: { id: string; title: string; hint: string; has: (r: AtRisk) => boo
   },
   {
     id: 'kind',
-    title: 'Depend on this kind of thing',
-    hint: 'A source states that they depend on such a thing, not whose. It may be another provider’s.',
+    title: 'Depend on this kind of offering',
+    hint: 'A source states that they depend on such an offering, not whose. It may be another provider’s.',
     has: (r) => r.level === 'kind',
   },
 ]
@@ -198,7 +198,7 @@ onMounted(() => {
             @click="open(r.id)"
           >
             <span class="block text-sm font-medium text-surface-foreground">{{ r.label }}</span>
-            <span class="block text-xs text-muted">{{ [knowledge.kindLabel(r.kind), r.known_on, r.number].filter(Boolean).join(' · ') }}</span>
+            <span class="block text-xs text-muted">{{ [knowledge.kindLabel(r.entity_type), r.known_on, r.number].filter(Boolean).join(' · ') }}</span>
             <span class="block text-xs" :class="r.at_risk ? 'text-danger' : 'text-muted'">{{ count(r) }}</span>
           </button>
         </li>
@@ -221,7 +221,7 @@ onMounted(() => {
         <header>
           <h2 class="text-lg font-semibold text-surface-foreground">{{ attack.label }}</h2>
           <p class="text-xs text-muted">
-            {{ knowledge.kindLabel(attack.kind) }}<template v-if="attack.known_on"> · known since {{ attack.known_on }}</template>
+            {{ knowledge.kindLabel(attack.entity_type) }}<template v-if="attack.known_on"> · known since {{ attack.known_on }}</template>
             <template v-if="attack.by.length"> · done by {{ attack.by.join(', ') }}</template>
             <template v-if="attack.struck.length"> · hit {{ attack.struck.map((s) => s.label).join(', ') }}</template>
           </p>
@@ -311,8 +311,8 @@ onMounted(() => {
 
         <section v-if="attack.used.length" aria-labelledby="risk-how">
           <h3 id="risk-how" class="font-semibold text-surface-foreground">How it was done</h3>
-          <p v-for="group in attack.used" :key="group.kind">
-            <span class="text-muted">{{ group.kind }}:</span> {{ brief(group.names) }}
+          <p v-for="group in attack.used" :key="group.label">
+            <span class="text-muted">{{ group.label }}:</span> {{ brief(group.names) }}
           </p>
         </section>
       </article>

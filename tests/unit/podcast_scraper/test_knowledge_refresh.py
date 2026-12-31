@@ -87,7 +87,7 @@ def _spec(name: str, refresh: bool = True) -> DatasetSpec:
 
 def _read(raw: bytes) -> Release:
     keys = json.loads(raw)
-    things = tuple(Entity(key=k, scheme="t", kind="product", label=k) for k in keys)
+    things = tuple(Entity(key=k, scheme="t", entity_type="product", label=k) for k in keys)
     return Release("v", None, things, ())
 
 

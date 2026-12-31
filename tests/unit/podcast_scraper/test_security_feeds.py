@@ -89,7 +89,7 @@ def test_the_newest_advisories_are_read_with_how_likely_an_attack_is() -> None:
     assert fault.label == "Acme PLC One: Missing Authentication (CVE-2026-1000)"
     assert fault.props["likely_to_be_attacked"] == "raised"
     assert fault.props["action"] == "Update it." and fault.identifiers == (("cve", fault.key),)
-    product = next(t for t in got.entities if t.kind == "product")
+    product = next(t for t in got.entities if t.entity_type == "product")
     assert (product.label, product.props["vendor"]) == ("Acme PLC One", "Acme")
     assert len(got.relationships) == 2 and dict(got.skipped) == {
         "weakness with no number or product": 2
@@ -154,7 +154,7 @@ def test_one_advisory_that_is_not_in_the_files_form_is_left_out_and_counted() ->
         k: v for k, v in _advisory("ICSA-26-003-01", "CVE-2026-1003").items() if k != "product_tree"
     }
     got = sk.read_ics(json.dumps({"advisories": [good[0], bad, good[1]], "likely": {}}).encode())
-    assert {t.key for t in got.entities if t.kind == "security.weakness"} == {
+    assert {t.key for t in got.entities if t.entity_type == "security.weakness"} == {
         "CVE-2026-1001",
         "CVE-2026-1002",
     }

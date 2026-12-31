@@ -222,7 +222,7 @@ def test_the_joins_are_evidence_one_entry_for_each_number_name_and_person() -> N
     found = plan(things, accept=[("f", "e")])
     releases = {"x": "3:v3", "x2": "1:v1", "y": "7:v7"}
     got = kj.evidence(found, things, releases)
-    assert [(e["source"], e["ids"], e["kind"]) for e in got] == [
+    assert [(e["source"], e["ids"], e["entity_type"]) for e in got] == [
         ("alias", ["c", "d"], "software"),
         ("alias", ["a", "b"], GROUP),
         ("identifier", ["a", "b"], GROUP),

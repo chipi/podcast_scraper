@@ -1,11 +1,12 @@
-"""What datasets state, for Studio: the declared types, the datasets, a search and a thing's links.
+"""What datasets state, for Studio: the declared types, the datasets, a search and an entity's
+relationships.
 
-- ``GET /api/knowledge/types``: every declared kind and link type, with its meaning.
+- ``GET /api/knowledge/types``: every declared entity type and relationship type, with its meaning.
 - ``GET /api/knowledge/datasets``: the datasets loaded, with release, licence and what is shown.
-- ``GET /api/knowledge/things?q=&kind=``: things by name, alias or public number.
-- ``GET /api/knowledge/facts?q=``: the links that carry the words they rest on.
-- ``GET /api/knowledge/thing?id=``: one thing, its neighbours and the links between them, each with
-  the datasets that state it. 404 when no dataset that may be shown states it.
+- ``GET /api/knowledge/entities?q=&entity_type=``: entities by name, alias or public number.
+- ``GET /api/knowledge/facts?q=``: the relationships that carry the words they rest on.
+- ``GET /api/knowledge/entity?id=``: one entity, its neighbours and the relationships between
+  them, each with the datasets that state it. 404 when no dataset that may be shown states it.
 
 Only datasets an operator cleared are read (``db.knowledge``).
 """
@@ -37,7 +38,7 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
 
     found = registry()
     return {
-        "kinds": [
+        "entity_types": [
             {
                 "name": t.name,
                 "label": t.label,
@@ -48,7 +49,7 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
             }
             for t in found.entity_types.values()
         ],
-        "links": [
+        "relationship_types": [
             {
                 "name": t.name,
                 "label": t.label,
@@ -88,17 +89,21 @@ def knowledge_datasets(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, 
     return {"datasets": _read(knowledge.dataset_list)}
 
 
-@router.get("/knowledge/things")
-def knowledge_things(
+@router.get("/knowledge/entities")
+def knowledge_entities(
     q: str = Query(min_length=2, max_length=200),
-    kind: Optional[str] = Query(default=None, max_length=100),
+    entity_type: Optional[str] = Query(default=None, max_length=100),
     limit: int = Query(default=20, ge=1, le=50),
     _viewer: Viewer = Depends(operator_viewer),
 ) -> dict[str, Any]:
     """Things whose name, alias or number matches ``q``."""
     from podcast_scraper.db import knowledge
 
-    return {"things": _read(lambda conn: knowledge.find(conn, q, kind=kind, limit=limit))}
+    return {
+        "entities": _read(
+            lambda conn: knowledge.find(conn, q, entity_type=entity_type, limit=limit)
+        )
+    }
 
 
 @router.get("/knowledge/facts")
@@ -115,8 +120,8 @@ def knowledge_facts(
     return out
 
 
-@router.get("/knowledge/thing")
-def knowledge_thing(
+@router.get("/knowledge/entity")
+def knowledge_entity(
     id: str = Query(min_length=1, max_length=1200),
     per_group: int = Query(default=12, ge=1, le=200),
     _viewer: Viewer = Depends(operator_viewer),

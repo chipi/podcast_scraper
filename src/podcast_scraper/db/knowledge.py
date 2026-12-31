@@ -52,9 +52,9 @@ def dataset_list(conn: Connection) -> list[dict[str, Any]]:
     d, r, t = datasets, dataset_releases, dataset_entities
     kinds: dict[int, dict[str, int]] = {}
     for pk, kind, n in conn.execute(
-        select(t.c.dataset_pk, t.c.kind, func.count())
+        select(t.c.dataset_pk, t.c.entity_type, func.count())
         .where(t.c.until_ordinal.is_(None))
-        .group_by(t.c.dataset_pk, t.c.kind)
+        .group_by(t.c.dataset_pk, t.c.entity_type)
     ):
         kinds.setdefault(int(pk), {})[str(kind)] = int(n)
     out = []
@@ -88,8 +88,8 @@ def dataset_list(conn: Connection) -> list[dict[str, Any]]:
                     "retrieved_at": row.retrieved_at.isoformat(),
                     "source_url": row.source_url,
                 },
-                "links": int((row.counts or {}).get("links", {}).get("held", 0)),
-                "kinds": kinds.get(int(row.dataset_pk), {}),
+                "relationships": int((row.counts or {}).get("relationships", {}).get("held", 0)),
+                "entity_types": kinds.get(int(row.dataset_pk), {}),
             }
         )
     return out
@@ -117,7 +117,7 @@ _ALIKE = 0.4
 
 
 def find(
-    conn: Connection, q: str, *, kind: Optional[str] = None, limit: int = 20
+    conn: Connection, q: str, *, entity_type: Optional[str] = None, limit: int = 20
 ) -> list[dict[str, Any]]:
     """The things of shown datasets that ``q`` may mean, the surest first: by number, by name, by
     another name, by a name that holds each of its words. With room left, things whose description,
@@ -133,12 +133,12 @@ def find(
         if look is _by_likeness and out:
             break
         matches, rank = look(text)
-        for row in conn.execute(_found(matches, rank, kind).limit(most * 3)):
+        for row in conn.execute(_found(matches, rank, entity_type).limit(most * 3)):
             found = out.setdefault(
                 row.natural_id,
                 {
                     "id": row.natural_id,
-                    "kind": row.kind,
+                    "entity_type": row.entity_type,
                     "label": row.label,
                     "number": (row.props or {}).get("number"),
                     "retired": row.retired,
@@ -188,10 +188,10 @@ def numbered(conn: Connection, scheme: str, value: str) -> Optional[dict[str, An
     }
 
 
-def _found(matches: ColumnElement[bool], rank: Any, kind: Optional[str]) -> Select[Any]:
+def _found(matches: ColumnElement[bool], rank: Any, entity_type: Optional[str]) -> Select[Any]:
     t, d, e = dataset_entities, datasets, entities
     statement = (
-        select(e.c.natural_id, t.c.kind, t.c.label, t.c.retired, t.c.props, d.c.title)
+        select(e.c.natural_id, t.c.entity_type, t.c.label, t.c.retired, t.c.props, d.c.title)
         .select_from(
             t.join(d, d.c.dataset_pk == t.c.dataset_pk).join(e, e.c.entity_id == t.c.entity_id)
         )
@@ -200,7 +200,7 @@ def _found(matches: ColumnElement[bool], rank: Any, kind: Optional[str]) -> Sele
         .order_by(
             t.c.retired,
             rank,
-            case((t.c.kind.in_(_documents()), t.c.props["published"].astext), else_=None)
+            case((t.c.entity_type.in_(_documents()), t.c.props["published"].astext), else_=None)
             .desc()
             .nulls_last(),
             func.length(t.c.label),
@@ -208,7 +208,7 @@ def _found(matches: ColumnElement[bool], rank: Any, kind: Optional[str]) -> Sele
             d.c.dataset_pk,
         )
     )
-    return statement.where(t.c.kind == kind) if kind else statement
+    return statement.where(t.c.entity_type == entity_type) if entity_type else statement
 
 
 def _squeezed(name: Any) -> Any:
@@ -238,7 +238,7 @@ def _by_name(text: str) -> tuple[ColumnElement[bool], Any]:
     )
     same = or_(label == text, _squeezed(t.c.label) == bare) if bare else label == text
     words = and_(*(label.like(_like(w)) for w in text.split()))
-    a_report = t.c.kind.in_(_documents())
+    a_report = t.c.entity_type.in_(_documents())
     # "akira ransomware" is on Akira: a whole name that stands in what is asked.
     within = and_(label.in_(_names_in(text)), ~a_report)
     rank = case(
@@ -284,7 +284,7 @@ def _statements(conn: Connection, entity_ids: list[int]) -> dict[int, dict[str, 
         select(
             t.c.entity_id,
             e.c.natural_id,
-            t.c.kind,
+            t.c.entity_type,
             t.c.label,
             t.c.retired,
             t.c.props,
@@ -312,7 +312,7 @@ def _statements(conn: Connection, entity_ids: list[int]) -> dict[int, dict[str, 
             int(row.entity_id),
             {
                 "id": row.natural_id,
-                "kind": row.kind,
+                "entity_type": row.entity_type,
                 "label": row.label,
                 "retired": row.retired,
                 "props": dict(row.props or {}),
@@ -375,7 +375,7 @@ def facts(conn: Connection, *, q: str = "", limit: int = 50, offset: int = 0) ->
                 for end, t in (("a", a), ("b", b))
                 for name, column in (
                     ("label", t.c.label),
-                    ("kind", t.c.kind),
+                    ("entity_type", t.c.entity_type),
                     ("pk", t.c.entity_id),
                 )
             ),
@@ -400,8 +400,8 @@ def facts(conn: Connection, *, q: str = "", limit: int = 50, offset: int = 0) ->
             {
                 "key": f"{r.claim_id}",
                 "type": r.type,
-                "from": {"id": ids[r.a_pk], "label": r.a_label, "kind": r.a_kind},
-                "to": {"id": ids[r.b_pk], "label": r.b_label, "kind": r.b_kind},
+                "from": {"id": ids[r.a_pk], "label": r.a_label, "entity_type": r.a_entity_type},
+                "to": {"id": ids[r.b_pk], "label": r.b_label, "entity_type": r.b_entity_type},
                 "proof": r.props["proof"],
                 "checked": r.props.get("checked"),
                 "dataset": r.title,
@@ -444,18 +444,18 @@ def neighbourhood(
             t.c.entity_id,
             func.bool_and(t.c.retired).label("retired"),
             func.min(t.c.label).label("label"),
-            func.min(t.c.kind).label("kind"),
+            func.min(t.c.entity_type).label("entity_type"),
         )
         .join(d, d.c.dataset_pk == t.c.dataset_pk)
         .where(t.c.until_ordinal.is_(None), _shown(d), t.c.entity_id.in_(select(stated.c.other)))
         .group_by(t.c.entity_id)
         .subquery("other")
     )
-    group = (stated.c.type, stated.c.way, other.c.kind)
+    group = (stated.c.type, stated.c.way, other.c.entity_type)
     ranked = (
         select(
             stated,
-            other.c.kind,
+            other.c.entity_type,
             func.row_number()
             .over(partition_by=group, order_by=(other.c.retired, other.c.label, stated.c.other))
             .label("rank"),
@@ -467,12 +467,12 @@ def neighbourhood(
     hits = conn.execute(
         select(ranked)
         .where(ranked.c.rank <= per_group)
-        .order_by(ranked.c.type, ranked.c.way, ranked.c.kind, ranked.c.rank)
+        .order_by(ranked.c.type, ranked.c.way, ranked.c.entity_type, ranked.c.rank)
     ).all()
     left: dict[tuple[str, str, str], int] = {}
     for hit in hits:
         if hit.total > per_group:
-            left[(hit.type, hit.way, hit.kind)] = int(hit.total) - per_group
+            left[(hit.type, hit.way, hit.entity_type)] = int(hit.total) - per_group
     same = _same_number(conn, int(seed))
     alike = _same_name(conn, int(seed)) - same.keys() - {int(h.other) for h in hits}
     nodes = _statements(conn, [int(seed), *(int(h.other) for h in hits), *same, *sorted(alike)])
@@ -516,7 +516,7 @@ def neighbourhood(
         "nodes": list(nodes.values()),
         "edges": edges,
         "left": [
-            {"type": type_, "way": way, "kind": kind, "count": n}
+            {"type": type_, "way": way, "entity_type": kind, "count": n}
             for (type_, way, kind), n in sorted(left.items())
         ],
     }

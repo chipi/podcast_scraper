@@ -40,7 +40,7 @@ async function everyKind() {
   for (const kind of kinds) {
     let one
     for (const letter of ['an', 'er', 'in', 'on', 're', 'al', '20', 'ta', 'us', 'ch']) {
-      const found = (await json(`things?q=${letter}&kind=${kind.name}&limit=5`)).things
+      const found = (await json(`entities?q=${letter}&entity_type=${kind.name}&limit=5`)).entities
       if ((one = found[0])) break
     }
     if (!one) {

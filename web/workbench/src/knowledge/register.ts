@@ -102,7 +102,7 @@ graphCanvasPlugins.register({
 nodeDetailExtensions.register({
   id: 'knowledge',
   knowsNode: (id) => useKnowledgeStore().has(id),
-  kindOf: (id) => useKnowledgeStore().nodes.get(id)?.kind ?? null,
+  kindOf: (id) => useKnowledgeStore().nodes.get(id)?.entity_type ?? null,
   hiddenProperties: ({ nodeId }) => (useKnowledgeStore().has(nodeId) ? ['name', 'label'] : []),
   sections: [{ region: 'details', component: KnowledgeSection }],
   connections({ nodeId }) {
@@ -117,8 +117,8 @@ nodeDetailExtensions.register({
       rows.push({
         id: other.id,
         label: other.label,
-        type: store.kindLabel(other.kind),
-        visualType: other.kind,
+        type: store.kindLabel(other.entity_type),
+        visualType: other.entity_type,
         edgeType: store.linkLabel(e.type, !out),
         direction: out ? 'out' : 'in',
       })

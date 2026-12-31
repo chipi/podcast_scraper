@@ -27,8 +27,8 @@ function stated(over: Partial<StatedFact> = {}): StatedFact {
   return {
     key: '7',
     type: 'needs',
-    from: { id: 'object:c:ibex', label: 'IBEX', kind: 'company' },
-    to: { id: 'object:c:sw', label: 'SolarWinds', kind: 'company' },
+    from: { id: 'object:c:ibex', label: 'IBEX', entity_type: 'company' },
+    to: { id: 'object:c:sw', label: 'SolarWinds', entity_type: 'company' },
     proof: PROOF,
     checked: 'Two readers',
     dataset: 'Reports',
@@ -49,7 +49,7 @@ describe('FactsView', () => {
     vi.resetAllMocks()
     setActivePinia(createPinia())
     reports.mockResolvedValue({ total: 1, facts: [stated()] })
-    vi.mocked(fetchKnowledgeTypes).mockResolvedValue({ kinds: [], links: [] })
+    vi.mocked(fetchKnowledgeTypes).mockResolvedValue({ entity_types: [], relationship_types: [] })
     vi.mocked(fetchKnowledgeDatasets).mockResolvedValue({ datasets: [] })
   })
 
@@ -127,7 +127,7 @@ describe('following proven links', () => {
       link('semiconductors', 'same_name', 'chips'),
       link('ford', 'needs', 'chips'),
     ]
-    const node = (id: string) => ({ id, kind: 'k', label: id, retired: false, props: {}, sources: [] })
+    const node = (id: string) => ({ id, entity_type: 'k', label: id, retired: false, props: {}, sources: [] })
     const read = vi.mocked(fetchKnowledgeThing).mockImplementation(async (id) => {
       const edges = all.filter((e) => e.from === id || e.to === id)
       const ids = new Set([id, ...edges.flatMap((e) => [e.from, e.to])])
@@ -159,7 +159,7 @@ describe('following proven links', () => {
       link('attack', 'went_through', 'orion'),
       link('attack', 'uses', 'malware', false),
     ]
-    const node = (id: string) => ({ id, kind: 'k', label: id, retired: false, props: {}, sources: [] })
+    const node = (id: string) => ({ id, entity_type: 'k', label: id, retired: false, props: {}, sources: [] })
     const read = vi.mocked(fetchKnowledgeThing).mockImplementation(async (id) => {
       const edges = all.filter((e) => e.from === id || e.to === id)
       const ids = new Set([id, ...edges.flatMap((e) => [e.from, e.to])])

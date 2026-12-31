@@ -513,7 +513,7 @@ def _thing(obj: Mapping[str, Any]) -> Entity:
     return Entity(
         key=obj["id"],
         scheme="stix",
-        kind=STIX_KINDS[obj["type"]],
+        entity_type=STIX_KINDS[obj["type"]],
         label=_label(obj),
         props=props,
         identifiers=() if retired else tuple((s, v) for s, v, _ in numbers),
@@ -641,7 +641,7 @@ def read_kev(raw: bytes) -> Release:
                 Entity(
                     key=key,
                     scheme="cisa-kev",
-                    kind="product",
+                    entity_type="product",
                     label=product if vendor.lower() in product.lower() else f"{vendor} {product}",
                     props={"vendor": vendor, "product": product},
                 ),
@@ -657,7 +657,7 @@ def read_kev(raw: bytes) -> Release:
             things[cve] = Entity(
                 key=cve,
                 scheme="cisa-kev",
-                kind="security.weakness",
+                entity_type="security.weakness",
                 label=str(row.get("vulnerabilityName") or cve).strip(),
                 props={k: v for k, v in props.items() if v},
                 identifiers=(("cve", cve),),

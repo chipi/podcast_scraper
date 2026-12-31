@@ -129,7 +129,7 @@ def _labels(conn: Connection, ids: Iterable[int]) -> dict[int, Any]:
     """Each entity as the first shown dataset states it now."""
     t, d, e = dataset_entities, datasets, entities
     rows = conn.execute(
-        select(t.c.entity_id, e.c.natural_id, t.c.label, t.c.kind, t.c.props)
+        select(t.c.entity_id, e.c.natural_id, t.c.label, t.c.entity_type, t.c.props)
         .select_from(
             t.join(d, d.c.dataset_pk == t.c.dataset_pk).join(e, e.c.entity_id == t.c.entity_id)
         )
@@ -207,7 +207,7 @@ def attacks(
     out = []
     for pk, rows in hits.items():
         attack = known.get(pk)
-        if attack is None or attack.kind not in events:
+        if attack is None or attack.entity_type not in events:
             continue
         until = str(attack.props.get("matters_until") or "")
         if until and until < today and not over:
@@ -228,7 +228,7 @@ def attacks(
             {
                 "id": attack.natural_id,
                 "label": attack.label,
-                "kind": attack.kind,
+                "entity_type": attack.entity_type,
                 "number": attack.props.get("number"),
                 "known_on": max(_day(attack.props, r.props) for r in rows),
                 "struck": sorted({s.label for s in on}),
@@ -249,7 +249,7 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
         select(entities.c.entity_id).where(entities.c.natural_id == natural_id)
     ).scalar_one_or_none()
     known = _statements(conn, [int(pk)]) if pk is not None else {}
-    if pk is None or pk not in known or known[pk]["kind"] not in _events():
+    if pk is None or pk not in known or known[pk]["entity_type"] not in _events():
         raise NoSuchAttack(natural_id)
     me = known[pk]
     rows = _current(conn, _strikes(), from_ids=[int(pk)])
@@ -273,7 +273,7 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
     return {
         "id": natural_id,
         "label": me["label"],
-        "kind": me["kind"],
+        "entity_type": me["entity_type"],
         "props": me["props"],
         "sources": me["sources"],
         "known_on": max((_day(me["props"], r.props) for r in rows), default=""),
@@ -302,13 +302,13 @@ def _how(conn: Connection, pk: int) -> dict[str, Any]:
     known = _labels(conn, [*by, *ways, *against])
     used: dict[str, set[str]] = defaultdict(set)
     for i in ways:
-        if i in known and known[i].kind in types.entity_types:
-            used[types.entity_types[known[i].kind].plural].add(known[i].label)
+        if i in known and known[i].entity_type in types.entity_types:
+            used[types.entity_types[known[i].entity_type].plural].add(known[i].label)
     measures = sorted(
         ((n, known[i].label) for i, n in against.items() if i in known), key=lambda m: (-m[0], m[1])
     )
     return {
         "by": sorted({known[i].label for i in by if i in known}),
-        "used": [{"kind": kind, "names": sorted(names)} for kind, names in sorted(used.items())],
+        "used": [{"label": label, "names": sorted(names)} for label, names in sorted(used.items())],
         "measures": [{"label": label, "against": n} for n, label in measures[:6]],
     }

@@ -167,7 +167,7 @@ def dated(release: Release, spec: DatasetSpec) -> Release:
     things = []
     for thing in release.entities:
         last = str(thing.props.get("seen_until") or thing.props.get("known_on") or "")
-        if thing.kind in kinds and len(last) == 10:
+        if thing.entity_type in kinds and len(last) == 10:
             until = date.fromisoformat(last) + timedelta(days=spec.matters_days)
             thing = replace(thing, props={**thing.props, "matters_until": until.isoformat()})
         things.append(thing)

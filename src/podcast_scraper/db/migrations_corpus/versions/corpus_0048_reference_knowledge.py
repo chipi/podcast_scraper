@@ -65,8 +65,8 @@ def upgrade() -> None:
     (``until_ordinal``, NULL while current).
     ``claims`` holds one row per link, whoever states it.
 
-    ``entities.kind`` is the registered kind of a thing, NULL for every row of today. Its CHECK is
-    on the form of the name: the names come from installed modules, which differ between
+    ``entities.entity_type`` is the registered type of an entity, NULL for every row of today. Its
+    CHECK is on the form of the name: the names come from installed modules, which differ between
     deployments. Adding it reads ``entities`` once under the lock; the column is new and empty.
 
     The log has no foreign key: it outlives the dataset it is about. Every other foreign key is
@@ -194,7 +194,7 @@ def upgrade() -> None:
         sa.Column("first_ordinal", sa.Integer(), nullable=False),
         sa.Column("until_ordinal", sa.Integer(), nullable=True),
         sa.Column("entity_id", sa.BigInteger(), nullable=False),
-        sa.Column("kind", sa.Text(), nullable=False),
+        sa.Column("entity_type", sa.Text(), nullable=False),
         sa.Column("label", sa.Text(), nullable=False),
         sa.Column("retired", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("props", JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
@@ -208,7 +208,7 @@ def upgrade() -> None:
             name="dataset_entities_entity_fkey",
             ondelete="RESTRICT",
         ),
-        sa.CheckConstraint(f"kind ~ '{_NAME}'", name="dataset_entities_kind_check"),
+        sa.CheckConstraint(f"entity_type ~ '{_NAME}'", name="dataset_entities_entity_type_check"),
         sa.CheckConstraint(
             "octet_length(external_key) BETWEEN 1 AND 1024", name="dataset_entities_key_check"
         ),
@@ -327,16 +327,16 @@ def upgrade() -> None:
             )
     for table in ("dataset_entities", "dataset_identifiers", "claims", "assertions"):
         op.execute(f"ALTER TABLE {schema}.{table} SET {_STORAGE}")
-    op.add_column("entities", sa.Column("kind", sa.Text(), nullable=True), schema=schema)
+    op.add_column("entities", sa.Column("entity_type", sa.Text(), nullable=True), schema=schema)
     op.create_check_constraint(
-        "entities_kind_check", "entities", f"kind ~ '{_NAME}'", schema=schema
+        "entities_entity_type_check", "entities", f"entity_type ~ '{_NAME}'", schema=schema
     )
     op.create_index(
-        "entities_kind_idx",
+        "entities_entity_type_idx",
         "entities",
-        ["kind"],
+        ["entity_type"],
         schema=schema,
-        postgresql_where=sa.text("kind IS NOT NULL"),
+        postgresql_where=sa.text("entity_type IS NOT NULL"),
     )
     # An item that wrote a dataset's id would serve the dataset's thing. The writers refuse it
     # (``corpus_entities.entity_row``); this holds for a statement that goes past them.
@@ -389,14 +389,18 @@ def downgrade() -> None:
         if rows:
             raise RuntimeError(f"corpus_0048 downgrade refused: {name} holds {rows} row(s)")
     columns = inspector.get_columns("entities", schema=schema)
-    if any(column["name"] == "kind" for column in columns):
-        kinds = sa.table("entities", sa.column("kind"), schema=schema)
-        rows = bind.execute(sa.select(sa.func.count(kinds.c.kind)).select_from(kinds)).scalar_one()
+    if any(column["name"] == "entity_type" for column in columns):
+        kinds = sa.table("entities", sa.column("entity_type"), schema=schema)
+        rows = bind.execute(
+            sa.select(sa.func.count(kinds.c.entity_type)).select_from(kinds)
+        ).scalar_one()
         if rows:
-            raise RuntimeError(f"corpus_0048 downgrade refused: {rows} entities row(s) have a kind")
-        op.drop_index("entities_kind_idx", table_name="entities", schema=schema)
-        op.drop_constraint("entities_kind_check", "entities", type_="check", schema=schema)
-        op.drop_column("entities", "kind", schema=schema)
+            raise RuntimeError(
+                f"corpus_0048 downgrade refused: {rows} entities row(s) have an entity type"
+            )
+        op.drop_index("entities_entity_type_idx", table_name="entities", schema=schema)
+        op.drop_constraint("entities_entity_type_check", "entities", type_="check", schema=schema)
+        op.drop_column("entities", "entity_type", schema=schema)
     for table in _TABLES:
         if table in present:
             op.drop_table(table, schema=schema)

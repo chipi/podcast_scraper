@@ -121,8 +121,8 @@ def test_an_event_says_what_it_bears_on_who_is_behind_it_and_what_counters_it(
     got = exposure.attack(world, "object:test:camp", **ADMIN)
     assert [s["label"] for s in got["struck"]] == ["Sun Orion"] and got["known_on"] == "2020-12"
     assert got["by"] == ["Gang"] and got["used"] == [
-        {"kind": "Malware", "names": ["Worm"]},
-        {"kind": "Techniques", "names": ["Phish"]},
+        {"label": "Malware", "names": ["Worm"]},
+        {"label": "Techniques", "names": ["Phish"]},
     ]
     assert got["measures"] == [{"label": "Train people", "against": 1}]
     first = got["at_risk"][0]
@@ -179,7 +179,8 @@ def test_only_an_attack_is_one(world: Connection) -> None:
 
 def test_what_a_dataset_is_worth_in_numbers(world: Connection) -> None:
     got = knowledge_assess.assess(world, SPEC.provider, SPEC.dataset_id)
-    assert got["things"]["security.weakness"] == 2 and got["links"]["security.weakness_in"] == 2
+    assert got["entities"]["security.weakness"] == 2
+    assert got["relationships"]["security.weakness_in"] == 2
     assert got["whole"]["without_any_link"] == {"count": 0, "such_as": []}
     assert got["shared"]["same_thing"] == 1
     events = got["events"]

@@ -22,7 +22,7 @@ vi.mock('../../api/knowledgeApi', () => ({
 
 const thing = (label: string): KnowledgeFound => ({
   id: `object:t:${label}`,
-  kind: 'country',
+  entity_type: 'country',
   label,
   number: null,
   retired: false,
@@ -41,9 +41,9 @@ describe('KnownThings', () => {
     vi.useFakeTimers()
     vi.resetAllMocks()
     setActivePinia(createPinia())
-    vi.mocked(fetchKnowledgeTypes).mockResolvedValue({ kinds: [], links: [] })
+    vi.mocked(fetchKnowledgeTypes).mockResolvedValue({ entity_types: [], relationship_types: [] })
     vi.mocked(fetchKnowledgeDatasets).mockResolvedValue({ datasets: [] })
-    find.mockResolvedValue({ things: [thing('Japan')] })
+    find.mockResolvedValue({ entities: [thing('Japan')] })
   })
   afterEach(() => vi.useRealTimers())
 
@@ -64,7 +64,7 @@ describe('KnownThings', () => {
   })
 
   it('says so when it only guesses', async () => {
-    find.mockResolvedValueOnce({ things: [{ ...thing('Kimsuky'), guess: true }] })
+    find.mockResolvedValueOnce({ entities: [{ ...thing('Kimsuky'), guess: true }] })
     const view = mount(KnownThings)
     await type('kimsuki')
     expect(view.get('h3').text()).toMatch(/Did you mean/)
@@ -79,11 +79,11 @@ describe('KnownThings', () => {
 
   it('shows the answer to the last name only, and nothing when it fails', async () => {
     const view = mount(KnownThings)
-    let late: (v: { things: KnowledgeFound[] }) => void = () => {}
+    let late: (v: { entities: KnowledgeFound[] }) => void = () => {}
     find.mockReturnValueOnce(new Promise((done) => (late = done)))
     await type('jap')
     await type('japan')
-    late({ things: [thing('Late')] })
+    late({ entities: [thing('Late')] })
     await flushPromises()
     expect(view.text()).toContain('Japan')
     expect(view.text()).not.toContain('Late')

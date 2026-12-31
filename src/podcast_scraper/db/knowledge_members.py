@@ -33,7 +33,7 @@ def members(conn: Connection) -> list[kj.Member]:
     rows = conn.execute(
         select(
             e.c.natural_id,
-            t.c.kind,
+            t.c.entity_type,
             t.c.label,
             t.c.props,
             d.c.provider,
@@ -60,7 +60,13 @@ def members(conn: Connection) -> list[kj.Member]:
         props = row.props or {}
         one = found.setdefault(
             row.natural_id,
-            {"kind": row.kind, "label": row.label, "in": [], "names": set(), "on": set()},
+            {
+                "entity_type": row.entity_type,
+                "label": row.label,
+                "in": [],
+                "names": set(),
+                "on": set(),
+            },
         )
         one["in"].append(f"{row.provider}/{row.dataset_id}")
         one["names"] |= {row.label, *_texts(props.get("aliases"))} - {one["label"]}
@@ -70,12 +76,12 @@ def members(conn: Connection) -> list[kj.Member]:
         kj.Member(
             id=key,
             datasets=tuple(dict.fromkeys(one["in"])),
-            kind=one["kind"],
+            entity_type=one["entity_type"],
             label=one["label"],
             names=tuple(sorted(one["names"])),
             numbers=tuple(sorted(one["numbers"])),
             platforms=tuple(sorted(one["on"])),
-            family=families.get(one["kind"], ""),
+            family=families.get(one["entity_type"], ""),
         )
         for key, one in found.items()
     ]
@@ -148,19 +154,21 @@ def report(conn: Connection, order: Sequence[str] = ()) -> dict[str, Any]:
         kinds[by_id[one.shown].family] += 1
     return {
         "rules": kj.RULES,
-        "things": len(things),
+        "entities": len(things),
         "joined_sets": len(made.joined),
-        "things_in_them": sum(len(j.ids) for j in made.joined),
+        "entities_in_them": sum(len(j.ids) for j in made.joined),
         "by_rule": dict(sorted(rules.items())),
         "by_kind": dict(sorted(kinds.items())),
         "largest": [named(j.ids) for j in sorted(made.joined, key=lambda j: -len(j.ids))[:SOME]],
         "held": {
             "count": len(made.held),
-            "such_as": [{"things": named(h.ids), "why": h.why} for h in made.held[:SOME]],
+            "such_as": [{"entities": named(h.ids), "why": h.why} for h in made.held[:SOME]],
         },
         "proposed": {
             "count": len(made.proposed),
             "by_reason": dict(Counter(p.why.split(",")[0] for p in made.proposed).most_common()),
-            "such_as": [{"things": named((p.a, p.b)), "why": p.why} for p in made.proposed[:SOME]],
+            "such_as": [
+                {"entities": named((p.a, p.b)), "why": p.why} for p in made.proposed[:SOME]
+            ],
         },
     }

@@ -131,15 +131,15 @@ def _validate(release: Release, registry: Registry) -> None:
         )
     kinds: dict[str, str] = {}
     for thing in release.entities:
-        if thing.kind not in registry.entity_types:
-            raise ReleaseRefused(f"no module declares the kind {thing.kind!r}")
-        if REFERENCE not in registry.entity_types[thing.kind].origins:
-            raise ReleaseRefused(f"a dataset may not state the kind {thing.kind!r}")
+        if thing.entity_type not in registry.entity_types:
+            raise ReleaseRefused(f"no module declares the kind {thing.entity_type!r}")
+        if REFERENCE not in registry.entity_types[thing.entity_type].origins:
+            raise ReleaseRefused(f"a dataset may not state the kind {thing.entity_type!r}")
         if thing.key in kinds:
             raise ReleaseRefused(f"the key {thing.key!r} is in the release twice")
         if not thing.label.strip():
             raise ReleaseRefused(f"{thing.key!r} has no label")
-        kinds[thing.key] = thing.kind
+        kinds[thing.key] = thing.entity_type
     seen: set[str] = set()
     for link in release.relationships:
         if link.type not in registry.relationship_types:
@@ -180,9 +180,9 @@ def _other_ends(conn: Connection, release: Release) -> dict[str, tuple[int, str]
         return {}
     rt, ri = dataset_entities, dataset_identifiers
     kinds = {
-        int(r.entity_id): str(r.kind)
+        int(r.entity_id): str(r.entity_type)
         for r in conn.execute(
-            select(rt.c.entity_id, rt.c.kind).where(rt.c.until_ordinal.is_(None)).distinct()
+            select(rt.c.entity_id, rt.c.entity_type).where(rt.c.until_ordinal.is_(None)).distinct()
         )
     }
     out: dict[str, tuple[int, str]] = {}
@@ -207,7 +207,7 @@ def _joined(
 ) -> tuple[Release, Counter[str]]:
     """The release with only the links whose ends are there and of a kind the link may run
     between, and why the others were left out."""
-    kinds = {t.key: t.kind for t in release.entities} | {
+    kinds = {t.key: t.entity_type for t in release.entities} | {
         e: kind for e, (_i, kind) in others.items()
     }
     kept, left = [], Counter[str]()
@@ -420,9 +420,9 @@ def load_release(
 
     rt, lr, ri = dataset_entities, assertions, dataset_identifiers
     held_things = {
-        r.external_key: (r.kind, r.label, r.retired, r.props)
+        r.external_key: (r.entity_type, r.label, r.retired, r.props)
         for r in conn.execute(
-            select(rt.c.external_key, rt.c.kind, rt.c.label, rt.c.retired, rt.c.props).where(
+            select(rt.c.external_key, rt.c.entity_type, rt.c.label, rt.c.retired, rt.c.props).where(
                 rt.c.dataset_pk == pk, rt.c.until_ordinal.is_(None)
             )
         )
@@ -468,8 +468,8 @@ def load_release(
             n: who for n, who in held_numbers.items() if who in dropped | again or n in stated
         }
     if not spec.keeps:
-        _guard("things", len(held_things), len(gone_things), allow_loss)
-        _guard("links", len(held_links), len(gone_links), allow_loss)
+        _guard("entities", len(held_things), len(gone_things), allow_loss)
+        _guard("relationships", len(held_links), len(gone_links), allow_loss)
 
     taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.entities)).values())
     named = _items_naming(conn, taken) if taken else []
@@ -507,7 +507,7 @@ def load_release(
         for k in held_things.keys() & new_things.keys()
         if held_things[k]
         != (
-            new_things[k].kind,
+            new_things[k].entity_type,
             new_things[k].label,
             new_things[k].retired,
             dict(new_things[k].props),
@@ -561,7 +561,7 @@ def load_release(
                 "external_key": k,
                 "first_ordinal": ordinal,
                 "entity_id": id_of[k],
-                "kind": new_things[k].kind,
+                "entity_type": new_things[k].entity_type,
                 "label": new_things[k].label,
                 "retired": new_things[k].retired,
                 "props": dict(new_things[k].props),
@@ -607,8 +607,8 @@ def load_release(
         .where(dataset_releases.c.dataset_pk == pk, dataset_releases.c.ordinal == ordinal)
         .values(
             counts={
-                "things": report.entities,
-                "links": report.relationships,
+                "entities": report.entities,
+                "relationships": report.relationships,
                 "skipped": report.skipped,
             }
         )
@@ -654,12 +654,12 @@ def _insert(conn: Connection, table: Any, rows: Sequence[dict[str, Any]]) -> Non
 
 
 def _set_kinds(conn: Connection, entity_ids: Sequence[int]) -> None:
-    """``entities.kind`` from the statements that hold now, NULL when none does. Datasets that give
-    one thing two kinds are settled by the one loaded first, so the order of later loads does not
-    decide it; the ``kinds_disagree`` check reports the thing."""
+    """``entities.entity_type`` from the assertions that hold now, NULL when none does. Datasets
+    that give one entity two types are settled by the one loaded first, so the order of later loads
+    does not decide it; the ``kinds_disagree`` check reports the entity."""
     rt = dataset_entities
     said = (
-        select(rt.c.kind)
+        select(rt.c.entity_type)
         .where(rt.c.entity_id == entities.c.entity_id, rt.c.until_ordinal.is_(None))
         .order_by(rt.c.dataset_pk)
         .limit(1)
@@ -668,8 +668,8 @@ def _set_kinds(conn: Connection, entity_ids: Sequence[int]) -> None:
     for part in _chunks(entity_ids):
         conn.execute(
             update(entities)
-            .where(entities.c.entity_id.in_(part), entities.c.kind.is_distinct_from(said))
-            .values(kind=said, updated_at=func.now())
+            .where(entities.c.entity_id.in_(part), entities.c.entity_type.is_distinct_from(said))
+            .values(entity_type=said, updated_at=func.now())
         )
 
 

@@ -22,7 +22,7 @@ import { useKnowledgeStore } from './knowledge'
 function around(id: string, others: string[]): KnowledgeNeighbourhood {
   const node = (n: string) => ({
     id: n,
-    kind: 'security.technique',
+    entity_type: 'security.technique',
     label: n.toUpperCase(),
     retired: false,
     props: {},
@@ -51,8 +51,8 @@ describe('useKnowledgeStore', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     api.fetchKnowledgeTypes.mockResolvedValue({
-      kinds: [],
-      links: [
+      entity_types: [],
+      relationship_types: [
         { name: 'security.uses', label: 'uses', inverse_label: 'used by', definition: '', is_not: '' },
       ],
     })
@@ -186,11 +186,11 @@ describe('useKnowledgeStore', () => {
 
   it('gives a kind it has no look for its own colour and word', async () => {
     api.fetchKnowledgeTypes.mockResolvedValue({
-      kinds: [
+      entity_types: [
         { name: 'shop.gadget', label: 'Gadget', plural: 'Gadgets', definition: '', is_not: '' },
         { name: 'shop.maker', label: 'Maker', plural: 'Makers', definition: '', is_not: '' },
       ],
-      links: [],
+      relationship_types: [],
     })
     await useKnowledgeStore().hydrate()
     const [gadget, maker] = ['shop.gadget', 'shop.maker'].map((k) => graphNodeFill(k))

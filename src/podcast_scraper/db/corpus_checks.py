@@ -709,9 +709,9 @@ CHECKS: tuple[Check, ...] = (
         "a current thing's kind and a current link's type are ones an installed module declares "
         "(knowledge_types): the writers refuse any other, and the rows only check the form",
         """
-        SELECT DISTINCT 'kind ' || t.kind AS id
+        SELECT DISTINCT 'entity type ' || t.entity_type AS id
         FROM corpus.dataset_entities t
-        WHERE t.until_ordinal IS NULL AND NOT (t.kind = ANY(CAST(:kinds AS text[])))
+        WHERE t.until_ordinal IS NULL AND NOT (t.entity_type = ANY(CAST(:kinds AS text[])))
         UNION
         SELECT DISTINCT 'link ' || l.type
         FROM corpus.claims l
@@ -725,14 +725,14 @@ CHECKS: tuple[Check, ...] = (
         "is shown",
         """
         SELECT e.natural_id || ' ' || string_agg(
-            DISTINCT t.kind || ' (' || d.provider || '/' || d.dataset_id || ')', ', '
+            DISTINCT t.entity_type || ' (' || d.provider || '/' || d.dataset_id || ')', ', '
         ) AS id
         FROM corpus.dataset_entities t
         JOIN corpus.datasets d ON d.dataset_pk = t.dataset_pk
         JOIN corpus.entities e ON e.entity_id = t.entity_id
         WHERE t.until_ordinal IS NULL
         GROUP BY e.natural_id
-        HAVING count(DISTINCT t.kind) > 1
+        HAVING count(DISTINCT t.entity_type) > 1
         """,
     ),
     Check(

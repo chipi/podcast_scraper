@@ -45,7 +45,7 @@ def assess(conn: Connection, provider: str, dataset_id: str) -> dict[str, Any]:
         raise NotLoaded(f"{provider}/{dataset_id} is not loaded")
     pk = int(row.dataset_pk)
     things = conn.execute(
-        select(t.c.entity_id, t.c.kind, t.c.label, t.c.props, t.c.retired).where(
+        select(t.c.entity_id, t.c.entity_type, t.c.label, t.c.props, t.c.retired).where(
             t.c.dataset_pk == pk, t.c.until_ordinal.is_(None)
         )
     ).all()
@@ -56,7 +56,7 @@ def assess(conn: Connection, provider: str, dataset_id: str) -> dict[str, Any]:
     ).all()
     linked = {i for x in stated for i in (x.from_id, x.to_id)}
     alone = [x for x in things if x.entity_id not in linked]
-    kinds = Counter(x.kind for x in things)
+    kinds = Counter(x.entity_type for x in things)
     return {
         "dataset": f"{provider}/{dataset_id}",
         "title": row.title,
@@ -68,8 +68,8 @@ def assess(conn: Connection, provider: str, dataset_id: str) -> dict[str, Any]:
             "bytes": row.size_bytes,
             "left_out": (row.counts or {}).get("skipped", {}),
         },
-        "things": dict(kinds.most_common()),
-        "links": dict(Counter(x.type for x in stated).most_common()),
+        "entities": dict(kinds.most_common()),
+        "relationships": dict(Counter(x.type for x in stated).most_common()),
         "whole": {
             "with_a_description": _share(things, lambda x: bool(x.props.get("description"))),
             "with_an_address": _share(things, lambda x: bool(x.props.get("url"))),
@@ -97,8 +97,8 @@ def _some(found: Any) -> dict[str, Any]:
 def _twice(things: Any) -> list[Any]:
     """The things that share their kind and name with another of the dataset: two things, or one
     that its publisher gave two keys."""
-    seen = Counter((x.kind, name_key(x.label)) for x in things)
-    return [x for x in things if seen[(x.kind, name_key(x.label))] > 1]
+    seen = Counter((x.entity_type, name_key(x.label)) for x in things)
+    return [x for x in things if seen[(x.entity_type, name_key(x.label))] > 1]
 
 
 def _shared(conn: Connection, pk: int, things: Any) -> dict[str, Any]:
@@ -107,7 +107,7 @@ def _shared(conn: Connection, pk: int, things: Any) -> dict[str, Any]:
     t, a, b = dataset_entities, dataset_identifiers.alias("a"), dataset_identifiers.alias("b")
     mine = {int(x.entity_id) for x in things}
     others = conn.execute(
-        select(t.c.entity_id, t.c.kind, t.c.label).where(
+        select(t.c.entity_id, t.c.entity_type, t.c.label).where(
             t.c.dataset_pk != pk, t.c.until_ordinal.is_(None)
         )
     ).all()
@@ -121,8 +121,8 @@ def _shared(conn: Connection, pk: int, things: Any) -> dict[str, Any]:
             b.c.until_ordinal.is_(None),
         )
     ).scalar_one()
-    names = {(x.kind, name_key(x.label)) for x in others if int(x.entity_id) not in mine}
-    alike = [x for x in things if (x.kind, name_key(x.label)) in names]
+    names = {(x.entity_type, name_key(x.label)) for x in others if int(x.entity_id) not in mine}
+    alike = [x for x in things if (x.entity_type, name_key(x.label)) in names]
     return {
         "same_thing": len(mine & {int(x.entity_id) for x in others}),
         "same_number": int(numbers),
@@ -133,7 +133,7 @@ def _shared(conn: Connection, pk: int, things: Any) -> dict[str, Any]:
 def _touching(conn: Connection, things: Any) -> dict[str, Any]:
     """How many of its events somebody's own words lead to, and how surely."""
     kinds = {n for n, kind in registry().entity_types.items() if kind.event}
-    mine = {x.label for x in things if x.kind in kinds}
+    mine = {x.label for x in things if x.entity_type in kinds}
     if not mine:
         return {"count": 0}
     found: list[dict[str, Any]] = []

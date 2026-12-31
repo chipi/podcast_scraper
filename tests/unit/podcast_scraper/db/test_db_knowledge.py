@@ -61,8 +61,10 @@ def conn(url: str) -> Iterator[Connection]:  # noqa: F811
     engine.dispose()
 
 
-def _thing(key: str, label: str = "", kind: str = "security.technique", **fields: Any) -> Entity:
-    return Entity(key=key, scheme="test", kind=kind, label=label or key, **fields)
+def _thing(
+    key: str, label: str = "", entity_type: str = "security.technique", **fields: Any
+) -> Entity:
+    return Entity(key=key, scheme="test", entity_type=entity_type, label=label or key, **fields)
 
 
 def _uses(a: str, b: str, **fields: Any) -> Relationship:
@@ -151,10 +153,10 @@ def test_a_better_reader_makes_a_new_release_of_the_same_file(conn: Connection) 
 def test_a_feed_keeps_an_event_for_as_long_as_it_is_told(conn: Connection) -> None:
     feed = replace(SPEC, keeps=True, keep_days=30)
     old, new = (
-        _thing(k, kind="event.disaster", props={"known_on": day})
+        _thing(k, entity_type="event.disaster", props={"known_on": day})
         for k, day in (("old", "2025-12-01"), ("new", "2026-01-20"))
     )
-    land = _thing("land", kind="country")
+    land = _thing("land", entity_type="country")
     hit = [Relationship(key=e, type="event.hit", from_key=e, to_key="land") for e in ("old", "new")]
     _load(conn, _release([old, new, land], hit), spec=feed)
     report = _load(conn, _release([B], day=2), spec=feed)
@@ -229,7 +231,7 @@ def test_a_search_finds_what_a_person_types(conn: Connection) -> None:
     assert [knowledge.find(conn, q)[0]["guess"] for q in ("lock bit", "lockbti")] == [False, True]
     # What a pattern would read as a sign is only itself.
     assert keys("50% off_ers") == ["akira"] and keys("5_% off") == []
-    assert keys("--") == [] and keys("akira", kind="security.report", limit=1) == ["newer"]
+    assert keys("--") == [] and keys("akira", entity_type="security.report", limit=1) == ["newer"]
 
 
 def test_a_link_reaches_a_thing_of_another_dataset_once_that_is_stored(conn: Connection) -> None:
@@ -252,7 +254,7 @@ def test_a_link_to_a_thing_of_the_wrong_kind_is_left_out_and_counted(conn: Conne
     link = Relationship(
         key="k", type="security.weakness_in", from_key="w", to_key="id:object:test:far"
     )
-    report = _load(conn, _release([_thing("w", kind="security.weakness")], [link]))
+    report = _load(conn, _release([_thing("w", entity_type="security.weakness")], [link]))
     assert report.skipped == {
         "security.weakness_in from security.weakness to security.technique": 1
     }
@@ -300,7 +302,7 @@ def test_a_changed_thing_keeps_what_was_said_before(conn: Connection) -> None:
 def test_a_truncated_release_is_refused_unless_confirmed(conn: Connection) -> None:
     _load(conn, FIRST)
     short = _release([A, B], [_uses("a", "b")], day=2)
-    with pytest.raises(store.ReleaseRefused, match="2 of 4 current things"):
+    with pytest.raises(store.ReleaseRefused, match="2 of 4 current entities"):
         _load(conn, short)
     assert len(_links_now(conn)) == 4
     assert _load(conn, short, allow_loss=True).relationships["gone"] == 3
@@ -317,7 +319,7 @@ def test_an_older_release_is_refused_unless_asked_for(conn: Connection) -> None:
 @pytest.mark.parametrize(
     ("release", "says"),
     [
-        (_release([_thing("a", kind="security.rumour")]), "no module declares the kind"),
+        (_release([_thing("a", entity_type="security.rumour")]), "no module declares the kind"),
         (_release([A, A]), "is in the release twice"),
         (_release([A], [_uses("a", "z")]), "a thing the release does not hold"),
         (_release([A, B], [replace(_uses("a", "b"), type="security.likes")]), "the link type"),
@@ -413,11 +415,11 @@ def test_what_drops_out_of_a_feed_of_the_latest_takes_its_number_and_links_along
     conn: Connection,
 ) -> None:
     spec = replace(SPEC, keeps=True, keep_days=30)
-    old = _thing("e1", kind="event.disaster", props={"known_on": "2020-01-01"})
+    old = _thing("e1", entity_type="event.disaster", props={"known_on": "2020-01-01"})
     old = replace(old, identifiers=(("glide", "G1"),))
-    new = _thing("e2", kind="event.disaster", props={"known_on": "2026-01-30"})
+    new = _thing("e2", entity_type="event.disaster", props={"known_on": "2026-01-30"})
     new = replace(new, identifiers=(("glide", "G2"),))
-    place = _thing("p", kind="country")
+    place = _thing("p", entity_type="country")
     strikes = [
         Relationship(key=f"{e}>p", type="event.hit", from_key=e, to_key="p") for e in ("e1", "e2")
     ]
@@ -540,7 +542,7 @@ def _named_by_an_item(conn: Connection, thing: Entity, label: str) -> Corpus:
     item = corpus.items["1"][0]
     # As a row from before the guard on these ids.
     conn.execute(text("SELECT set_config('podcast.reference_load', 'on', true)"))
-    row = {**reference_entity_row(thing.natural_id, label), "kind": None}
+    row = {**reference_entity_row(thing.natural_id, label), "entity_type": None}
     conn.execute(pg_insert(entities).values(row).on_conflict_do_nothing())
     conn.execute(text("SELECT set_config('podcast.reference_load', '', true)"))
     entity = conn.execute(
@@ -781,7 +783,7 @@ def test_a_dataset_is_hidden_at_once_while_another_loads(
 
 def _kind(conn: Connection, thing: Entity) -> Optional[str]:
     return conn.execute(
-        select(entities.c.kind).where(entities.c.natural_id == thing.natural_id)
+        select(entities.c.entity_type).where(entities.c.natural_id == thing.natural_id)
     ).scalar_one()
 
 
@@ -797,7 +799,7 @@ def test_a_kind_follows_what_is_stated_now(conn: Connection) -> None:
 
 def test_a_thing_no_dataset_states_is_read_as_before_whatever_its_kind(conn: Connection) -> None:
     for natural_id, kind in (("object:own-1", None), ("object:own-2", "product")):
-        conn.execute(insert(entities).values(**entity_row(natural_id, "Own"), kind=kind))
+        conn.execute(insert(entities).values(**entity_row(natural_id, "Own"), entity_type=kind))
     ids = ["object:own-1", "object:own-2"]
     assert {e["natural_id"] for e in intents.entities_by_natural_ids(conn, ids)} == set(ids)
     assert set(ids) <= set(intents.shown_labels_by_type(conn, ["object"]))
@@ -825,14 +827,14 @@ def test_undo_takes_only_what_its_release_introduced(conn: Connection) -> None:
 
 def test_neighbours_are_capped_by_kind_and_the_rest_counted(conn: Connection) -> None:
     many = [_thing(f"t{n:02}") for n in range(5)]
-    worm = _thing("worm", kind="security.malware")
+    worm = _thing("worm", entity_type="security.malware")
     _load(conn, _release([A, worm, *many], [_uses("a", t.key) for t in (worm, *many)]))
     _show(conn)
     found = knowledge.neighbourhood(conn, A.natural_id, per_group=2)
     assert found is not None
     assert {n["label"] for n in found["nodes"]} == {"a", "worm", "t00", "t01"}
     assert found["left"] == [
-        {"type": "security.uses", "way": "out", "kind": "security.technique", "count": 3}
+        {"type": "security.uses", "way": "out", "entity_type": "security.technique", "count": 3}
     ]
 
 
@@ -923,7 +925,7 @@ def test_the_downgrade_refuses_while_a_dataset_is_stored(url: str) -> None:  # n
             c.commit()
             # One that stopped half way can be run again.
             c.execute(text("DROP TABLE corpus.assertions"))
-            c.execute(text("ALTER TABLE corpus.entities DROP COLUMN kind"))
+            c.execute(text("ALTER TABLE corpus.entities DROP COLUMN entity_type"))
             c.commit()
             command.downgrade(config, "corpus_0047_identity_decisions")
             c.commit()
@@ -972,7 +974,7 @@ def test_the_commands_that_only_read_ask_as_a_reader_does(
         assert json.loads(capsys.readouterr().out)["by_rule"] == {"name": 1}
         assert run_knowledge_cli(parse_knowledge_argv(["joins", "--evidence"]), log) == 0
         (entry,) = json.loads(capsys.readouterr().out)["groups"]
-        assert entry["source"] == "alias" and entry["kind"] == "security.group"
+        assert entry["source"] == "alias" and entry["entity_type"] == "security.group"
     finally:
         with engine.begin() as c:
             for table in ("dataset_entities", "dataset_releases", "datasets"):
