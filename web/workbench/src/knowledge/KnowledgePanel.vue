@@ -155,8 +155,8 @@ function move(step: number): void {
     <template v-if="store.isOpen">
       <span class="min-w-0 truncate text-muted" role="status" data-testid="knowledge-summary">
         <strong class="font-semibold text-surface-foreground">{{ focus?.label }}</strong>
-        · {{ store.nodes.size }} things, {{ store.edges.size }} links · double-click one to open its
-        links
+        · {{ store.nodes.size }} entities, {{ store.edges.size }} relationships · double-click one to open its
+        relationships
       </span>
       <label
         v-if="artifacts.parsedList.length"
