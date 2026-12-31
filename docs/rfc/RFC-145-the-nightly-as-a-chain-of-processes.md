@@ -69,7 +69,9 @@ second container with its own limit would be extra memory.
   cannot replace itself; no production path runs it. It keeps today's shape.
 - The topic-clusters rebuild route, still a thread in the API (`server/routes/index_rebuild.py:187`).
   The index rebuild and the corpus rollback already queue the `index --with-clusters` job
-  (`7836765f3`), so they take the chain through that job.
+  (`7836765f3`), so they take the chain through that job. Status: the rollback is now an operation
+  on the corpus rows and queues the incremental index job (never a full rebuild); see
+  [HTTP API](../api/HTTP_API.md) (`/api/corpus/runs`, `/api/corpus/rollbacks`).
 
 ## Constraints and assumptions
 

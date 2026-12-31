@@ -2978,9 +2978,11 @@ def _clusters(
         row["canonicals"] = []
     named_hidden, unserved = _named_items(conn, by_id.values())
     hidden = set() if viewer.sees_review else named_hidden
-    if not viewer.sees_review:
-        for row in by_id.values():
-            row["detail"] = _detail_without(row["detail"], hidden)
+    for row in by_id.values():
+        # A news item that is not served is no viewer's: the admin's detail keeps its other keys.
+        row["detail"] = _detail_without(
+            row["detail"], hidden | unserved, all_keys=viewer.sees_review
+        )
     for m in rows:
         cluster = by_id[m.pop("cluster_id")]
         lists = cluster["member_items"].get(m["topic_id"]) or {}
@@ -3044,11 +3046,14 @@ def _detail_item_ids(detail: dict[str, Any]) -> list[str]:
 _DETAIL_SHOWN = ("news_members", "news_scores", "news_count")
 
 
-def _detail_without(detail: dict[str, Any], hidden: set[str]) -> dict[str, Any]:
-    """``detail`` for a viewer who does not see review: its :data:`_DETAIL_SHOWN` keys, naming
-    none of ``hidden`` (RFC-138 §3). A news member whose every article is hidden is dropped, its
-    topic being that article's; ``news_count`` is the news scored, recounted."""
-    out = {k: v for k, v in detail.items() if k in _DETAIL_SHOWN}
+def _detail_without(
+    detail: dict[str, Any], hidden: set[str], *, all_keys: bool = False
+) -> dict[str, Any]:
+    """``detail`` naming none of ``hidden`` (RFC-138 §3, and the news items not served): for a
+    viewer who does not see review its :data:`_DETAIL_SHOWN` keys, for one who does (``all_keys``)
+    every key. A news member whose every article is hidden is dropped, its topic being that
+    article's; ``news_count`` is the news scored, recounted."""
+    out = dict(detail) if all_keys else {k: v for k, v in detail.items() if k in _DETAIL_SHOWN}
     if isinstance(detail.get("news_members"), list):
         kept = []
         for m in detail["news_members"]:

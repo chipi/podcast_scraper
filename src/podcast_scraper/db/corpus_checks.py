@@ -813,10 +813,12 @@ def _attribution_offenders(conn: Connection) -> list[str]:
 
 def _canonical_member_offenders(conn: Connection) -> list[str]:
     """The published build's canonical members :func:`graph.insight_shown` does not show (see
-    ``canonical_insight_members_served``): the rule's own expression, as the publish applies it."""
+    ``canonical_insight_members_served``): the rule's own expression, as the publish applies it.
+    A member of a rolled-back item is not one only while its insight would be shown with the item
+    served (:func:`graph.insight_shown_unrolled`); one hidden for another reason too still is."""
     from sqlalchemy import and_, not_, select
 
-    from podcast_scraper.db.graph import insight_shown
+    from podcast_scraper.db.graph import insight_shown, insight_shown_unrolled
 
     # An operator check reads every served insight, a show in review included.
     from podcast_scraper.db.schema import (
@@ -836,7 +838,10 @@ def _canonical_member_offenders(conn: Connection) -> list[str]:
             .join(i, i.c.insight_id == m.c.insight_id)
             .join(c, c.c.item_id == i.c.item_id)
         )
-        .where(not_(insight_shown(i, viewer=Viewer.ADMIN)), not_(c.c.rolled_back))
+        .where(
+            not_(insight_shown(i, viewer=Viewer.ADMIN)),
+            not_(and_(c.c.rolled_back, insight_shown_unrolled(i))),
+        )
     ).scalars()
     return [str(n) for n in found]
 

@@ -120,9 +120,11 @@ def _seed(
     *,
     outcome: Optional[str] = "run",
     path_run: Optional[str] = None,
+    path_feed: Optional[str] = None,
 ) -> None:
-    """One public item filed under ``feeds/<feed>/run_<path_run or run>/``, with an outcome of
-    ``outcome`` (``"run"``: this run; ``None``: no outcome row; any other: that run's key)."""
+    """One public item of ``feed`` filed under ``feeds/<path_feed or feed>/run_<path_run or run>/``,
+    with an outcome of ``outcome`` (``"run"``: this run; ``None``: no outcome row; any other: that
+    run's key)."""
     doc = _doc(feed, episode_id)
     engine = create_engine(normalize_url(db))
     try:
@@ -132,7 +134,9 @@ def _seed(
                 conn,
                 doc,
                 source_id,
-                metadata_relpath=f"feeds/{feed}/run_{path_run or run}/metadata/{episode_id}.json",
+                metadata_relpath=(
+                    f"feeds/{path_feed or feed}/run_{path_run or run}/metadata/{episode_id}.json"
+                ),
             )
             conn.execute(update(sources).values(audience="public"))
             conn.execute(update(content_items).values(audience="public"))
@@ -197,6 +201,32 @@ def _served(db: str) -> List[str]:
                     select(content_items.c.natural_id).where(content_items.c.served == 1)
                 ).scalars()
             )
+    finally:
+        engine.dispose()
+
+
+def _rows_of(db: str, rollback_id: int) -> List[Any]:
+    """``(natural id, open, held)`` of each item the rollback has a row for."""
+    engine = create_engine(normalize_url(db))
+    try:
+        with engine.connect() as conn:
+            return [
+                tuple(r)
+                for r in conn.execute(
+                    select(
+                        content_items.c.natural_id,
+                        item_rollback_items.c.open,
+                        item_rollback_items.c.held,
+                    )
+                    .select_from(
+                        item_rollback_items.join(
+                            content_items, content_items.c.item_id == item_rollback_items.c.item_id
+                        )
+                    )
+                    .where(item_rollback_items.c.rollback_id == rollback_id)
+                    .order_by(content_items.c.natural_id)
+                )
+            ]
     finally:
         engine.dispose()
 
@@ -406,8 +436,10 @@ def test_a_second_delete_names_the_item_as_already_rolled_back_and_writes_nothin
 
     assert again.status_code == 200
     assert (again.json()["withdrawn"], again.json()["already_rolled_back"]) == ([], ["ep-a1"])
-    assert again.json()["rollback_id"] is None and again.json()["index"] is None
-    assert _count(world["url"], item_rollbacks) == 1 and _revision(world["url"]) == revision
+    assert again.json()["index"] is None and _revision(world["url"]) == revision
+    # It flips nothing but records its claim: a held row, so the first rollback is undone after it.
+    assert _count(world["url"], item_rollbacks) == 2
+    assert _rows_of(world["url"], again.json()["rollback_id"]) == [("ep-a1", True, True)]
 
 
 def test_dry_run_writes_nothing(world: Dict[str, Any]) -> None:
@@ -420,6 +452,7 @@ def test_dry_run_writes_nothing(world: Dict[str, Any]) -> None:
     body = r.json()
     assert body["dry_run"] is True and body["would_withdraw"] == ["ep-a1", "ep-a2"]
     assert body["found_by"] == {"path": 0, "outcomes": 0, "both": 2}
+    assert body["found"] == {"path": [], "outcomes": [], "both": ["ep-a1", "ep-a2"]}
     assert body["sources"] == {"podcast:feed-a": 2}
     assert body["served_items"] == {"now": 4, "after": 2}
     assert _served(url_) == ["ep-a1", "ep-a2", "ep-a3", "ep-b1"]
@@ -454,16 +487,74 @@ def test_an_item_with_no_outcome_row_is_found_by_its_path(
         "DELETE", "/api/corpus/runs/R1", params={"feed": "a", "dry_run": "true"}
     )
     assert dry.json()["found_by"] == {"path": 1, "outcomes": 0, "both": 2}
+    assert dry.json()["found"]["path"] == ["ep-a9"]
 
     r = _delete(world["client"], "runs", "R1", feed="a")
     assert r.json()["withdrawn"] == ["ep-a1", "ep-a2", "ep-a9"]
+    assert (
+        r.json()["found"] == dry.json()["found"] and r.json()["found_by"] == dry.json()["found_by"]
+    )
 
 
-def test_an_item_the_two_sources_place_in_different_runs_refuses_the_run_and_writes_nothing(
+@pytest.mark.parametrize(
+    ("run", "found"),
+    [("X", "path"), ("Y", "outcomes")],
+    ids=["by-the-dir", "by-the-outcomes"],
+)
+def test_a_run_is_the_union_of_its_dir_and_its_outcomes(
+    world: Dict[str, Any], run: str, found: str
+) -> None:
+    """The file says run X and its outcomes say run Y: either run takes it, the plan names which
+    set found it, and what the DELETE writes is what the dry run listed."""
+    _seed(world["url"], "a", "X", "ep-odd", outcome="Y")
+    params = {"feed": "a"}
+
+    dry = world["client"].request(
+        "DELETE", f"/api/corpus/runs/{run}", params={**params, "dry_run": "true"}
+    )
+    assert dry.status_code == 200, dry.text
+    assert dry.json()["would_withdraw"] == ["ep-odd"]
+    assert dry.json()["found"] == {"path": [], "outcomes": [], "both": [], found: ["ep-odd"]}
+    assert dry.json()["found_by"] == {"path": 0, "outcomes": 0, "both": 0, found: 1}
+    assert _count(world["url"], item_rollbacks) == 0
+
+    r = _delete(world["client"], "runs", run, **params)
+
+    assert r.status_code == 200, r.text
+    assert r.json()["withdrawn"] == ["ep-odd"] and r.json()["found"] == dry.json()["found"]
+    assert _row(world["url"], "ep-odd")["rolled_back"] is True
+
+
+def test_a_run_dir_named_with_its_uuid_and_time_is_found_by_the_outcomes(
     world: Dict[str, Any],
 ) -> None:
-    """Its file says run R1 and its outcomes say R7."""
-    _seed(world["url"], "a", "R1", "ep-odd", outcome="R7")
+    """The measured shape: the dir is ``run_<uuid>_<time>``, the outcomes name ``run_<uuid>``."""
+    _seed(world["url"], "a", "U1", "ep-uu", outcome="run_U1", path_run="U1_20260101-120000")
+
+    r = _delete(world["client"], "runs", "U1", feed="a")
+
+    assert r.status_code == 200, r.text
+    assert r.json()["withdrawn"] == ["ep-uu"]
+    assert r.json()["found"] == {"path": [], "outcomes": ["ep-uu"], "both": []}
+
+
+def test_an_older_dir_that_is_no_ingestion_run_is_found_by_its_path(world: Dict[str, Any]) -> None:
+    """``run_<time>_<hash>``: no ingestion run has that id, and the outcomes are of another run."""
+    dirname = "20240102-030405_ab12cd"
+    _seed(world["url"], "a", dirname, "ep-old", outcome="R9")
+
+    r = _delete(world["client"], "runs", dirname, feed="a")
+
+    assert r.status_code == 200, r.text
+    assert r.json()["withdrawn"] == ["ep-old"]
+    assert r.json()["found"] == {"path": ["ep-old"], "outcomes": [], "both": []}
+
+
+def test_an_item_whose_file_is_in_another_feed_refuses_the_run_and_writes_nothing(
+    world: Dict[str, Any],
+) -> None:
+    """Its outcomes name run R1 of feed a's source, its file is under feed b."""
+    _seed(world["url"], "a", "R1", "ep-odd", path_feed="b")
     revision = _revision(world["url"])
 
     r = _delete(world["client"], "runs", "R1", feed="a")
@@ -624,11 +715,7 @@ def test_an_undo_with_no_change_since_restores_the_exact_before_state(
     assert _undo(client, rollback_id).status_code == 409  # already undone
 
 
-def test_an_undo_after_a_re_sync_changed_the_item_is_a_409_and_writes_nothing(
-    world: Dict[str, Any],
-) -> None:
-    url_, client = world["url"], world["client"]
-    rollback_id = _delete(client, "runs", "R1", feed="a").json()["rollback_id"]
+def _resync_title(url_: str) -> None:
     engine = create_engine(normalize_url(url_))
     try:
         with engine.begin() as conn:
@@ -641,8 +728,43 @@ def test_an_undo_after_a_re_sync_changed_the_item_is_a_409_and_writes_nothing(
             )
     finally:
         engine.dispose()
+
+
+def test_an_undo_after_a_re_sync_changed_only_the_content_keeps_the_new_content(
+    world: Dict[str, Any],
+) -> None:
+    url_, client = world["url"], world["client"]
+    rollback_id = _delete(client, "runs", "R1", feed="a").json()["rollback_id"]
+    _resync_title(url_)
     changed = _row(url_, "ep-a1")
     assert (changed["title"], changed["rolled_back"]) == ("Renamed", True)  # a re-sync keeps it
+
+    r = _undo(client, rollback_id)
+
+    assert r.status_code == 200, r.text
+    assert r.json()["restored"] == ["ep-a1", "ep-a2"]
+    after = _row(url_, "ep-a1")
+    assert (after["title"], after["rolled_back"], after["served"]) == ("Renamed", False, 1)
+    assert _served(url_) == ["ep-a1", "ep-a2", "ep-a3", "ep-b1"]
+
+
+def test_an_undo_after_a_re_sync_changed_a_served_flag_is_a_409_and_writes_nothing(
+    world: Dict[str, Any],
+) -> None:
+    url_, client = world["url"], world["client"]
+    rollback_id = _delete(client, "runs", "R1", feed="a").json()["rollback_id"]
+    engine = create_engine(normalize_url(url_))
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                update(content_items)
+                .where(content_items.c.natural_id == "ep-a1")
+                .values(unusable=True)
+            )
+    finally:
+        engine.dispose()
+    changed = _row(url_, "ep-a1")
+    assert (changed["unusable"], changed["rolled_back"]) == (True, True)
     revision = _revision(url_)
 
     r = _undo(client, rollback_id)
@@ -654,12 +776,78 @@ def test_an_undo_after_a_re_sync_changed_the_item_is_a_409_and_writes_nothing(
     assert _served(url_) == ["ep-a3", "ep-b1"]
 
 
+def test_rollbacks_that_overlap_are_undone_last_first(world: Dict[str, Any]) -> None:
+    """R1 takes ep-a1; the run R2 covers it too. R2 holds a claim on it, so R1's undo is a 409
+    naming it, R2's undo leaves it rolled back, and then R1's undo brings it back."""
+    url_, client = world["url"], world["client"]
+    first = _delete(client, "episodes", "ep-a1").json()["rollback_id"]
+    second = _delete(client, "runs", "R1", feed="a").json()
+    assert (second["withdrawn"], second["already_rolled_back"]) == (["ep-a2"], ["ep-a1"])
+    assert _rows_of(url_, second["rollback_id"]) == [("ep-a1", True, True), ("ep-a2", True, False)]
+    revision = _revision(url_)
+
+    blocked = _undo(client, first)
+
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["detail"]["items"] == ["ep-a1"]
+    assert _row(url_, "ep-a1")["rolled_back"] is True and _revision(url_) == revision
+    assert _rows_of(url_, first) == [("ep-a1", True, False)]
+
+    undone = _undo(client, second["rollback_id"])
+
+    assert undone.status_code == 200, undone.text
+    assert undone.json()["restored"] == ["ep-a2"]
+    assert (
+        _row(url_, "ep-a1")["rolled_back"] is True and _row(url_, "ep-a2")["rolled_back"] is False
+    )
+    assert _rows_of(url_, second["rollback_id"]) == [
+        ("ep-a1", False, True),
+        ("ep-a2", False, False),
+    ]
+
+    last = _undo(client, first)
+
+    assert last.status_code == 200, last.text
+    assert last.json()["restored"] == ["ep-a1"]
+    assert _served(url_) == ["ep-a1", "ep-a2", "ep-a3", "ep-b1"]
+
+
 def test_an_undo_needs_its_confirm_and_a_known_rollback(world: Dict[str, Any]) -> None:
     client = world["client"]
     rollback_id = _delete(client, "episodes", "ep-a1").json()["rollback_id"]
     assert _undo(client, rollback_id, confirm="wrong").status_code == 400
     assert _undo(client, 999999).status_code == 404
     assert _row(world["url"], "ep-a1")["rolled_back"] is True
+
+
+@pytest.mark.parametrize("rollback_id", [0, -1, 2**63, 2**70])
+def test_an_undo_id_outside_the_database_range_is_a_422(
+    world: Dict[str, Any], rollback_id: int
+) -> None:
+    r = _undo(world["client"], rollback_id)
+    assert r.status_code == 422, r.text
+    assert _count(world["url"], item_rollbacks) == 0
+
+
+def test_the_rollbacks_list_is_paged_newest_first(world: Dict[str, Any]) -> None:
+    client = world["client"]
+    ids = [
+        _delete(client, "episodes", e).json()["rollback_id"] for e in ("ep-a1", "ep-a2", "ep-a3")
+    ]
+
+    page = client.get("/api/corpus/rollbacks", params={"limit": 2}).json()
+    assert [x["rollback_id"] for x in page["rollbacks"]] == [ids[2], ids[1]]
+    assert (page["limit"], page["offset"]) == (2, 0)
+
+    rest = client.get("/api/corpus/rollbacks", params={"limit": 2, "offset": 2}).json()
+    assert [x["rollback_id"] for x in rest["rollbacks"]] == [ids[0]]
+    assert rest["rollbacks"][0]["items"] == ["ep-a1"]
+    assert (rest["limit"], rest["offset"]) == (2, 2)
+
+    default = client.get("/api/corpus/rollbacks").json()
+    assert (default["limit"], default["offset"]) == (100, 0) and len(default["rollbacks"]) == 3
+    for bad in ({"limit": 0}, {"limit": 1001}, {"offset": -1}):
+        assert client.get("/api/corpus/rollbacks", params=bad).status_code == 422
 
 
 def test_the_rollbacks_are_listed_open_and_undone(world: Dict[str, Any]) -> None:

@@ -1482,6 +1482,18 @@ def test_a_member_of_a_rolled_back_item_is_not_a_served_member_offender(
     assert "served_vs_flags" not in _failed(conn)
 
 
+def test_a_member_of_a_rolled_back_item_hidden_for_another_reason_too_still_fails(
+    conn: Connection, corpus: SimpleNamespace
+) -> None:
+    """The rollback is not the only reason insight:c2 is hidden, so it is the one offender; c1
+    would be shown with the item served and is allowed."""
+    conn.execute(
+        text(_update("content_items", "rolled_back = true, served = 0", "natural_id = 'ep-1'"))
+    )
+    conn.execute(text(_update("insights", "visible = false", "natural_id = 'insight:c2'")))
+    assert _served_members(conn).count == 1
+
+
 def test_a_member_of_an_item_withheld_without_a_rollback_still_fails(
     conn: Connection, corpus: SimpleNamespace
 ) -> None:

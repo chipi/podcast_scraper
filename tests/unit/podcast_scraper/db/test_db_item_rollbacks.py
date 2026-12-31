@@ -126,11 +126,13 @@ def test_a_rolled_back_item_cannot_be_stored_served(url: str, served: int) -> No
         engine.dispose()
 
 
-def test_an_item_is_in_at_most_one_open_rollback(url: str) -> None:  # noqa: F811
+def test_an_item_is_taken_by_at_most_one_open_rollback_and_held_by_any_number(
+    url: str,  # noqa: F811
+) -> None:
     engine = create_engine(normalize_url(url))
     take = text(
-        "INSERT INTO corpus.item_rollback_items (rollback_id, item_id, open, before, after) "
-        "SELECT r.rollback_id, i.item_id, :open, '{}', '{}' "
+        "INSERT INTO corpus.item_rollback_items (rollback_id, item_id, open, held, before, after) "
+        "SELECT r.rollback_id, i.item_id, :open, :held, '{}', '{}' "
         "FROM corpus.item_rollbacks r, corpus.content_items i "
         "WHERE r.natural_id = :n AND i.natural_id = :i"
     )
@@ -138,7 +140,7 @@ def test_an_item_is_in_at_most_one_open_rollback(url: str) -> None:  # noqa: F81
         with engine.connect() as c:
             try:
                 _insert_item(c, rolled_back=False, served=1)
-                for n in (1, 2, 3):
+                for n in (1, 2, 3, 4, 5):
                     c.execute(
                         text(
                             "INSERT INTO corpus.item_rollbacks "
@@ -147,10 +149,13 @@ def test_an_item_is_in_at_most_one_open_rollback(url: str) -> None:  # noqa: F81
                         ),
                         {"n": f"rollback:{n}", "i": _ITEM},
                     )
-                c.execute(take, {"n": "rollback:1", "i": _ITEM, "open": False})
-                c.execute(take, {"n": "rollback:2", "i": _ITEM, "open": True})
+                c.execute(take, {"n": "rollback:1", "i": _ITEM, "open": False, "held": False})
+                c.execute(take, {"n": "rollback:2", "i": _ITEM, "open": True, "held": False})
+                # A later rollback's claim on the item the open one took is no second taking.
+                c.execute(take, {"n": "rollback:4", "i": _ITEM, "open": True, "held": True})
+                c.execute(take, {"n": "rollback:5", "i": _ITEM, "open": True, "held": True})
                 with pytest.raises(IntegrityError, match="item_rollback_items_open_idx"):
-                    c.execute(take, {"n": "rollback:3", "i": _ITEM, "open": True})
+                    c.execute(take, {"n": "rollback:3", "i": _ITEM, "open": True, "held": False})
             finally:
                 c.rollback()
     finally:

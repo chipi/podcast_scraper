@@ -10,11 +10,15 @@ stay where they are and nothing is moved to a trash.
 - ``DELETE /api/corpus/runs/{run_id}?feed=<feed dir>``: a run's items of one feed. The feed is
   required: one API job's run id is shared by every feed it ran, and a run is never taken across
   feeds. The items are the union of what the run's outcomes name and what the item's own
-  ``metadata_relative_path`` places in the run's dir; an item the two sources disagree about is a
-  409 with nothing written.
-- ``POST /api/corpus/rollbacks/{rollback_id}/undo``: restores each item's row, or is a 409 naming
-  the items a later write changed.
-- ``GET /api/corpus/rollbacks``: every rollback, open and undone.
+  ``metadata_relative_path`` places in the run's dir (``found`` lists the natural ids of each
+  set: ``path``, ``outcomes``, ``both``); only an item whose file is in another feed is a 409
+  with nothing written.
+- ``POST /api/corpus/rollbacks/{rollback_id}/undo``: clears the flag on the items the rollback
+  took and keeps what was written since, or is a 409 naming the items that are no longer rolled
+  back, would not be served as they were, or are held by a later rollback (a rollback that covers
+  an item an earlier open one took records a claim on it, so rollbacks are undone last-first).
+- ``GET /api/corpus/rollbacks?limit=&offset=``: a page of the rollbacks, newest first, open and
+  undone.
 
 ``confirm`` must equal the id (the run id, the episode id or the rollback id); ``dry_run=true``
 returns the plan and writes nothing. The write is one transaction under the pipeline sync's leases
@@ -40,7 +44,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Path as PathParam, Query, Request
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.db import item_rollbacks as rollbacks, leases
@@ -145,6 +149,7 @@ def _plan_body(
         "already_rolled_back": [c.natural_id for c in plan.already],
         "sources": plan.by_source(),
         "found_by": plan.found_by,
+        "found": plan.found,
         "served_items": {
             "now": rollbacks.served_podcast_items(conn),
             "after": rollbacks.served_after(conn, plan),
@@ -220,6 +225,8 @@ def _roll(
         "feed": feed,
         "withdrawn": done.items,
         "already_rolled_back": done.already,
+        "found_by": done.found_by,
+        "found": done.found,
         "served_items": served,
         "index": index,
     }
@@ -283,7 +290,7 @@ def delete_corpus_episode(
 def undo_corpus_rollback(
     request: Request,
     background: BackgroundTasks,
-    rollback_id: int,
+    rollback_id: int = PathParam(ge=1, le=2**63 - 1),
     confirm: str | None = Query(default=None, description="Must equal rollback_id to confirm."),
 ) -> Dict[str, Any]:
     """Put a rollback's items back as they were, or 409 naming the ones a later write changed."""
@@ -317,8 +324,12 @@ def undo_corpus_rollback(
 
 
 @router.get("/corpus/rollbacks")
-def list_corpus_rollbacks() -> Dict[str, Any]:
-    """Every rollback, newest first: open ones (still holding their items out) and undone ones."""
+def list_corpus_rollbacks(
+    limit: int = Query(default=100, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+) -> Dict[str, Any]:
+    """A page of the rollbacks, newest first: open ones (still holding their items out) and
+    undone ones."""
     with _engine().connect() as conn:
-        found = rollbacks.list_rollbacks(conn)
-    return {"rollbacks": found}
+        found = rollbacks.list_rollbacks(conn, limit=limit, offset=offset)
+    return {"rollbacks": found, "limit": limit, "offset": offset}

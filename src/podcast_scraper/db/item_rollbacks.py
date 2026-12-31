@@ -3,14 +3,21 @@
 A rollback sets ``content_items.rolled_back``; ``served`` follows the CHECK (0), so every reader
 that applies ``graph._served`` stops showing the item and no file is read or moved. Each rollback
 keeps a receipt (``item_rollbacks``, ``item_rollback_items``) with every item's row before and
-after, which is what :func:`undo` restores and what it checks the row still is before it does: an
-item a later write changed (a re-sync, another rollback's undo) refuses the undo, naming it.
+after, which is what :func:`undo` restores. An undo only flips the flag: content written since (a
+re-sync's new title) is kept, and the undo refuses, naming the item, only when the item is no
+longer rolled back or restoring the flag would not give the ``served`` it had (a flag a re-sync
+changed).
+
+A rollback that covers an item an earlier open rollback took writes a held row for it (``held``,
+before == after): the claim. An undo of the earlier rollback is refused while a later open
+rollback holds one of its items, so rollbacks are undone last-first.
 
 The run scope finds its items by two sources and takes the union: the run's outcomes
 (``run_item_outcomes`` of the run whose ``ingestion_runs.natural_id`` is ``<run id>:<source>``) and
 the item's own ``metadata_relative_path`` (``feeds/<feed>/run_<run id>/...``). Two feeds of one API
-job share a run id, so the feed names the dir and its sources. An item both sources know and
-disagree about is refused (:class:`Disagreement`), with nothing written.
+job share a run id, so the feed names the dir and its sources. The plan lists the items each
+source found, so what is written is what a dry run showed; an item whose file is in another feed
+is refused (:class:`Disagreement`), with nothing written.
 
 The functions take the caller's connection; :func:`roll_back_under_leases` and
 :func:`undo_under_leases` take the leases the pipeline's sync takes (``corpus`` shared, each
@@ -27,8 +34,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from sqlalchemy import and_, any_, BigInteger, func, literal, or_, select, update
-from sqlalchemy.dialects.postgresql import ARRAY, insert
+from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection, Engine
 
 from podcast_scraper.content_types import PODCAST_ONLY
@@ -57,7 +64,7 @@ class NotFound(LookupError):
 
 
 class Disagreement(ValueError):
-    """The two sources disagree about an item's run or feed; nothing was written."""
+    """An item the run's outcomes name has its file in another feed; nothing was written."""
 
 
 class Conflict(ValueError):
@@ -98,10 +105,12 @@ class Candidate:
 
 @dataclass
 class Plan:
-    """The items a rollback would take, and which source named each."""
+    """The items a rollback would take, and which source named each: ``found_by`` counts and
+    ``found`` lists the natural ids of each set."""
 
     items: list[Candidate]
     found_by: dict[str, int] = field(default_factory=dict)
+    found: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def fresh(self) -> list[Candidate]:
@@ -121,12 +130,16 @@ class Plan:
 
 @dataclass(frozen=True)
 class Result:
-    """What a rollback or an undo did; ``rollback_id`` is None when it took no item."""
+    """What a rollback or an undo did: ``items`` are the natural ids whose flag it flipped,
+    ``already`` those a rollback only holds a claim on; ``found_by`` and ``found`` are the plan's
+    (see :class:`Plan`)."""
 
     rollback_id: Optional[int]
     natural_id: Optional[str]
     items: list[str]
     already: list[str]
+    found_by: dict[str, int] = field(default_factory=dict)
+    found: dict[str, list[str]] = field(default_factory=dict)
 
 
 def _select_items() -> Any:
@@ -165,39 +178,16 @@ def episode_plan(conn: Connection, natural_id: str, *, lock: bool = False) -> Pl
     )
     if not items:
         raise NotFound(f"No episode found for episode_id {natural_id!r}.")
-    return Plan(items, {"episode": len(items)})
-
-
-def _outcome_keys(conn: Connection, items: list[Candidate]) -> dict[int, set[str]]:
-    """The run keys of every pipeline run that recorded an outcome for each item: the run's
-    ``natural_id`` without its ``:<source>`` suffix."""
-    keys: dict[int, set[str]] = {}
-    if not items:
-        return keys
-    by_id = {c.item_id: c for c in items}
-    rows = conn.execute(
-        select(run_item_outcomes.c.item_id, ingestion_runs.c.natural_id)
-        .select_from(
-            run_item_outcomes.join(
-                ingestion_runs, ingestion_runs.c.run_id == run_item_outcomes.c.run_id
-            )
-        )
-        .where(
-            run_item_outcomes.c.item_id == any_(literal(sorted(by_id), ARRAY(BigInteger))),
-            ingestion_runs.c.job_kind.is_(None),
-        )
-    ).all()
-    for item_id, run in rows:
-        suffix = f":{by_id[item_id].source}"
-        keys.setdefault(item_id, set()).add(run[: -len(suffix)] if run.endswith(suffix) else run)
-    return keys
+    return Plan(items, {"episode": len(items)}, {"episode": [c.natural_id for c in items]})
 
 
 def run_plan(conn: Connection, run_id: str, feed: str, *, lock: bool = False) -> Plan:
     """The items of run ``run_id`` of feed ``feed`` (its dir under ``feeds/``): the union of the
     items the run's outcomes name and those whose own ``metadata_relative_path`` is in the run's
-    dir, in the feed's sources. :class:`NotFound` when the feed has no item or the run none;
-    :class:`Disagreement` for an item the two sources place in different runs or feeds."""
+    dir, in the feed's sources. An item one source names and the other places in another run is
+    in the union: either source is the operator's evidence that it belongs to the run.
+    :class:`NotFound` when the feed has no item or the run none; :class:`Disagreement` for an item
+    whose file is in another feed."""
     # An alias: the sources are read inside statements over ``content_items`` itself.
     of_feed = content_items.alias("of_feed")
     feed_sources = select(of_feed.c.source_id).where(
@@ -240,31 +230,24 @@ def run_plan(conn: Connection, run_id: str, feed: str, *, lock: bool = False) ->
     if not wanted:
         raise NotFound(f"No item found for run {run_id!r} of feed {feed!r}.")
     items = _candidates(conn, content_items.c.item_id.in_(sorted(wanted)), lock=lock)
-    keys = _outcome_keys(conn, items)
-    disagreements = []
+    elsewhere = []
     for c in items:
         match = _RUN_DIR.match(c.path or "")
-        run_dir = match["run"] if match else None
         if match and match["feed"] != feed:
-            disagreements.append(f"{c.natural_id}: its file is in feed {match['feed']!r}")
-            continue
-        if run_dir is None or not keys.get(c.item_id):
-            continue
-        by_dir = run_dir == f"run_{run_id}" or run_dir.startswith(f"run_{run_id}_")
-        by_run = bool(keys[c.item_id] & {run_id, f"run_{run_id}"})
-        if by_dir != by_run:
-            disagreements.append(
-                f"{c.natural_id}: its file is in {run_dir!r} and its outcomes are of "
-                f"{sorted(keys[c.item_id])}"
-            )
-    if disagreements:
-        raise Disagreement("; ".join(disagreements))
-    found = {
-        "path": len(by_path - by_outcome),
-        "outcomes": len(by_outcome - by_path),
-        "both": len(by_path & by_outcome),
+            elsewhere.append(f"{c.natural_id}: its file is in feed {match['feed']!r}")
+    if elsewhere:
+        raise Disagreement("; ".join(elsewhere))
+    sets = {
+        "path": by_path - by_outcome,
+        "outcomes": by_outcome - by_path,
+        "both": by_path & by_outcome,
     }
-    return Plan(items, found)
+    named = {c.item_id: c.natural_id for c in items}
+    return Plan(
+        items,
+        {k: len(v) for k, v in sets.items()},
+        {k: sorted((named[i] for i in v), key=lambda n: n.encode()) for k, v in sets.items()},
+    )
 
 
 def served_podcast_items(conn: Connection) -> int:
@@ -296,12 +279,12 @@ def roll_back(
     audit_id: Optional[str] = None,
 ) -> Result:
     """Set ``rolled_back`` on the plan's items that are not, and write the receipt; the revision
-    is the caller's (:func:`roll_back_under_leases`). An item already rolled back keeps its first
-    receipt and is only named. A plan with no fresh item writes nothing."""
+    is the caller's (:func:`roll_back_under_leases`). An item already rolled back keeps the first
+    rollback's flag flip and is named; this rollback records a held row for it, so the earlier
+    rollback cannot be undone from under it. A plan whose every item is already rolled back writes
+    that receipt and flips nothing."""
     already = [c.natural_id for c in plan.already]
     fresh = plan.fresh
-    if not fresh:
-        return Result(None, None, [], already)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     natural_id = ":".join(p for p in (scope, target, feed, stamp) if p)
     rollback_id = conn.execute(
@@ -316,27 +299,44 @@ def roll_back(
         )
         .returning(item_rollbacks.c.rollback_id)
     ).scalar_one()
-    stamped: dict[int, datetime] = dict(
-        conn.execute(
-            update(content_items)
-            .where(content_items.c.item_id.in_([c.item_id for c in fresh]))
-            .values(rolled_back=True, served=0, updated_at=func.now())
-            .returning(content_items.c.item_id, content_items.c.updated_at)
-        ).all()
+    stamped: dict[int, datetime] = {}
+    if fresh:
+        stamped = dict(
+            conn.execute(
+                update(content_items)
+                .where(content_items.c.item_id.in_([c.item_id for c in fresh]))
+                .values(rolled_back=True, served=0, updated_at=func.now())
+                .returning(content_items.c.item_id, content_items.c.updated_at)
+            ).all()
+        )
+    rows = [
+        {
+            "rollback_id": rollback_id,
+            "item_id": c.item_id,
+            "held": False,
+            "before": c.state(rolled_back=False, served=c.served, updated_at=c.updated_at),
+            "after": c.state(rolled_back=True, served=0, updated_at=stamped[c.item_id]),
+        }
+        for c in fresh
+    ] + [
+        {
+            "rollback_id": rollback_id,
+            "item_id": c.item_id,
+            "held": True,
+            "before": c.state(rolled_back=True, served=c.served, updated_at=c.updated_at),
+            "after": c.state(rolled_back=True, served=c.served, updated_at=c.updated_at),
+        }
+        for c in plan.already
+    ]
+    conn.execute(insert(item_rollback_items), rows)
+    return Result(
+        int(rollback_id),
+        natural_id,
+        [c.natural_id for c in fresh],
+        already,
+        plan.found_by,
+        plan.found,
     )
-    conn.execute(
-        insert(item_rollback_items),
-        [
-            {
-                "rollback_id": rollback_id,
-                "item_id": c.item_id,
-                "before": c.state(rolled_back=False, served=c.served, updated_at=c.updated_at),
-                "after": c.state(rolled_back=True, served=0, updated_at=stamped[c.item_id]),
-            }
-            for c in fresh
-        ],
-    )
-    return Result(int(rollback_id), natural_id, [c.natural_id for c in fresh], already)
 
 
 def _under_leases(
@@ -411,10 +411,13 @@ def _receipt(conn: Connection, rollback_id: int, *, lock: bool) -> Any:
 
 
 def _open_items(conn: Connection, rollback_id: int, *, lock: bool) -> list[tuple[Candidate, Any]]:
-    """The rollback's open items, as their rows are now, with their receipts."""
+    """The rollback's open items (held ones too: ``row["held"]``), as their rows are now, with
+    their receipts."""
     statement = (
         _select_items()
-        .add_columns(item_rollback_items.c.before, item_rollback_items.c.after)
+        .add_columns(
+            item_rollback_items.c.before, item_rollback_items.c.after, item_rollback_items.c.held
+        )
         .join(item_rollback_items, item_rollback_items.c.item_id == content_items.c.item_id)
         .where(item_rollback_items.c.rollback_id == rollback_id, item_rollback_items.c.open)
         .order_by(content_items.c.natural_id.collate("C"))
@@ -423,48 +426,77 @@ def _open_items(conn: Connection, rollback_id: int, *, lock: bool) -> list[tuple
         statement = statement.with_for_update(of=content_items)
     found = []
     for row in conn.execute(statement).mappings():
-        fields = {k: v for k, v in row.items() if k not in ("before", "after")}
+        fields = {k: v for k, v in row.items() if k not in ("before", "after", "held")}
         found.append((Candidate(**fields), row))
     return found
+
+
+def _held_by_later(conn: Connection, rollback_id: int, item_ids: list[int]) -> list[str]:
+    """The natural ids of ``item_ids`` that an open rollback made after ``rollback_id`` holds."""
+    if not item_ids:
+        return []
+    names = {
+        str(n)
+        for n in conn.execute(
+            select(content_items.c.natural_id)
+            .select_from(
+                item_rollback_items.join(
+                    content_items, content_items.c.item_id == item_rollback_items.c.item_id
+                )
+            )
+            .where(
+                item_rollback_items.c.item_id.in_(item_ids),
+                item_rollback_items.c.held,
+                item_rollback_items.c.open,
+                item_rollback_items.c.rollback_id > rollback_id,
+            )
+        ).scalars()
+    }
+    return sorted(names, key=lambda n: n.encode())
 
 
 def undo(
     conn: Connection, rollback_id: int, *, actor_kind: str, audit_id: Optional[str] = None
 ) -> Result:
-    """Restore each open item's ``before``, mark the rollback undone, and name the items.
+    """Flip ``rolled_back`` back on each item the rollback took, close its rows, mark it undone,
+    and name the items. Content written since the rollback is kept: the undo changes the flag and
+    what follows from it (``served``), nothing else.
 
-    :class:`Conflict` (nothing written) when the rollback is already undone, or an item's row is
-    not what the receipt's ``after`` says (its ``updated_at`` or ``rolled_back`` differs: a later
-    write changed it), or restoring would not give the ``served`` it had. :class:`NotFound` for an
-    unknown rollback."""
+    :class:`Conflict` (nothing written) when the rollback is already undone, a later open rollback
+    holds one of its items (undo that one first), an item is no longer rolled back, or clearing the
+    flag would not give the ``served`` the item had (a flag a later write changed).
+    :class:`NotFound` for an unknown rollback. A held row (a claim on an item an earlier rollback
+    took) flips nothing and closes with the rest."""
     receipt = _receipt(conn, rollback_id, lock=True)
     if receipt["undone_at"] is not None:
         raise Conflict(f"Rollback {rollback_id} is already undone.", [])
     held = _open_items(conn, rollback_id, lock=True)
+    taken = [(item, row) for item, row in held if not row["held"]]
+    later = _held_by_later(conn, rollback_id, [item.item_id for item, _ in taken])
+    if later:
+        raise Conflict(
+            f"Rollback {rollback_id} cannot be undone: {len(later)} item(s) are held by a later "
+            "rollback, which is undone first.",
+            later,
+        )
     changed = []
     restore = []
-    for item, row in held:
-        after, before = row["after"], row["before"]
-        if (
-            item.updated_at != datetime.fromisoformat(after["updated_at"])
-            or item.rolled_back != after["rolled_back"]
-        ):
-            changed.append(item.natural_id)
-            continue
+    for item, row in taken:
+        before = row["before"]
         served = served_from(
             unusable=item.unusable,
             withheld=item.withheld,
             text_kept=item.text_kept,
             rolled_back=before["rolled_back"],
         )
-        if served != before["served"]:
+        if not item.rolled_back or served != before["served"]:
             changed.append(item.natural_id)
             continue
         restore.append((item, before))
     if changed:
         raise Conflict(
-            f"Rollback {rollback_id} cannot be undone: {len(changed)} item(s) changed since it "
-            "was made or would not be served as they were.",
+            f"Rollback {rollback_id} cannot be undone: {len(changed)} item(s) are no longer rolled "
+            "back or would not be served as they were.",
             changed,
         )
     for item, before in restore:
@@ -513,25 +545,39 @@ def undo_under_leases(
     return _under_leases(engine, holder, sources_of, work)
 
 
-def list_rollbacks(conn: Connection) -> list[dict[str, Any]]:
-    """Every rollback, newest first: its fields, ``open`` (not undone), the natural ids of its
-    items and how many are still held."""
+def list_rollbacks(conn: Connection, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
+    """One page of the rollbacks, newest first: each one's fields, ``open`` (not undone), the
+    natural ids of the items it took (``items``) and of those it only holds a claim on
+    (``held``)."""
     rows = (
-        conn.execute(select(item_rollbacks).order_by(item_rollbacks.c.rollback_id.desc()))
+        conn.execute(
+            select(item_rollbacks)
+            .order_by(item_rollbacks.c.rollback_id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
         .mappings()
         .all()
     )
     named: dict[int, list[str]] = {}
-    for rollback_id, natural_id in conn.execute(
-        select(item_rollback_items.c.rollback_id, content_items.c.natural_id)
-        .select_from(
-            item_rollback_items.join(
-                content_items, content_items.c.item_id == item_rollback_items.c.item_id
+    claimed: dict[int, list[str]] = {}
+    if rows:
+        for rollback_id, natural_id, is_held in conn.execute(
+            select(
+                item_rollback_items.c.rollback_id,
+                content_items.c.natural_id,
+                item_rollback_items.c.held,
             )
-        )
-        .order_by(item_rollback_items.c.rollback_id, content_items.c.natural_id.collate("C"))
-    ):
-        named.setdefault(int(rollback_id), []).append(str(natural_id))
+            .select_from(
+                item_rollback_items.join(
+                    content_items, content_items.c.item_id == item_rollback_items.c.item_id
+                )
+            )
+            .where(item_rollback_items.c.rollback_id.in_([int(r["rollback_id"]) for r in rows]))
+            .order_by(item_rollback_items.c.rollback_id, content_items.c.natural_id.collate("C"))
+        ):
+            into = claimed if is_held else named
+            into.setdefault(int(rollback_id), []).append(str(natural_id))
     return [
         {
             "rollback_id": int(r["rollback_id"]),
@@ -547,6 +593,7 @@ def list_rollbacks(conn: Connection) -> list[dict[str, Any]]:
             "undone_by_kind": r["undone_by_kind"],
             "undone_audit_id": r["undone_audit_id"],
             "items": named.get(int(r["rollback_id"]), []),
+            "held": claimed.get(int(r["rollback_id"]), []),
         }
         for r in rows
     ]

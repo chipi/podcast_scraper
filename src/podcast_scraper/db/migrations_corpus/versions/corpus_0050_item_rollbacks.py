@@ -69,6 +69,7 @@ def upgrade() -> None:
         sa.Column("rollback_id", sa.BigInteger(), nullable=False),
         sa.Column("item_id", sa.BigInteger(), nullable=False),
         sa.Column("open", sa.Boolean(), server_default=sa.text("true"), nullable=False),
+        sa.Column("held", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("before", postgresql.JSONB(), nullable=False),
         sa.Column("after", postgresql.JSONB(), nullable=False),
         sa.ForeignKeyConstraint(
@@ -91,7 +92,7 @@ def upgrade() -> None:
         "item_rollback_items",
         ["item_id"],
         unique=True,
-        postgresql_where=sa.text("open"),
+        postgresql_where=sa.text("open AND NOT held"),
         schema=schema,
     )
 

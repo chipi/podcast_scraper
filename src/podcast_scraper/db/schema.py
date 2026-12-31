@@ -693,7 +693,9 @@ item_rollbacks = Table(
 
 # One row per item a rollback took: ``before`` and ``after`` are its ``rolled_back``, ``served``,
 # ``unusable``, ``withheld``, ``text_kept`` and ``updated_at`` (ISO). ``open`` is true until the
-# rollback is undone, and at most one open rollback holds an item.
+# rollback is undone. ``held`` marks the claim a later rollback makes on an item an earlier open
+# one already took (before == after, nothing flipped): at most one open rollback takes an item, and
+# the earlier one's undo waits for every open claim on it to close.
 item_rollback_items = Table(
     "item_rollback_items",
     corpus_metadata,
@@ -710,9 +712,15 @@ item_rollback_items = Table(
         primary_key=True,
     ),
     Column("open", Boolean, nullable=False, server_default=true()),
+    Column("held", Boolean, nullable=False, server_default=text("false")),
     Column("before", JSONB, nullable=False),
     Column("after", JSONB, nullable=False),
-    Index("item_rollback_items_open_idx", "item_id", unique=True, postgresql_where=text("open")),
+    Index(
+        "item_rollback_items_open_idx",
+        "item_id",
+        unique=True,
+        postgresql_where=text("open AND NOT held"),
+    ),
 )
 
 # A document is one version of one kind and variant of an item; the served one is the one no row

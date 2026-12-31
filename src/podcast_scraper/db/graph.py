@@ -526,12 +526,16 @@ def _quoted(i: Any) -> ColumnElement[bool]:
     )
 
 
+def _insight_current(i: Any, item_shown: ColumnElement[bool]) -> ColumnElement[bool]:
+    return and_(i.c.visible, _routed(i), not_superseded(i), item_shown)
+
+
 def insight_current(i: Any, *, viewer: Viewer) -> ColumnElement[bool]:
     """The rule for an insight the enrichers read (plan row 31), over ``insights`` or an
     alias of it: current, visible, not routed ``drop``, on a shown item. Grounded or not and
     with a quote or not, as the GI file holds every insight GI wrote: an enricher that counts
     ungrounded insights (``grounding_rate``) reads them. :func:`insight_shown` is it and more."""
-    return and_(i.c.visible, _routed(i), not_superseded(i), _shown(i.c.item_id, viewer))
+    return _insight_current(i, _shown(i.c.item_id, viewer))
 
 
 def quote_current(ev: Any, *, viewer: Viewer) -> ColumnElement[bool]:
@@ -548,6 +552,20 @@ def insight_shown(i: Any, *, viewer: Viewer) -> ColumnElement[bool]:
     shown item. ``item_insights``, every graph edge and every projection read it; Common imports
     it from ``db.intents`` rather than restate it."""
     return and_(insight_current(i, viewer=viewer), i.c.grounded.is_(True), _quoted(i))
+
+
+def insight_shown_unrolled(i: Any) -> ColumnElement[bool]:
+    """:func:`insight_shown` for the admin with the insight's item not rolled back (an operator's
+    ``rolled_back`` read as false; its other flags as stored): whether a rollback is the only
+    reason the insight is hidden. ``check-corpus`` reads it; no surface does."""
+    c = fk_free(content_items).alias()
+    item_served = exists().where(
+        c.c.item_id == i.c.item_id,
+        ~c.c.unusable,
+        ~c.c.withheld,
+        c.c.text_kept,
+    )
+    return and_(_insight_current(i, item_served), i.c.grounded.is_(True), _quoted(i))
 
 
 def quote_shown(ev: Any, *, viewer: Viewer) -> ColumnElement[bool]:

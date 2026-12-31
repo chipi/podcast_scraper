@@ -4,6 +4,7 @@ that became unusable, is in the stored list until the next build and in no read.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -42,7 +43,14 @@ def _topic(c: Connection, natural_id: str) -> int:
     return entity_id
 
 
-def _cluster(c: Connection, build: int, kind: str, natural_id: str, members: list[int]) -> None:
+def _cluster(
+    c: Connection,
+    build: int,
+    kind: str,
+    natural_id: str,
+    members: list[int],
+    detail: dict[str, Any] | None = None,
+) -> None:
     cluster_id = c.execute(
         insert(cluster_ids)
         .values(kind=kind, natural_id=natural_id)
@@ -57,12 +65,13 @@ def _cluster(c: Connection, build: int, kind: str, natural_id: str, members: lis
             position=0,
             member_count=len(members),
             detail={
+                **(detail or {}),
                 "member_items": {
                     "topic:one": {
                         "episode_ids": ["ep-a", "ep-rolled", "ep-unusable", "ep-ghost"],
                         "news_item_ids": ["news-a", "news-rolled"],
                     }
-                }
+                },
             },
         )
     )
@@ -74,7 +83,7 @@ def _cluster(c: Connection, build: int, kind: str, natural_id: str, members: lis
         )
 
 
-def _world(c: Connection) -> None:
+def _world(c: Connection, detail: dict[str, Any] | None = None) -> None:
     source = _source(c, audience="public")
     items: dict[str, dict[str, Any]] = {
         "ep-a": {},
@@ -98,8 +107,8 @@ def _world(c: Connection) -> None:
         .values(rule_version="files", state="published")
         .returning(cluster_builds.c.build_id)
     ).scalar_one()
-    _cluster(c, build, "theme", "tc:one", [one, two])
-    _cluster(c, build, "storyline", "thc:one", [one, two])
+    _cluster(c, build, "theme", "tc:one", [one, two], detail)
+    _cluster(c, build, "storyline", "thc:one", [one, two], detail)
 
 
 def _member(found: list[dict[str, Any]], natural_id: str) -> dict[str, Any]:
@@ -132,5 +141,38 @@ def test_a_storylines_episodes_are_only_served_ones(
         storylines = intents.clusters_of_kind(conn, "storyline", viewer=viewer)
         storyline = next(row for row in storylines if row["natural_id"] == "thc:one")
         assert groupings_rows.storyline_episode_ids(storyline) == frozenset({"ep-a", "ep-ghost"})
+    finally:
+        trans.rollback()
+
+
+@pytest.mark.parametrize("viewer", [Viewer.PUBLIC, Viewer.ADMIN], ids=["public", "admin"])
+def test_a_rolled_back_news_item_leaves_the_theme_and_storyline_detail(
+    conn: Connection, viewer: Viewer  # noqa: F811
+) -> None:
+    """Whoever reads, the detail's ``news_members`` and ``news_scores`` do not name an unserved
+    news item (a member whose only article it was goes with it); the admin keeps the other keys."""
+    trans = conn.begin()
+    try:
+        _world(
+            conn,
+            {
+                "news_members": [
+                    {"topic_id": "topic:two", "news_item_ids": ["news-a", "news-rolled"]},
+                    {"topic_id": "topic:three", "news_item_ids": ["news-rolled"]},
+                ],
+                "news_scores": {"news-a": 0.5, "news-rolled": 0.7},
+                "news_count": 2,
+                "builder_note": "kept for the admin",
+            },
+        )
+        for kind in ("theme", "storyline"):
+            row = intents.clusters_of_kind(conn, kind, viewer=viewer)[0]
+            detail = row["detail"]
+            assert "news-rolled" not in json.dumps(row, default=str), kind
+            assert detail["news_members"] == [
+                {"topic_id": "topic:two", "news_item_ids": ["news-a"]}
+            ]
+            assert detail["news_scores"] == {"news-a": 0.5} and detail["news_count"] == 1
+            assert ("builder_note" in detail) is (viewer is Viewer.ADMIN)
     finally:
         trans.rollback()
