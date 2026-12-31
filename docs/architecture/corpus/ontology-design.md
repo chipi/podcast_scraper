@@ -316,6 +316,53 @@ competency question. Every assertion carries the ontology and mapping versions i
 is deprecated with what replaces it, its name is never used again, and a migration writes new assertions without
 editing old ones.
 
+## From knowledge to action: a user's own records
+
+The knowledge base says what happened and what it bears on. It becomes useful to a person when it is held against
+what is theirs. That is the source of *depends on* for whoever runs the platform, and the reason the exposure rule
+exists.
+
+**What a user records.** A short description of their own world, in the ontology's terms:
+
+| A person | A company | In the ontology |
+| --- | --- | --- |
+| the computers and phones they use, with operating system and version | a CMDB or a software bill of materials, with versions | *depends on* an Offering, with a version |
+| where they live, a second home | sites, plants, offices | *located in* a Place, or *operates* a Site at a point |
+| their email addresses and accounts | domains, tenants, accounts | an identifier of an Agent, held at an Offering |
+| the services and suppliers they rely on | vendors and providers | *depends on* an Agent or an Offering |
+
+**How it turns into an answer.**
+
+```mermaid
+flowchart LR
+  P["RECORD<br/>what is mine"] --> R["RESOLVE<br/>each record to a known entity,<br/>by an identifier"]
+  R --> W["WATCH<br/>the exposure rule, at each<br/>new release and event"]
+  W --> A["TELL<br/>what happened, why it concerns me,<br/>how sure, what to do"]
+  A --> D["DECIDE<br/>done, not affected,<br/>not mine"]
+  D --> W
+```
+
+1. **Record.** Typed in, or imported from a file. Authority: own records.
+2. **Resolve.** Each record is matched to an entity of the knowledge base by an identifier: a product and version
+   to its publisher's identifier, an address to a point, an account to the service that holds it. What cannot be
+   matched is listed as not watched; it is never matched by a guess.
+3. **Watch.** At every release and every new event, the exposure rule runs against the records: an exploited
+   vulnerability of a product in the recorded version; an earthquake or a storm within reach of a recorded point;
+   a breach of a service that holds a recorded account.
+4. **Tell.** Each result says what happened, the path that makes it the user's concern, its level, and what its
+   sources say to do (the fixed version, the mitigation, the authority's advice), with every source.
+5. **Decide.** The user closes it: done, not affected, or not mine. A "not affected" is the user's own denial and
+   blocks that path from then on.
+
+**What it requires that is not held today.**
+
+| For | Needed |
+| --- | --- |
+| software | the affected versions of a vulnerability and the publisher's product identifiers, from the vulnerability records |
+| places | an event's own area: a point with a reach, or a warning's outline; places finer than a country |
+| accounts | a source of known breaches, asked in a way that does not give the address away |
+| all of it | the records are the most private data the platform holds: they stay in the installation, are shown to their owner only, and are never sent to an outside service or model |
+
 ## The core, walked on eight cases
 
 Each case was written out by hand: the question, the entities, each assertion with its source and the ground of its
