@@ -2924,6 +2924,7 @@ def _clusters(
             _shown_label_of(anchor_canon).label("anchor_label"),
             parent.c.natural_id.label("parent"),
             clusters.c.detail,
+            _proposals_from().label("proposals_from"),
         )
         .select_from(
             clusters.join(own, own.c.cluster_id == clusters.c.cluster_id)
@@ -2976,9 +2977,17 @@ def _clusters(
         row["member_items"] = row["detail"].pop("member_items", None) or {}
         row["members"] = []
         row["canonicals"] = []
-    named_hidden, unserved = _named_items(conn, by_id.values())
+    named_hidden, unserved, published = _named_items(conn, by_id.values())
     hidden = set() if viewer.sees_review else named_hidden
     for row in by_id.values():
+        own = row["detail"].get("episode_ids")
+        # An episode storyline's own episodes (CRFC-009), read before the detail is cut to the keys
+        # a viewer is given; P4 serves them in an episodes build.
+        row["own_episodes"] = (
+            [(str(i), published.get(str(i))) for i in own if str(i) not in hidden | unserved]
+            if isinstance(own, list)
+            else None
+        )
         # A news item that is not served is no viewer's: the admin's detail keeps its other keys.
         row["detail"] = _detail_without(
             row["detail"], hidden | unserved, all_keys=viewer.sees_review
@@ -2994,18 +3003,28 @@ def _clusters(
     if shown:
         found = _shown_clusters(conn, kind, found, viewer=viewer)
     for row in found:
-        for key in ("member_items", "canonicals", "anchor_canonical", "anchor_label"):
+        for key in (
+            "member_items",
+            "canonicals",
+            "anchor_canonical",
+            "anchor_label",
+            "own_episodes",
+            "proposals_from",
+        ):
             row.pop(key, None)
     return found
 
 
-def _named_items(conn: Connection, found: Collection[dict[str, Any]]) -> tuple[set[str], set[str]]:
-    """Of the items the clusters' stored member lists name, ``(not public, not served)``: the first
-    are the ones whose audience is not public (RFC-138 §3), the second the ones whose row says they
-    are not served now (every audience: :func:`_reach`'s rule). The lists are the enricher's, kept
-    as written, so an item an operator rolled back (corpus_0050) or that became unusable since the
-    build is in them until the next one. An id no item row has is kept, as before: the lists name
-    the files' ids, and only a row can say an item is not served."""
+def _named_items(
+    conn: Connection, found: Collection[dict[str, Any]]
+) -> tuple[set[str], set[str], dict[str, Any]]:
+    """Of the items the clusters' stored member lists name, ``(not public, not served, published
+    at)``: the first are the ones whose audience is not public (RFC-138 §3), the second the ones
+    whose row says they are not served now (every audience: :func:`_reach`'s rule), the third each
+    one's ``published_at``. The lists are the enricher's, kept as written, so an item an operator
+    rolled back (corpus_0050) or that became unusable since the build is in them until the next one.
+    An id no item row has is kept, as before: the lists name the files' ids, and only a row can say
+    an item is not served."""
     named = {
         str(i)
         for row in found
@@ -3015,30 +3034,53 @@ def _named_items(conn: Connection, found: Collection[dict[str, Any]]) -> tuple[s
     }
     named |= {str(i) for row in found for i in _detail_item_ids(row["detail"])}
     if not named:
-        return set(), set()
+        return set(), set(), {}
     statement = select(
         content_items.c.natural_id,
         content_items.c.audience,
         _served(content_items, Viewer.ADMIN),
+        content_items.c.published_at,
     ).where(content_items.c.natural_id == any_(literal(sorted(named), ARRAY(Text))))
     hidden: set[str] = set()
     unserved: set[str] = set()
-    for natural_id, audience, is_served in conn.execute(statement):
+    published: dict[str, Any] = {}
+    for natural_id, audience, is_served, published_at in conn.execute(statement):
         if audience != "public":
             hidden.add(str(natural_id))
         if not is_served:
             unserved.add(str(natural_id))
-    return hidden, unserved
+        published[str(natural_id)] = published_at
+    return hidden, unserved, published
 
 
 def _detail_item_ids(detail: dict[str, Any]) -> list[str]:
-    """The item ids a cluster's ``detail`` names: a theme's ``news_members``' ``news_item_ids``
-    and a storyline's ``news_scores`` keys."""
+    """The item ids a cluster's ``detail`` names: a theme's ``news_members``' ``news_item_ids``,
+    a storyline's ``news_scores`` keys and an episode storyline's own ``episode_ids``."""
     news_members = detail.get("news_members") or []
     ids = [
         str(i) for m in news_members if isinstance(m, dict) for i in m.get("news_item_ids") or []
     ]
+    own = detail.get("episode_ids")
+    ids += [str(i) for i in own] if isinstance(own, list) else []
     return ids + [str(k) for k in (detail.get("news_scores") or {})]
+
+
+#: The storylines document as the importer keys it in a build's ``stats``.
+_STORYLINES_DOCUMENT = "enrichments/topic_theme_clusters.json"
+
+
+def _proposals_from() -> Any:
+    """The published build's storyline mode, ``proposals_from`` (CRFC-009): ``topics`` when the
+    document does not say, as the enricher writes it only when it is another."""
+    return (
+        select(
+            func.coalesce(
+                cluster_builds.c.stats[_STORYLINES_DOCUMENT]["proposals_from"].astext, "topics"
+            )
+        )
+        .where(cluster_builds.c.build_id == clusters.c.build_id)
+        .scalar_subquery()
+    )
 
 
 #: The detail keys a viewer who does not see review is given (database's ruling: the detail is
@@ -3243,6 +3285,10 @@ def _shown_clusters(
                     anchored.add(n)
                     when[n] = at
             episodes = anchored | {n for n, k in count.items() if k >= 2}  # P4
+            if row["proposals_from"] == "episodes" and row["own_episodes"] is not None:
+                # P4 for an episode storyline: its own episodes, the served ones.
+                when = dict(row["own_episodes"])
+                episodes = set(when)
             row["episode_ids"] = sorted(
                 episodes, key=lambda n: (when[n] is None, _desc(when[n]), n)
             )

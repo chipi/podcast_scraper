@@ -91,13 +91,22 @@ def _storyline(**over: Any) -> dict[str, Any]:
     }
 
 
-def _publish(conn: Connection, *themes: dict[str, Any], **storyline: Any) -> None:  # noqa: F811
+def _publish(
+    conn: Connection,  # noqa: F811
+    *themes: dict[str, Any],
+    proposals_from: str | None = None,
+    **storyline: Any,
+) -> None:
+    document: dict[str, Any] = {"clusters": [_storyline(**storyline)]}
+    if proposals_from is not None:
+        # The enricher writes the mode only when it is not "topics" (CRFC-009, Ingestion).
+        document["proposals_from"] = proposals_from
     publish_groupings(
         conn,
         Groupings(
             payloads={
                 THEMES: {"schema_version": "3", "clusters": list(themes)},
-                STORYLINES: {"clusters": [_storyline(**storyline)]},
+                STORYLINES: document,
             }
         ),
     )
@@ -273,6 +282,50 @@ def test_p4_a_storylines_episodes_cover_its_anchor_or_two_member_topics(
     _publish(conn, KEEP)
     [storyline] = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
     assert storyline["episode_ids"] == ["item:3", "item:2", "item:1"]
+    conn.rollback()
+
+
+def test_p4_an_episode_storyline_serves_its_own_episodes(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """A storyline the ``episodes`` build formed carries its own episodes (CRFC-009 step 7): P4
+    serves those, served ones only and newest first, not what its topics reach."""
+    ids = _corpus(conn)
+    _item_entity(conn, ids["3"], ids["ml"])  # its topics reach item:1 (anchor) and item:3
+    _item_entity(conn, ids["3"], ids["x"])
+    own = ["item:2", "item:4", "item:5", "item:6"]  # item:4 is not served
+    _publish(conn, KEEP, proposals_from="episodes", episode_ids=own)
+    [storyline] = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
+    assert storyline["episode_ids"] == ["item:6", "item:5", "item:2"]
+    conn.rollback()
+
+
+def test_p4_a_topics_build_ignores_a_storylines_own_episodes(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """Unset, the mode is ``topics``: a list on a storyline changes nothing."""
+    ids = _corpus(conn)
+    _item_entity(conn, ids["3"], ids["ml"])
+    _item_entity(conn, ids["3"], ids["x"])
+    _publish(conn, KEEP, episode_ids=["item:5", "item:6"])
+    [storyline] = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
+    assert storyline["episode_ids"] == ["item:3", "item:1"]
+    conn.rollback()
+
+
+def test_p4_an_episode_storylines_own_episodes_follow_the_audience(
+    conn: Connection,  # noqa: F811
+) -> None:
+    """RFC-138: the public read names no episode of a show in review."""
+    ids = _corpus(conn)
+    items = corpus_metadata.tables["corpus.content_items"]
+    conn.execute(update(items).values(audience="public"))
+    conn.execute(update(items).where(items.c.item_id == ids["5"]).values(audience="review"))
+    _publish(conn, KEEP, proposals_from="episodes", episode_ids=["item:2", "item:5"])
+    [public] = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.PUBLIC)
+    [admin] = intents.clusters_of_kind(conn, "storyline", viewer=Viewer.ADMIN)
+    assert public["episode_ids"] == ["item:2"]
+    assert admin["episode_ids"] == ["item:5", "item:2"]
     conn.rollback()
 
 
