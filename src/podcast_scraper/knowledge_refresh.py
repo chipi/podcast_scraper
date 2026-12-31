@@ -106,11 +106,11 @@ def known() -> dict[str, tuple[Reader, DatasetSpec]]:
     """``name -> (reader, dataset)``: the listed sources in their order (``knowledge_sources``),
     then those that a module declares itself."""
     from podcast_scraper import knowledge_sources
-    from podcast_scraper.knowledge_types import modules
+    from podcast_scraper.extensions import load_extensions
 
     readers: dict[str, Reader] = {}
     declared: dict[str, tuple[Reader, DatasetSpec]] = {}
-    for module in modules():
+    for module in sorted(load_extensions(), key=lambda e: e.name):
         for kind, reader in module.dataset_readers.items():
             if kind in readers:
                 raise ValueError(f"reader {kind!r} is declared twice")
@@ -233,21 +233,26 @@ def refresh(
 ) -> RefreshReport:
     """Fetch and load every source that is kept up to date, each in its own transaction, so that
     one that fails leaves the others loaded. No connection is held while a file is fetched."""
+    from podcast_scraper import ontology
     from podcast_scraper.db import knowledge_same, knowledge_store as store
-    from podcast_scraper.knowledge_types import registry
 
-    report, types = RefreshReport(), registry()
+    report = RefreshReport()
     agreed = os.environ.get(ENV_SHOW, "").strip()
-    wanted = _wanted(fetching, report)
     with store.writing(engine, "refresh"):
-        _load_each(engine, wanted, report, types, agreed, fetching, outcome)
-        try:
-            # What is one entity depends on every dataset: worked out once, over what is loaded.
-            with engine.begin() as conn:
-                report.same = knowledge_same.rebuild(conn, list(wanted))
-        except Exception as exc:  # noqa: BLE001 - reported as the datasets are
-            logger.warning("knowledge: joins: %s", exc)
-            report.failed["joins"] = str(exc) or type(exc).__name__
+        # Filled before the list of sources is checked against it, and under the writers' lease.
+        with engine.begin() as conn:
+            types = ontology.for_writing(conn)
+        with ontology.within(types):
+            wanted = _wanted(fetching, report)
+            _load_each(engine, wanted, report, types, agreed, fetching, outcome)
+            try:
+                # What is one entity depends on every dataset: worked out once, over what is
+                # loaded.
+                with engine.begin() as conn:
+                    report.same = knowledge_same.rebuild(conn, list(wanted))
+            except Exception as exc:  # noqa: BLE001 - reported as the datasets are
+                logger.warning("knowledge: joins: %s", exc)
+                report.failed["joins"] = str(exc) or type(exc).__name__
     return report
 
 

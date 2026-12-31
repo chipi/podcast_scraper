@@ -70,6 +70,13 @@ TABLES = {
     "assertions",
     "entity_same",
     "entity_same_decisions",
+    "ontology_modules",
+    "ontology_versions",
+    "ontology_core_types",
+    "ontology_core_relationships",
+    "ontology_entity_types",
+    "ontology_relationship_types",
+    "ontology_questions",
     "search_chunks",
     "embeddings",
     "corpus_revision",
@@ -120,6 +127,12 @@ TABLES = {
 }
 
 INDEXES = {
+    "ontology_core_types_module_idx",
+    "ontology_core_relationships_module_idx",
+    "ontology_entity_types_module_idx",
+    "ontology_entity_types_core_idx",
+    "ontology_relationship_types_module_idx",
+    "ontology_relationship_types_core_idx",
     "dataset_releases_current_idx",
     "dataset_show_changes_dataset_idx",
     "entities_entity_type_idx",

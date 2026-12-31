@@ -10,7 +10,7 @@ import json
 import re
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
+from typing import Any, Callable, Iterable, Mapping, Optional
 
 from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
@@ -22,24 +22,10 @@ from podcast_scraper.knowledge_data import (
     Rows,
     UnreadableDataset,
 )
-from podcast_scraper.knowledge_types import EntityType, RelationshipType
 
 name = "report"
-#: The version of this module's types. Stored with every release.
-version = "1"
-
 #: Whose groups both catalogues use. Their ids are those of the source ``misp-actors``.
 _GALAXY = "https://raw.githubusercontent.com/MISP/misp-galaxy/main/clusters/threat-actor.json"
-
-
-def entity_types() -> Sequence[EntityType]:
-    """None of its own."""
-    return ()
-
-
-def relationship_types() -> Sequence[RelationshipType]:
-    """None of its own."""
-    return ()
 
 
 def address(url: str) -> str:
@@ -277,10 +263,4 @@ dataset_readers: Mapping[str, Reader] = {
 }
 
 
-EXTENSION = Extension(
-    name=name,
-    entity_types=entity_types,
-    relationship_types=relationship_types,
-    dataset_readers=dataset_readers,
-    vocabulary_version=version,
-)
+EXTENSION = Extension(name=name, dataset_readers=dataset_readers)

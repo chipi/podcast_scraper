@@ -32,6 +32,11 @@
 - **How:** types are declared in code, as content types are. One row holds a link; a separate row holds
   each statement of it, in a table per origin. A corpus that declares nothing behaves as today.
 
+> **Changed on 2026-12-31 (ADR-191, decision 3).** Types are no longer declared in code. The ontology is data in
+> the database, loaded by module and version; section 1 below describes the shape of a declaration and its
+> checks, which stay. See
+> [where the ontology lives](../architecture/corpus/ontology-design.md#where-the-ontology-lives).
+
 **Built so far,** on this branch only: the registry, and the reference side: datasets, releases, their
 things, numbers and links (`corpus_0048`, seven of the nine tables), a reader of STIX 2.1 and of CISA's
 list of exploited vulnerabilities, and a view of them on Studio's graph. The database owner has

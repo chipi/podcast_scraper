@@ -1,0 +1,113 @@
+# The vocabulary of the vertical 'event'. Loaded into the database, which is what the platform reads.
+module: event
+version: '1'
+title: Events other than attacks
+entity_types:
+- name: event.shortage
+  core: condition
+  label: Shortage
+  plural: Shortages
+  definition: A publisher says that there is too little of a product to meet the need.
+  is_not: A high price, or one company that stops making it while others go on.
+  same_when: It is of the same product, by the same publisher.
+  examples:
+  - Shortage of Lidocaine Hydrochloride Injection (FDA)
+  - Shortage of Methotrexate Sodium Injection (FDA)
+  counter_examples:
+  - A recall of one batch
+  origins:
+  - reference
+  note: "A state that lasts, with a period: not something that happens once."
+- name: event.disaster
+  core: event
+  label: Disaster
+  plural: Disasters
+  definition: An earthquake, flood, drought, storm, fire or eruption that its publisher rates as able to do harm.
+  is_not: Bad weather, or an event far from people that nobody rates.
+  same_when: "The publisher's number for the event is the same."
+  examples:
+  - M 7.1 earthquake, East of Hokkaido, Japan (USGS, December 2026)
+  - Drought, South-East Asia-2026 (GDACS)
+  counter_examples:
+  - Shortage of lidocaine
+  origins:
+  - reference
+- name: event.rule
+  core: event
+  label: Trade rule
+  plural: Trade rules
+  definition: A rule of a government that limits or frees what may be sold to whom.
+  is_not: A proposal, a speech, or the correction of a misprint.
+  same_when: "The publisher's document number is the same."
+  examples:
+  - Implementation of Certain Controls on Critical Quantum and Semiconductor Technologies (BIS, 2026-12-15)
+  - Additions and Revisions to the Entity List (BIS, 2026-12-22)
+  counter_examples:
+  - "A company's own ban on a customer"
+  origins:
+  - reference
+relationship_types:
+- name: event.short_of
+  core: has_condition
+  inverse: true
+  label: is a shortage of
+  inverse_label: is affected by the shortage
+  edge_class: structural
+  definition: The publisher names the product that is short.
+  is_not: That any one user has run out.
+  from_types:
+  - event.shortage
+  to_types:
+  - product
+  origins:
+  - reference
+- name: event.hit
+  core: affects
+  label: struck
+  inverse_label: was struck by
+  edge_class: structural
+  definition: The publisher names the country that the disaster struck.
+  is_not: That all of the country was struck.
+  from_types:
+  - event.disaster
+  to_types:
+  - country
+  origins:
+  - reference
+- name: event.limits
+  core: affects
+  label: sets rules for
+  inverse_label: is under the rule
+  edge_class: structural
+  definition: "The rule's title names the goods, or its title or summary the country."
+  is_not: "That all trade in it is forbidden: a rule may also free it."
+  from_types:
+  - event.rule
+  to_types:
+  - country
+  - product
+  origins:
+  - reference
+  note: "A restriction is on goods and a destination together, which one relationship to either cannot say (the ontology design, the fifth case of the walk): to be remodelled with its vertical. Until then the rule is read as affecting each."
+questions:
+- number: 1
+  question: Which countries did this disaster strike?
+  closed: true
+  test: test_1_which_countries_a_disaster_struck
+- number: 2
+  question: What is in shortage, and who makes it?
+  closed: true
+  test: test_2_what_is_short_and_who_makes_it
+- number: 3
+  question: What does this trade rule set rules for?
+  closed: true
+  test: test_3_what_a_trade_rule_sets_rules_for
+- number: 4
+  question: Who depends on what was struck, is short, or is under a rule?
+  closed: false
+  gap: "No public source states who depends on what. It comes from an installation's own records, or from a report\
+    \ whose reading is attested."
+- number: 5
+  question: Which places, finer than a country, did a disaster strike?
+  closed: false
+  gap: "The sources are read to the country only: areas and sites are not loaded."

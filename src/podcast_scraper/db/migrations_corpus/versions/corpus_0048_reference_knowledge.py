@@ -16,6 +16,13 @@ depends_on = None
 _NAME = "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
 _SHOW = "'yes', 'conditional', 'no', 'to_verify'"
 _TABLES = (
+    "ontology_questions",
+    "ontology_relationship_types",
+    "ontology_entity_types",
+    "ontology_core_relationships",
+    "ontology_core_types",
+    "ontology_versions",
+    "ontology_modules",
     "entity_same_decisions",
     "entity_same",
     "assertions",
@@ -424,6 +431,169 @@ def _same(schema: str) -> None:
         schema=schema,
         postgresql_where=sa.text("withdrawn_at IS NULL"),
     )
+    _ontology(schema)
+
+
+def _ontology(schema: str) -> None:
+    """The ontology as data: modules of types, every loaded version whole, the core, the entity
+    types and relationship types, and the questions a module must answer. Filled by a load, not
+    here: what the tables hold is the installation's, and a later version is loaded, not migrated.
+    """
+
+    def of_module(table: str) -> sa.ForeignKeyConstraint:
+        return sa.ForeignKeyConstraint(
+            ["module"],
+            [f"{schema}.ontology_modules.name"],
+            name=f"{table}_fkey",
+            ondelete="CASCADE",
+        )
+
+    def flag(name: str) -> sa.Column:
+        return sa.Column(name, sa.Boolean(), nullable=False, server_default=sa.text("false"))
+
+    def words(name: str, default: bool = False) -> sa.Column:
+        if default:
+            return sa.Column(name, sa.Text(), nullable=False, server_default=sa.text("''"))
+        return sa.Column(name, sa.Text(), nullable=False)
+
+    def listed(name: str) -> sa.Column:
+        return sa.Column(name, JSONB(), nullable=False, server_default=sa.text("'[]'::jsonb"))
+
+    def loaded() -> list:
+        return [
+            words("loaded_by"),
+            sa.Column(
+                "loaded_at",
+                sa.DateTime(timezone=True),
+                nullable=False,
+                server_default=sa.func.now(),
+            ),
+        ]
+
+    op.create_table(
+        "ontology_modules",
+        sa.Column("name", sa.Text(), primary_key=True),
+        words("version"),
+        words("title", True),
+        words("about", True),
+        words("sha256"),
+        *loaded(),
+        schema=schema,
+    )
+    op.create_table(
+        "ontology_versions",
+        words("module"),
+        words("version"),
+        words("sha256"),
+        sa.Column("document", JSONB(), nullable=False),
+        *loaded(),
+        sa.PrimaryKeyConstraint("module", "version", name="ontology_versions_pkey"),
+        schema=schema,
+    )
+    op.create_table(
+        "ontology_core_types",
+        sa.Column("name", sa.Text(), primary_key=True),
+        words("module"),
+        sa.Column("position", sa.Integer(), nullable=False),
+        words("definition"),
+        flag("harmful"),
+        of_module("ontology_core_types"),
+        schema=schema,
+    )
+    op.create_table(
+        "ontology_core_relationships",
+        sa.Column("name", sa.Text(), primary_key=True),
+        words("module"),
+        sa.Column("position", sa.Integer(), nullable=False),
+        listed("from_types"),
+        listed("to_types"),
+        flag("same_core_type"),
+        words("harm_at", True),
+        of_module("ontology_core_relationships"),
+        sa.CheckConstraint(
+            "harm_at IN ('', 'from', 'to')", name="ontology_core_relationships_harm_check"
+        ),
+        schema=schema,
+    )
+    op.create_table(
+        "ontology_entity_types",
+        sa.Column("name", sa.Text(), primary_key=True),
+        words("module"),
+        sa.Column("position", sa.Integer(), nullable=False),
+        words("core"),
+        words("label"),
+        words("plural"),
+        words("definition"),
+        words("is_not"),
+        words("same_when"),
+        flag("is_kind"),
+        flag("document"),
+        flag("whole_name"),
+        flag("joins_by_name"),
+        words("family", True),
+        listed("apart_where"),
+        listed("origins"),
+        listed("examples"),
+        listed("counter_examples"),
+        words("note", True),
+        of_module("ontology_entity_types"),
+        sa.ForeignKeyConstraint(
+            ["core"],
+            [f"{schema}.ontology_core_types.name"],
+            name="ontology_entity_types_core_fkey",
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+        sa.CheckConstraint(f"name ~ '{_NAME}'", name="ontology_entity_types_name_check"),
+        schema=schema,
+    )
+    op.create_table(
+        "ontology_relationship_types",
+        sa.Column("name", sa.Text(), primary_key=True),
+        words("module"),
+        sa.Column("position", sa.Integer(), nullable=False),
+        sa.Column("core", sa.Text(), nullable=True),
+        flag("inverse"),
+        words("label"),
+        words("inverse_label"),
+        words("edge_class"),
+        words("definition"),
+        words("is_not"),
+        listed("from_types"),
+        listed("to_types"),
+        listed("origins"),
+        words("note", True),
+        of_module("ontology_relationship_types"),
+        sa.ForeignKeyConstraint(
+            ["core"],
+            [f"{schema}.ontology_core_relationships.name"],
+            name="ontology_relationship_types_core_fkey",
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+        sa.CheckConstraint(f"name ~ '{_NAME}'", name="ontology_relationship_types_name_check"),
+        schema=schema,
+    )
+    op.create_table(
+        "ontology_questions",
+        words("module"),
+        sa.Column("number", sa.Integer(), nullable=False),
+        words("question"),
+        sa.Column("closed", sa.Boolean(), nullable=False),
+        words("test", True),
+        words("gap", True),
+        sa.PrimaryKeyConstraint("module", "number", name="ontology_questions_pkey"),
+        of_module("ontology_questions"),
+        schema=schema,
+    )
+    for table, columns in (
+        ("ontology_core_types", ("module",)),
+        ("ontology_core_relationships", ("module",)),
+        ("ontology_entity_types", ("module", "core")),
+        ("ontology_relationship_types", ("module", "core")),
+    ):
+        for column in columns:
+            op.create_index(f"{table}_{column}_idx", table, [column], schema=schema)
 
 
 def downgrade() -> None:
@@ -440,6 +610,19 @@ def downgrade() -> None:
         rows = bind.execute(sa.select(sa.func.count()).select_from(stored)).scalar_one()
         if rows:
             raise RuntimeError(f"corpus_0048 downgrade refused: {name} holds {rows} row(s)")
+    if "ontology_modules" in present:
+        # The shipped modules come back with a fill. One a person loaded is only here.
+        modules = sa.table("ontology_modules", sa.column("loaded_by"), schema=schema)
+        own = bind.execute(
+            sa.select(sa.func.count())
+            .select_from(modules)
+            .where(modules.c.loaded_by != "the platform")
+        ).scalar_one()
+        if own:
+            raise RuntimeError(
+                f"corpus_0048 downgrade refused: ontology_modules holds {own} module(s) "
+                "that a person loaded"
+            )
     columns = inspector.get_columns("entities", schema=schema)
     if any(column["name"] == "entity_type" for column in columns):
         kinds = sa.table("entities", sa.column("entity_type"), schema=schema)

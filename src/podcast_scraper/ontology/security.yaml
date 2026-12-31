@@ -1,0 +1,474 @@
+# The vocabulary of the vertical 'security'. Loaded into the database, which is what the platform reads.
+module: security
+version: '1'
+title: Cybersecurity
+entity_types:
+- name: security.technique
+  core: procedure
+  label: Technique
+  plural: Techniques
+  definition: A way an attacker reaches a goal.
+  is_not: A program that does it.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - T1190 Exploit Public-Facing Application
+  - T1486 Data Encrypted for Impact
+  counter_examples:
+  - Mimikatz, a tool
+  origins:
+  - reference
+  is_kind: true
+- name: security.tactic
+  core: procedure
+  label: Tactic
+  plural: Tactics
+  definition: "The goal an attacker's step serves."
+  is_not: The way it is done.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - TA0001 Initial Access
+  - TA0040 Impact
+  counter_examples:
+  - Phishing, a technique
+  origins:
+  - reference
+  is_kind: true
+- name: security.malware
+  core: offering
+  label: Malware
+  plural: Malware
+  definition: A program written to do harm.
+  is_not: An ordinary program used by an attacker.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - SUNBURST
+  - BlackCat
+  counter_examples:
+  - PsExec, a tool
+  origins:
+  - reference
+  is_kind: true
+  joins_by_name: true
+  family: software
+  apart_where:
+  - android
+  - ios
+  note: "Catalogues differ on whether a program is malware or a tool, and one name is one program; but not one for phones and one for none: LokiBot is two."
+- name: security.tool
+  core: offering
+  label: Tool
+  plural: Tools
+  definition: An ordinary program that attackers also use.
+  is_not: A program written to do harm.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - Mimikatz
+  - AdFind
+  counter_examples:
+  - SUNBURST, malware
+  origins:
+  - reference
+  is_kind: true
+  joins_by_name: true
+  family: software
+  apart_where:
+  - android
+  - ios
+  note: "Catalogues differ on whether a program is malware or a tool, and one name is one program; but not one for phones and one for none: LokiBot is two."
+- name: security.group
+  core: agent
+  label: Threat group
+  plural: Threat groups
+  definition: People who attack together, as a publisher names them.
+  is_not: One attack by them.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - APT29
+  - Scattered Spider
+  counter_examples:
+  - SolarWinds Compromise, a campaign
+  origins:
+  - reference
+  joins_by_name: true
+- name: security.campaign
+  core: event
+  label: Campaign
+  plural: Campaigns
+  definition: A set of attacks over a period with one aim.
+  is_not: The group behind it.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - SolarWinds Compromise
+  - 3CX Supply Chain Attack
+  counter_examples:
+  - APT29, a group
+  origins:
+  - reference
+- name: security.mitigation
+  core: procedure
+  label: Mitigation
+  plural: Mitigations
+  definition: Something a defender does against a technique.
+  is_not: A way to notice the technique.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - M1032 Multi-factor Authentication
+  - M1051 Update Software
+  counter_examples:
+  - A detection rule
+  origins:
+  - reference
+  is_kind: true
+- name: security.weakness
+  core: condition
+  label: Weakness
+  plural: Weaknesses
+  definition: A known fault in a product, with its public number.
+  is_not: The attack that uses it.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - CVE-2023-34362
+  - CVE-2020-10148
+  counter_examples:
+  - T1190, a technique
+  origins:
+  - reference
+  note: "A standing fault of a product. That it is exploited is a dated property, not its type."
+- name: security.asset
+  core: offering
+  label: Asset
+  plural: Assets
+  definition: A class of equipment found in an industrial plant.
+  is_not: "One company's machine."
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - Programmable Logic Controller (PLC)
+  - Human-Machine Interface (HMI)
+  counter_examples:
+  - The Colonial pipeline
+  origins:
+  - reference
+  is_kind: true
+- name: security.detection
+  core: procedure
+  label: Detection
+  plural: Detections
+  definition: A way to notice a technique, or the data it needs.
+  is_not: Something that stops it.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - A detection strategy of ATT&CK
+  - Process Creation, a data component
+  counter_examples:
+  - M1051 Update Software, a mitigation
+  origins:
+  - reference
+  is_kind: true
+- name: security.indicator
+  core: information
+  label: Indicator
+  plural: Indicators
+  definition: "A trace that points to an attack, such as an address or a file's hash."
+  is_not: The malware it points to.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - An IPv4 address in advisory AA23-353A
+  - A file hash in the same advisory
+  counter_examples:
+  - BlackCat, malware
+  origins:
+  - reference
+- name: security.report
+  core: information
+  label: Report
+  plural: Reports
+  definition: A publication about threats, listing the things it covers.
+  is_not: One of those things.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - "AA23-353A #StopRansomware: ALPHV Blackcat"
+  - APT1, the example report of OASIS
+  counter_examples:
+  - BlackCat, malware
+  origins:
+  - reference
+  document: true
+- name: security.identity
+  core: agent
+  label: Party
+  plural: Parties
+  definition: A person, organisation or sector as a security file names it.
+  is_not: "An organisation of the corpus: the two meet only by a reviewed join."
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - The authors named in the APT1 example
+  - A sector targeted in a report
+  counter_examples:
+  - APT29, a group
+  origins:
+  - reference
+- name: security.location
+  core: place
+  label: Location
+  plural: Locations
+  definition: A country or region as a security file names it.
+  is_not: A place with a geometry.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - US-DC, in advisory AA23-353A
+  - A country in a report
+  counter_examples:
+  - A sector
+  origins:
+  - reference
+- name: security.observation
+  core: information
+  label: Observation
+  plural: Observations
+  definition: Something seen on a system or a network, or the fact that it was seen.
+  is_not: A trace to look for, an indicator.
+  same_when: One dataset gives both the same permanent key, or two give the same number.
+  examples:
+  - An observed file in the sighting example of OASIS
+  - A sighting in the same file
+  counter_examples:
+  - A file hash in an advisory
+  origins:
+  - reference
+relationship_types:
+- name: security.uses
+  core: uses
+  label: uses
+  inverse_label: is used by
+  edge_class: descriptive
+  definition: The publisher says the first uses the second.
+  is_not: Owns it.
+  from_types:
+  - security.campaign
+  - security.group
+  - security.identity
+  - security.malware
+  - security.technique
+  - security.tool
+  to_types:
+  - security.asset
+  - security.malware
+  - security.technique
+  - security.tool
+  origins:
+  - reference
+- name: security.mitigates
+  core: counters
+  label: protects against
+  inverse_label: is countered by
+  edge_class: descriptive
+  definition: The first works against the second.
+  is_not: Finds it.
+  from_types:
+  - security.mitigation
+  to_types:
+  - security.malware
+  - security.technique
+  - security.tool
+  - security.weakness
+  origins:
+  - reference
+- name: security.detects
+  core: ''
+  label: detects
+  inverse_label: is detected by
+  edge_class: descriptive
+  definition: The first notices the second.
+  is_not: Stops it.
+  from_types:
+  - security.detection
+  to_types:
+  - security.technique
+  origins:
+  - reference
+- name: security.targets
+  core: ''
+  label: targets
+  inverse_label: is targeted by
+  edge_class: descriptive
+  definition: The first is aimed at the second.
+  is_not: Uses it.
+  from_types:
+  - security.campaign
+  - security.group
+  - security.malware
+  - security.technique
+  - security.tool
+  to_types:
+  - security.asset
+  - security.identity
+  - security.location
+  - security.weakness
+  origins:
+  - reference
+- name: security.indicates
+  core: ''
+  label: is a sign of
+  inverse_label: is recognised by
+  edge_class: descriptive
+  definition: The first is a trace of the second.
+  is_not: Proves it.
+  from_types:
+  - security.indicator
+  to_types:
+  - security.asset
+  - security.campaign
+  - security.group
+  - security.malware
+  - security.technique
+  - security.tool
+  origins:
+  - reference
+- name: security.attributed_to
+  core: attributed_to
+  label: is attributed to
+  inverse_label: is said to be behind
+  edge_class: descriptive
+  definition: The publisher names who did it.
+  is_not: A proof.
+  from_types:
+  - security.campaign
+  - security.group
+  to_types:
+  - security.group
+  - security.identity
+  origins:
+  - reference
+- name: security.part_of
+  core: part_of
+  label: is part of
+  inverse_label: has the part
+  edge_class: descriptive
+  definition: The first is a component of the second, as a data component of its data source.
+  is_not: "A more exact form of it: a sub-technique is a kind of its technique."
+  from_types:
+  - security.detection
+  to_types:
+  - security.detection
+  origins:
+  - reference
+- name: security.serves
+  core: ''
+  label: is a way to
+  inverse_label: is done through
+  edge_class: descriptive
+  definition: The technique serves this goal.
+  is_not: Is used by it.
+  from_types:
+  - security.technique
+  to_types:
+  - security.tactic
+  origins:
+  - reference
+- name: security.located_at
+  core: ''
+  label: is located in
+  inverse_label: is the location of
+  edge_class: descriptive
+  definition: The first is in the second.
+  is_not: Targets it.
+  from_types: []
+  to_types:
+  - security.identity
+  - security.location
+  origins:
+  - reference
+- name: security.covers
+  core: about
+  label: reports on
+  inverse_label: is reported in
+  edge_class: descriptive
+  definition: The report lists this thing.
+  is_not: Says it is to blame.
+  from_types:
+  - security.observation
+  - security.report
+  to_types: []
+  origins:
+  - reference
+- name: security.based_on
+  core: ''
+  label: is based on
+  inverse_label: is the basis of
+  edge_class: descriptive
+  definition: The first rests on the second.
+  is_not: Is made by it.
+  from_types:
+  - security.detection
+  - security.indicator
+  - security.observation
+  to_types:
+  - security.detection
+  - security.malware
+  - security.observation
+  origins:
+  - reference
+- name: security.related_to
+  core: ''
+  label: is related to
+  inverse_label: is related to
+  edge_class: descriptive
+  definition: The publisher relates them, no more.
+  is_not: A cause.
+  from_types: []
+  to_types: []
+  origins:
+  - reference
+- name: security.went_through
+  core: affects
+  label: went through
+  inverse_label: was used in the attack
+  edge_class: descriptive
+  definition: The source says that the attack was carried by the second, or struck it.
+  is_not: A weakness that nobody is said to have used.
+  from_types:
+  - security.campaign
+  to_types:
+  - product
+  origins:
+  - reference
+- name: security.weakness_in
+  core: has_condition
+  inverse: true
+  label: is a weakness in
+  inverse_label: has the weakness
+  edge_class: structural
+  definition: The fault is in this product.
+  is_not: That a user of the product was attacked.
+  from_types:
+  - security.weakness
+  to_types:
+  - product
+  origins:
+  - reference
+questions:
+- number: 1
+  question: What does this exploited vulnerability bear on?
+  closed: true
+  test: test_1_what_an_exploited_vulnerability_bears_on
+- number: 2
+  question: Who is said to be behind this campaign, and what did it use?
+  closed: true
+  test: test_2_who_is_behind_a_campaign_and_what_it_used
+- number: 3
+  question: What counters its techniques, and how many of them?
+  closed: true
+  test: test_3_what_counters_its_techniques
+- number: 4
+  question: Where is it documented, in catalogues and in content?
+  closed: true
+  test: test_4_where_it_is_documented
+- number: 5
+  question: What did this campaign go through?
+  closed: false
+  gap: "Public catalogues say it in prose only: no source we load states it as a relationship."
+- number: 6
+  question: Who depends on what was affected?
+  closed: false
+  gap: "No public catalogue states who depends on what. It comes from an installation's own records, or from a report\
+    \ whose reading is attested."

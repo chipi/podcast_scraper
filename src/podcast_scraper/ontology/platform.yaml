@@ -1,0 +1,111 @@
+# The platform's own types. Loaded into the database, which is what the platform reads.
+module: platform
+version: '1'
+title: "The platform's own types"
+about: "Types that no vertical owns: they carry no prefix."
+entity_types:
+- name: product
+  core: offering
+  label: Product
+  plural: Products
+  definition: A good, a service or software that one party supplies and others buy or use.
+  is_not: The company that sells it, or the building that makes it.
+  same_when: "A dataset's key or a reviewed join says so, never an equal name."
+  examples:
+  - "Orion, by SolarWinds (CISA's list of exploited vulnerabilities, CVE-2020-10148)"
+  - MOVEit Transfer, by Progress (the same list, CVE-2023-34362)
+  counter_examples:
+  - SolarWinds, the company
+  origins:
+  - extracted
+  - reference
+  is_kind: true
+- name: company
+  core: agent
+  label: Company
+  plural: Companies
+  definition: A company as a dataset names it, such as the maker of a product.
+  is_not: "The same as an organisation of the corpus: a reviewed join says that, never the name."
+  same_when: One dataset gives both the same key.
+  examples:
+  - "Fresenius Kabi USA, LLC (FDA's list of shortages)"
+  - Hikma Pharmaceuticals USA, Inc. (the same list)
+  counter_examples:
+  - Orion, a product
+  origins:
+  - reference
+- name: country
+  core: place
+  label: Country
+  plural: Countries
+  definition: A country or territory with a code of its own in ISO 3166.
+  is_not: Its government, or a region of it.
+  same_when: The three-letter code is the same.
+  examples:
+  - Taiwan (TWN)
+  - Japan (JPN)
+  counter_examples:
+  - Taiwan Semiconductor, the company
+  origins:
+  - reference
+  whole_name: true
+relationship_types:
+- name: replaced_by
+  core: ''
+  label: was replaced by
+  inverse_label: replaces
+  edge_class: structural
+  definition: The publisher of a dataset says that one of its things took the place of another.
+  is_not: "A merge: both things stay."
+  from_types: []
+  to_types: []
+  origins:
+  - reference
+- name: needs
+  core: depends_on
+  label: uses or needs
+  inverse_label: is used or needed by
+  edge_class: structural
+  definition: The source says that the first uses the second, relies on it, or would be harmed by trouble with it.
+  is_not: A plan, an advice, a mere possibility, a higher price alone, or the second needing the first.
+  from_types: []
+  to_types: []
+  origins:
+  - extracted
+  - reference
+- name: connected_to
+  core: ''
+  label: is connected to
+  inverse_label: is connected to
+  edge_class: structural
+  definition: The source says that the two are joined, physically or technically, with no word on use.
+  is_not: Use, need, an agreement on paper, or being near.
+  from_types: []
+  to_types: []
+  origins:
+  - extracted
+  - reference
+- name: makes
+  core: provides
+  label: makes
+  inverse_label: is made by
+  edge_class: structural
+  definition: The source names the first as the maker or supplier of the second.
+  is_not: Selling, using or owning what another makes.
+  from_types:
+  - company
+  to_types:
+  - product
+  origins:
+  - reference
+- name: kind_of
+  core: kind_of
+  label: is a kind of
+  inverse_label: is the kind of
+  edge_class: structural
+  definition: The second names, in general, what the first is.
+  is_not: Being a part of it, or the same thing under another name.
+  from_types: []
+  to_types: []
+  origins:
+  - reference

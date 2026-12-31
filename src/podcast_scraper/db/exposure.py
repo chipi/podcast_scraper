@@ -698,7 +698,9 @@ def attack(
             held = best.get((need.who_id, need.thing))
             if held is None or LEVELS.index(level) < LEVELS.index(held["level"]):
                 best[(need.who_id, need.thing)] = row
-    core = types.entity_types[me["entity_type"]].core
+    # A type loaded a moment ago may not be in the ontology this process last read.
+    of_type = types.entity_types.get(me["entity_type"])
+    core = of_type.core if of_type is not None else ""
     day, day_of = _when(me["props"], (r.props for r in rows))
     how, behind = _how(read, head)
     return {

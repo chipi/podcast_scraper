@@ -4,30 +4,40 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from podcast_scraper import knowledge_types as kt, security_knowledge as security
+from podcast_scraper import knowledge_types as kt, ontology, security_knowledge as security
 from podcast_scraper.db import schema
 from podcast_scraper.knowledge_data import UnreadableDataset
 
 pytestmark = pytest.mark.unit
 
-GADGET = replace(kt.PRODUCT, name="shop.gadget")
-SELLS = replace(kt.REPLACED_BY, name="shop.sells", to_types=frozenset({"shop.gadget"}))
+#: The core and the platform's own types, which every other module stands on.
+BASE = [m for m in ontology.shipped() if m.name in (kt.CORE, kt.PLATFORM)]
+_SHIPPED = kt.build(ontology.shipped())
+GADGET = replace(_SHIPPED.entity_types["product"], name="shop.gadget")
+SELLS = replace(
+    _SHIPPED.relationship_types["replaced_by"],
+    name="shop.sells",
+    to_types=frozenset({"shop.gadget"}),
+)
 
 
 def _module(name: str = "shop", entities: Any = (GADGET,), relationships: Any = (SELLS,)) -> Any:
-    return SimpleNamespace(
-        name=name, entity_types=lambda: entities, relationship_types=lambda: relationships
+    return kt.Module(
+        name=name, version="1", entity_types=tuple(entities), relationship_types=relationships
     )
 
 
+def _built(*modules: Any) -> kt.Registry:
+    return kt.build([*BASE, *modules])
+
+
 def test_a_modules_types_are_in_the_registry() -> None:
-    found = kt.build([_module()])
-    assert found.entity_types["shop.gadget"] is GADGET
+    found = _built(_module())
+    assert found.entity_types["shop.gadget"] == GADGET
     assert found.accepts("shop.sells", "product", "shop.gadget")
     assert not found.accepts("shop.sells", "product", "product")
 
@@ -91,12 +101,12 @@ def test_a_modules_types_are_in_the_registry() -> None:
 )
 def test_a_types_declaration_is_complete_or_refused(module: Any, says: str) -> None:
     with pytest.raises(kt.TypeRegistryError, match=says):
-        kt.build([module])
+        _built(module)
 
 
 def test_every_shipped_type_extends_the_core_and_the_rules_read_the_core() -> None:
     found = kt.registry()
-    assert all(t.core in kt.CORE_TYPES for t in found.entity_types.values())
+    assert all(t.core in found.core_types for t in found.entity_types.values())
     # What can harm: events, and conditions such as a vulnerability or a shortage.
     assert {n for n, t in found.entity_types.items() if t.harmful} == {
         "event.disaster",
@@ -131,13 +141,13 @@ def test_every_shipped_type_extends_the_core_and_the_rules_read_the_core() -> No
 
 def test_a_name_ends_where_it_ends() -> None:
     with pytest.raises(kt.TypeRegistryError, match="does not match"):
-        kt.build([_module(entities=(replace(GADGET, name="shop.gadget\n"),), relationships=())])
+        _built(_module(entities=(replace(GADGET, name="shop.gadget\n"),), relationships=()))
 
 
 def test_two_extensions_cannot_clash() -> None:
     other = _module(name="market", entities=(GADGET,), relationships=())
     with pytest.raises(kt.TypeRegistryError, match="must start with 'market.'"):
-        kt.build([_module(), other])
+        _built(_module(), other)
 
 
 def test_the_shipped_vocabulary_is_accepted_and_the_tables_hold_the_same_pattern() -> None:
@@ -267,27 +277,6 @@ def test_every_known_dataset_names_its_licence_and_credit() -> None:
         assert spec.licence and spec.credit_text and spec.url.startswith("https://"), name
 
 
-def test_the_registry_is_built_again_when_the_modules_change(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Held by the modules themselves: a freed module's address is given to the next one."""
-    from podcast_scraper import knowledge_types as kt
-
-    built: list[int] = []
-    real = kt.build
-    monkeypatch.setattr(kt, "build", lambda found: built.append(len(found)) or real(found))
-    first = kt.modules()
-    monkeypatch.setattr(kt, "modules", lambda: list(first))
-    monkeypatch.setattr(kt, "_built", None)
-    assert kt.registry() is kt.registry() and built == [len(first)]
-    monkeypatch.setattr(kt, "modules", lambda: list(first[:-1]))
-    assert kt.registry() is kt.registry() and built == [len(first), len(first) - 1]
-    swapped = [*first[:-2], first[-1]]
-    monkeypatch.setattr(kt, "modules", lambda: list(swapped))
-    kt.registry()
-    assert built == [len(first), len(first) - 1, len(first) - 1]
-
-
 def test_the_core_is_asked_for_every_relationship_and_not_only_where_ends_are_declared() -> None:
     """A type that declares no ends says nothing of them: the core still does."""
     types = kt.registry()
@@ -305,25 +294,24 @@ def test_the_core_is_asked_for_every_relationship_and_not_only_where_ends_are_de
     assert types.accepts("connected_to", "security.campaign", "country")
 
 
-def test_the_shipped_vocabularies_are_extensions_of_this_tree() -> None:
-    """They register through the extension interface, as an installed one does: nothing loads
-    them by a module's name."""
+def test_the_shipped_readers_are_extensions_and_the_types_are_not_theirs() -> None:
+    """The readers register through the extension interface, as an installed one does. The types
+    are the ontology's, which is data: no extension declares one, and taking every extension
+    away takes no type away."""
     from podcast_scraper import extensions
 
     shipped = {e.name: e for e in extensions.load_extensions()}
     vocabularies = ("security", "event", "report")
     assert set(vocabularies) <= set(shipped)
     assert all(f"podcast_scraper.{n}_knowledge" in extensions._IN_TREE for n in vocabularies)
-    # The asset inventory is one too, and declares no types of its own.
-    assert not shipped["assets"].entity_types() and shipped["assets"].database is not None
-    assert shipped["security"].vocabulary_version == "1"
-    assert len(shipped["security"].competency_questions) == 6
+    assert shipped["assets"].database is not None
     assert "cisa-kev" in shipped["security"].dataset_readers
-    assert "security.technique" in kt.registry().entity_types
-    assert kt.registry().version == "core/1 event/1 security/1"
-    # With none installed, only the platform's own types are there.
+    assert not any(hasattr(e, "entity_types") for e in shipped.values())
+    ontology.forget()
+    before = kt.registry()
+    assert "security.technique" in before.entity_types
+    assert before.version == "core/1 platform/1 event/1 security/1"
     with extensions.use_extensions([]):
-        bare = kt.registry()
-        assert set(bare.entity_types) == {"product", "company", "country"}
-        assert bare.version == "core/1" and kt.competency_questions() == {}
-    assert "security.technique" in kt.registry().entity_types
+        ontology.forget()
+        assert kt.registry() == before
+    ontology.forget()

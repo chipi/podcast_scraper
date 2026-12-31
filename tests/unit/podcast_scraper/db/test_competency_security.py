@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy import create_engine, insert
 from sqlalchemy.engine import Connection
 
-from podcast_scraper import knowledge_describe, knowledge_expect, security_knowledge as sk
+from podcast_scraper import knowledge_describe, knowledge_expect, ontology
 from podcast_scraper.db import exposure, knowledge, knowledge_same as same
 from podcast_scraper.db.corpus_entities import entity_row
 from podcast_scraper.db.schema import entities
@@ -188,7 +188,9 @@ def test_4_where_it_is_documented(vertical: Connection) -> None:
 
 def test_every_question_is_proven_here_or_says_what_is_missing() -> None:
     questions = competency_questions()["security"]
-    assert questions == sk.competency_questions
+    # As the shipped module of the ontology asks them: nothing here is declared in code.
+    module = next(m for m in ontology.shipped() if m.name == "security")
+    assert questions == module.questions and len(questions) == 6
     assert [q.number for q in questions] == list(range(1, len(questions) + 1))
     for q in questions:
         if q.closed:

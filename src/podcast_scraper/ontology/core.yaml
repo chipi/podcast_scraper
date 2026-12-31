@@ -1,0 +1,138 @@
+# The core of the ontology. Loaded into the database, which is what the platform reads.
+# harmful: its entities can harm what they bear on. harm_at: the end of the relationship that
+# is what harms (an event that affects; a condition that something has).
+module: core
+version: '1'
+title: The core
+about: "What every vertical's types extend: what persists, what occurs or holds, and information about either. A\
+  \ role is no type: nothing is stored as an asset, a supplier or a victim."
+core_types:
+- name: agent
+  definition: A person, organisation or group that can act.
+- name: offering
+  definition: A product or service that an agent provides to others.
+- name: site
+  definition: A facility or piece of infrastructure at a place.
+- name: material
+  definition: A substance or commodity.
+- name: place
+  definition: A geographic area.
+- name: event
+  definition: Something that happens, with a time.
+  harmful: true
+- name: condition
+  definition: A standing state of something that can harm it or what depends on it.
+  harmful: true
+- name: procedure
+  definition: A general way of doing something.
+- name: information
+  definition: A document or a dataset.
+core_relationships:
+- name: instance_of
+  same_core_type: true
+- name: kind_of
+  same_core_type: true
+- name: part_of
+  same_core_type: true
+- name: located_in
+  from_types:
+  - agent
+  - event
+  - site
+  to_types:
+  - place
+- name: controls
+  from_types:
+  - agent
+  to_types:
+  - agent
+- name: provides
+  from_types:
+  - agent
+  to_types:
+  - material
+  - offering
+- name: operates
+  from_types:
+  - agent
+  to_types:
+  - site
+- name: depends_on
+  from_types:
+  - agent
+  - offering
+  - site
+  to_types:
+  - agent
+  - material
+  - offering
+  - place
+  - site
+- name: has_condition
+  from_types:
+  - agent
+  - material
+  - offering
+  - place
+  - site
+  to_types:
+  - condition
+  harm_at: to
+- name: affects
+  from_types:
+  - event
+  to_types:
+  - agent
+  - material
+  - offering
+  - place
+  - site
+  harm_at: from
+- name: causes
+  from_types:
+  - event
+  to_types:
+  - condition
+  - event
+- name: attributed_to
+  from_types:
+  - agent
+  - event
+  to_types:
+  - agent
+- name: uses
+  from_types:
+  - agent
+  - event
+  - offering
+  - procedure
+  to_types:
+  - offering
+  - procedure
+- name: counters
+  from_types:
+  - offering
+  - procedure
+  to_types:
+  - condition
+  - event
+  - offering
+  - procedure
+- name: about
+  from_types:
+  - information
+  to_types:
+  - agent
+  - condition
+  - event
+  - information
+  - material
+  - offering
+  - place
+  - procedure
+  - site
+- name: issued_by
+  from_types:
+  - information
+  to_types:
+  - agent

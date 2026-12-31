@@ -1,0 +1,436 @@
+"""The ontology in the database: what a load writes, keeps and refuses. Every test rolls back."""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sqlalchemy import create_engine, delete, func, select
+from sqlalchemy.engine import Connection
+
+from podcast_scraper import knowledge_types as kt, ontology
+from podcast_scraper.db import engines, schema as t
+from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.knowledge_cli import parse_knowledge_argv, run_knowledge_cli
+from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.test_ontology import SHOP
+
+pytestmark = pytest.mark.unit
+
+
+@pytest.fixture
+def conn(url: str) -> Iterator[Connection]:  # noqa: F811
+    engine = create_engine(normalize_url(url))
+    with engine.connect() as connection:
+        # Another test's command may have filled it: every test here starts with none.
+        connection.execute(delete(t.ontology_modules))
+        connection.execute(delete(t.ontology_versions))
+        yield connection
+        connection.rollback()
+    engine.dispose()
+    ontology.forget()
+
+
+def _count(conn: Connection, table: Any) -> int:
+    return int(conn.execute(select(func.count()).select_from(table)).scalar_one())
+
+
+def test_an_empty_installation_is_filled_from_the_seed_once(conn: Connection) -> None:
+    assert ontology.stored(conn) == []
+    assert ontology.ensure(conn) == ["core", "platform", "event", "report", "security"]
+    assert ontology.ensure(conn) == []
+    assert _count(conn, t.ontology_modules) == 5 and _count(conn, t.ontology_versions) == 5
+    assert _count(conn, t.ontology_core_types) == 9
+    assert _count(conn, t.ontology_core_relationships) == 16
+    assert _count(conn, t.ontology_entity_types) == 21
+    assert _count(conn, t.ontology_relationship_types) == 22
+    assert _count(conn, t.ontology_questions) == 11
+    by = conn.execute(select(t.ontology_modules.c.loaded_by).distinct()).scalars().all()
+    assert by == ["the platform"]
+
+
+def test_what_is_read_back_is_what_was_written(conn: Connection) -> None:
+    """Every field of every type, and what follows from the core with it."""
+    ontology.ensure(conn)
+    assert ontology.stored(conn) == ontology.shipped()
+    found = kt.build(ontology.stored(conn))
+    assert found == kt.build(ontology.shipped()) == ontology.for_writing(conn)
+    assert found.entity_types["security.weakness"].harmful
+    assert found.relationship_types["security.weakness_in"].bears_on
+    assert not found.relationship_types["connected_to"].core
+
+
+def test_a_module_of_ones_own_is_loaded_beside_the_shipped_ones(conn: Connection) -> None:
+    ontology.ensure(conn)
+    shop = ontology.parse(SHOP, "shop.yaml")
+    assert ontology.load(conn, shop, by="ada")
+    assert not ontology.load(conn, shop, by="ada")
+    found = kt.build(ontology.stored(conn))
+    assert found.accepts("shop.sells", "company", "shop.gadget")
+    assert found.version == "core/1 platform/1 event/1 security/1 shop/1"
+    assert found.questions["shop"][0].question == "Who sells this gadget?"
+    # The seed does not know it, and leaves it as it is.
+    assert ontology.ensure(conn) == []
+    assert "shop" in {m.name for m in ontology.stored(conn)}
+
+
+def test_a_changed_module_carries_a_new_version_and_both_are_kept(conn: Connection) -> None:
+    ontology.ensure(conn)
+    ontology.load(conn, ontology.parse(SHOP), by="ada")
+    changed = SHOP.replace("A thing a shop sells.", "A thing a shop sells or rents.")
+    with pytest.raises(kt.TypeRegistryError, match="still says version 1"):
+        ontology.load(conn, ontology.parse(changed), by="ada")
+    assert ontology.load(
+        conn, ontology.parse(changed.replace("version: '1'", "version: '2'")), by="bo"
+    )
+    found = kt.build(ontology.stored(conn))
+    assert found.entity_types["shop.gadget"].definition == "A thing a shop sells or rents."
+    assert found.modules["shop"] == "2" and _count(conn, t.ontology_entity_types) == 22
+    kept = conn.execute(
+        select(
+            t.ontology_versions.c.version,
+            t.ontology_versions.c.loaded_by,
+            t.ontology_versions.c.document,
+        )
+        .where(t.ontology_versions.c.module == "shop")
+        .order_by(t.ontology_versions.c.version)
+    ).all()
+    assert [(v, by) for v, by, _doc in kept] == [("1", "ada"), ("2", "bo")]
+    assert kept[0][2]["entity_types"][0]["definition"] == "A thing a shop sells."
+
+
+def test_a_module_that_does_not_hold_together_changes_nothing(conn: Connection) -> None:
+    ontology.ensure(conn)
+    odd = ontology.parse(SHOP.replace("  core: offering\n", "  core: gadgetry\n"))
+    with pytest.raises(kt.TypeRegistryError, match="names no core type"):
+        ontology.load(conn, odd, by="ada")
+    assert "shop" not in {m.name for m in ontology.stored(conn)}
+    # A module alone, before the core it stands on, does not hold together either.
+    conn.rollback()
+    with pytest.raises(kt.TypeRegistryError, match="names no core type"):
+        ontology.load(conn, ontology.parse(SHOP), by="ada")
+
+
+def test_a_later_version_in_the_database_is_the_installations_and_is_left(conn: Connection) -> None:
+    ontology.ensure(conn)
+    report = next(m for m in ontology.shipped() if m.name == "report")
+    text = "module: report\nversion: '1.10'\ntitle: Reports, ours\n"
+    assert ontology.load(conn, ontology.parse(text), by="ada")
+    assert ontology.ensure(conn) == []
+    assert {m.name: m.version for m in ontology.stored(conn)}["report"] == "1.10"
+    assert ontology._number("1.10") > ontology._number(report.version) > ontology._number("0.9")
+
+
+def test_a_type_that_a_dataset_states_something_of_cannot_be_taken_away(conn: Connection) -> None:
+    from tests.unit.podcast_scraper.db import test_db_knowledge as stored_things
+
+    ontology.ensure(conn)
+    release = stored_things._release([stored_things._thing("t1", entity_type="event.shortage")])
+    stored_things._load(conn, release)
+    text = "module: event\nversion: '2'\ntitle: Nothing happens\n"
+    with pytest.raises(kt.TypeRegistryError, match=r"stored entities are of: event.shortage \(1\)"):
+        ontology.load(conn, ontology.parse(text), by="ada")
+    assert {m.name: m.version for m in ontology.stored(conn)}["event"] == "1"
+
+
+def test_a_module_is_taken_out_under_the_same_checks_and_its_versions_stay(
+    conn: Connection,
+) -> None:
+    from tests.unit.podcast_scraper.db import test_db_knowledge as stored_things
+
+    ontology.ensure(conn)
+    ontology.load(conn, ontology.parse(SHOP), by="ada")
+    assert ontology.remove(conn, "shop") and not ontology.remove(conn, "shop")
+    assert "shop.gadget" not in kt.build(ontology.stored(conn)).entity_types
+    assert _count(conn, t.ontology_entity_types) == 21 and _count(conn, t.ontology_questions) == 11
+    kept = select(func.count()).select_from(t.ontology_versions)
+    assert conn.execute(kept.where(t.ontology_versions.c.module == "shop")).scalar_one() == 1
+    # The others stand on the core, and a dataset's statements on their types.
+    with pytest.raises(kt.TypeRegistryError, match="names no core type"):
+        ontology.remove(conn, "core")
+    release = stored_things._release([stored_things._thing("t1", entity_type="event.shortage")])
+    stored_things._load(conn, release)
+    with pytest.raises(kt.TypeRegistryError, match="stored entities are of: event.shortage"):
+        ontology.remove(conn, "event")
+    assert len(ontology.stored(conn)) == 5
+
+
+class _Engine:
+    """An engine that gives the test's own connection, so that what is read is what the test
+    wrote in its transaction."""
+
+    def __init__(self, conn: Connection) -> None:
+        self.conn = conn
+
+    def connect(self) -> Any:
+        return self
+
+    def execution_options(self, **_: Any) -> Any:
+        return self
+
+    def __enter__(self) -> Any:
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        return None
+
+    @contextmanager
+    def begin(self) -> Iterator[None]:
+        yield
+
+    def execute(self, *args: Any, **kw: Any) -> Any:
+        return self.conn.execute(*args, **kw)
+
+
+def test_the_platform_reads_the_ontology_from_the_database(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(engines, "corpus_ro_engine", lambda: _Engine(conn))
+    ontology.forget()
+    # None loaded yet: what it would be filled from.
+    assert ontology._from_database() is None
+    assert "shop.gadget" not in kt.registry().entity_types
+    ontology.ensure(conn)
+    ontology.load(conn, ontology.parse(SHOP), by="ada")
+    assert "shop.gadget" in kt.registry().entity_types
+    assert kt.competency_questions()["shop"][0].number == 1
+
+
+def test_a_fill_brings_an_earlier_version_up_to_the_shipped_one(conn: Connection) -> None:
+    """The path of every later build: the database holds version 0 of a module, the seed 1."""
+    shipped = ontology.shipped()
+    event = next(m for m in shipped if m.name == "event")
+    old = replace(event, version="0", sha256="old", entity_types=event.entity_types[:2])
+    older = [m for m in shipped if m.name in ("core", "platform")]
+    ontology._replace(conn, [*older, replace(old, relationship_types=())], "ada")
+    assert {m.name: m.version for m in ontology.stored(conn)}["event"] == "0"
+    assert ontology.ensure(conn) == ["event", "report", "security"]
+    held = {m.name: m for m in ontology.stored(conn)}
+    assert held["event"] == event and len(held["event"].entity_types) == 3
+    by = dict(conn.execute(select(t.ontology_modules.c.name, t.ontology_modules.c.loaded_by)).all())
+    assert (by["core"], by["event"]) == ("ada", "the platform")
+    kept = conn.execute(
+        select(t.ontology_versions.c.version).where(t.ontology_versions.c.module == "event")
+    )
+    assert sorted(kept.scalars()) == ["0", "1"]
+
+
+def test_a_fill_that_only_holds_together_as_a_whole_goes_in_as_a_whole(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A new core drops a core relationship, and the new platform module the type that extended
+    it ("makes", which extends "provides"). Module by module the first would be refused: the old
+    platform module still needs it."""
+    ontology.ensure(conn)
+    shipped = ontology.shipped()
+    core, platform = shipped[0], shipped[1]
+    parent = next(r.core for r in platform.relationship_types if r.name == "makes")
+    assert parent == "provides"
+    core2 = replace(
+        core,
+        version="2",
+        sha256="core2",
+        core_relationships=tuple(c for c in core.core_relationships if c.name != parent),
+    )
+    platform2 = replace(
+        platform,
+        version="2",
+        sha256="platform2",
+        relationship_types=tuple(r for r in platform.relationship_types if r.name != "makes"),
+    )
+    with pytest.raises(kt.TypeRegistryError, match=f"unknown core '{parent}'"):
+        ontology.load(conn, core2, by="ada")
+    monkeypatch.setattr(ontology, "seed", lambda: [core2, platform2, *shipped[2:]])
+    assert ontology.ensure(conn) == ["core", "platform"]
+    found = kt.build(ontology.stored(conn))
+    assert parent not in found.core_relationships and "makes" not in found.relationship_types
+    assert found.version == "core/2 platform/2 event/1 security/1"
+
+
+def test_a_relationship_type_that_a_dataset_states_today_cannot_be_taken_away(
+    conn: Connection,
+) -> None:
+    from tests.unit.podcast_scraper.db import test_db_knowledge as stored_things
+
+    ontology.ensure(conn)
+    things = [stored_things._thing("g", entity_type="security.group"), stored_things._thing("t")]
+    stored_things._load(conn, stored_things._release(things, [stored_things._uses("g", "t")]))
+    security = next(m for m in ontology.shipped() if m.name == "security")
+    without = replace(
+        security,
+        version="2",
+        sha256="without",
+        relationship_types=tuple(
+            r for r in security.relationship_types if r.name != "security.uses"
+        ),
+        questions=(),
+    )
+    with pytest.raises(
+        kt.TypeRegistryError, match=r"stored relationships are of: security.uses \(1\)"
+    ):
+        ontology.load(conn, without, by="ada")
+    # Once no dataset states it any more, it is history and the type may go.
+    stored_things._load(conn, stored_things._release(things, day=2), raw="second", allow_loss=True)
+    assert ontology.load(conn, without, by="ada")
+
+
+def test_a_version_names_one_text_for_ever(conn: Connection) -> None:
+    """Also after the module was taken out: the kept version is what a release points at."""
+    ontology.ensure(conn)
+    ontology.load(conn, ontology.parse(SHOP), by="ada")
+    ontology.remove(conn, "shop")
+    changed = SHOP.replace("A thing a shop sells.", "Anything at all.")
+    with pytest.raises(kt.TypeRegistryError, match="still says version 1"):
+        ontology.load(conn, ontology.parse(changed), by="ada")
+    assert ontology.load(conn, ontology.parse(SHOP), by="ada")
+    kept = select(func.count()).select_from(t.ontology_versions)
+    assert conn.execute(kept.where(t.ontology_versions.c.module == "shop")).scalar_one() == 1
+
+
+def test_a_shipped_module_that_was_removed_comes_back_with_the_next_fill(conn: Connection) -> None:
+    ontology.ensure(conn)
+    assert ontology.remove(conn, "report")
+    assert ontology.ensure(conn) == ["report"]
+
+
+def test_a_load_of_a_dataset_fills_the_ontology_first(conn: Connection) -> None:
+    assert ontology.stored(conn) == []
+    found = ontology.for_writing(conn)
+    assert len(ontology.stored(conn)) == 5 and "security.technique" in found.entity_types
+
+
+# --- Through the command line and with real commits: each cleans up what it committed. ---
+
+
+@pytest.fixture
+def committed(url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:  # noqa: F811
+    engine = create_engine(normalize_url(url))
+    monkeypatch.setattr("podcast_scraper.db.engines.pipeline_rw_engine", lambda: engine)
+    monkeypatch.setattr("podcast_scraper.db.engines.corpus_ro_engine", lambda: engine)
+
+    def empty() -> None:
+        with engine.begin() as c:
+            c.execute(delete(t.ontology_modules))
+            c.execute(delete(t.ontology_versions))
+        ontology.forget()
+
+    empty()
+    try:
+        yield engine
+    finally:
+        empty()
+        engine.dispose()
+
+
+def test_the_commands_show_fill_load_and_remove(
+    committed: Any, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    log = logging.getLogger("test")
+
+    def run(*argv: str) -> tuple[int, str, str]:
+        code = run_knowledge_cli(parse_knowledge_argv(["ontology", *argv]), log)
+        said = capsys.readouterr()
+        return code, said.out, said.err
+
+    code, out, err = run("show")
+    assert (code, out) == (0, "") and "holds no ontology yet" in err
+    code, out, _ = run("fill")
+    assert code == 0 and json.loads(out)["loaded"] == [
+        "core",
+        "platform",
+        "event",
+        "report",
+        "security",
+    ]
+    assert json.loads(run("fill")[1]) == {"loaded": []}
+    code, out, _ = run("show")
+    assert code == 0 and len(out.splitlines()) == 5
+    assert "9 core types  16 core relationships" in out and "15 entity types" in out
+    file = tmp_path / "shop.yaml"
+    file.write_text(SHOP, "utf-8")
+    assert run("load", str(file))[0] == 2 and run("remove")[0] == 2
+    code, out, _ = run("load", str(file), "--by", "ada")
+    assert code == 0 and json.loads(out) == {"module": "shop", "version": "1", "written": True}
+    assert json.loads(run("load", str(file), "--by", "ada")[1])["written"] is False
+    # The process that loaded it reads it at once, on a connection of its own.
+    assert "shop.gadget" in kt.registry().entity_types
+    assert "shop" in run("show")[1]
+    # A file that is no module, and one that is no text, are refused in a sentence.
+    file.write_text(SHOP.replace("version: '1'", "version: 1.10"), "utf-8")
+    code, _, err = run("load", str(file), "--by", "ada")
+    assert code == 1 and err.startswith("refused, nothing was written:") and "version" in err
+    file.write_bytes(b"\xff\xfe\x00module")
+    code, _, err = run("load", str(file), "--by", "ada")
+    assert code == 1 and err.startswith("refused, nothing was written:")
+    assert run("load", str(tmp_path / "none.yaml"), "--by", "ada")[0] == 1
+    assert json.loads(run("remove", "shop")[1]) == {"module": "shop", "removed": True}
+    assert json.loads(run("remove", "shop")[1])["removed"] is False
+    code, _, err = run("remove", "core")
+    assert code == 1 and "names no core type" in err
+    assert "shop.gadget" not in kt.registry().entity_types
+
+
+def test_a_command_that_writes_fills_the_ontology_before_it_reads_the_sources(
+    committed: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A build brings a new type and a source that asserts it. The sources are checked against
+    the database's ontology, so it is filled first; and the two commands that repair an ontology
+    do not read the sources at all."""
+    from podcast_scraper import knowledge_cli
+    from podcast_scraper.knowledge_sources import SourceError
+
+    log = logging.getLogger("test")
+    seen: list[int] = []
+    real = knowledge_cli.known
+
+    def known() -> Any:
+        with committed.connect() as c:
+            seen.append(len(ontology.stored(c)))
+        return real()
+
+    monkeypatch.setattr(knowledge_cli, "known", known)
+    assert run_knowledge_cli(parse_knowledge_argv(["undo", "test/nothing"]), log) == 1
+    assert seen == [5]
+    capsys.readouterr()
+
+    def unfit() -> Any:
+        raise SourceError("source 'x' asserts security.new, which no module declares")
+
+    monkeypatch.setattr(knowledge_cli, "known", unfit)
+    assert run_knowledge_cli(parse_knowledge_argv(["list"]), log) == 1
+    assert "does not fit the ontology" in capsys.readouterr().err
+    assert run_knowledge_cli(parse_knowledge_argv(["ontology", "fill"]), log) == 0
+    assert run_knowledge_cli(parse_knowledge_argv(["ontology", "show"]), log) == 0
+    assert run_knowledge_cli(parse_knowledge_argv(["describe", "security"]), log) == 0
+
+
+def test_two_processes_that_fill_at_once_fill_it_once(committed: Any) -> None:
+    import threading
+
+    start = threading.Barrier(2)
+    loaded: list[list[str]] = []
+    failed: list[BaseException] = []
+
+    def fill() -> None:
+        try:
+            with committed.begin() as c:
+                start.wait(timeout=10)
+                loaded.append(ontology.ensure(c))
+        except BaseException as exc:  # noqa: BLE001 - the test reports it
+            failed.append(exc)
+
+    threads = [threading.Thread(target=fill) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    assert failed == []
+    assert sorted(loaded, key=len) == [[], ["core", "platform", "event", "report", "security"]]
+    with committed.connect() as c:
+        assert _count(c, t.ontology_modules) == 5 and _count(c, t.ontology_versions) == 5

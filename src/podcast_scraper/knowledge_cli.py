@@ -12,7 +12,7 @@ import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Mapping, Optional, Sequence
 
 from podcast_scraper.knowledge_data import DatasetSpec, Reader
 from podcast_scraper.knowledge_refresh import dated, fetched, known, MAX_BYTES
@@ -61,7 +61,7 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     expect.add_argument("--file", type=Path, help="expectations of your own, not the shipped ones")
     describe = sub.add_parser(
         "describe",
-        help="print a vertical's page from what the code declares; reads only",
+        help="print a vertical's page from its module of the ontology; reads only",
         description="The page of the docs is this output. `--count` counts what is loaded and "
         "prints the inventory as JSON, to keep beside the page; `--inventory` puts a kept one "
         "into the page.",
@@ -69,6 +69,24 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
     describe.add_argument("module", help="the module that declares the vertical, such as security")
     describe.add_argument("--count", action="store_true", help="print the inventory, counted now")
     describe.add_argument("--inventory", type=Path, help="a kept inventory to put into the page")
+    onto = sub.add_parser(
+        "ontology",
+        help="the ontology the database holds: show it, fill it, or load a module",
+        description="The ontology is data in the database. `show` lists its modules with their "
+        "version and what they hold. `fill` loads the shipped modules where the database has "
+        "none or an earlier version, as every load of a dataset does first. `load` puts one "
+        "module's file in, in place of the version there was: a changed module carries a new "
+        "version, and one that takes away a type which stored statements are of is refused. "
+        "`remove` takes a module out under the same two checks; its loaded versions stay kept.",
+    )
+    onto.add_argument("what", choices=("show", "fill", "load", "remove"))
+    onto.add_argument(
+        "file",
+        nargs="?",
+        type=Path,
+        help="for load: the module's file (YAML); for remove: its name",
+    )
+    onto.add_argument("--by", help="for load: who loads it")
     held = sub.add_parser(
         "held",
         help="list what refuses a load: ids that other rows hold, with their items",
@@ -129,11 +147,16 @@ def _same(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
         if len(args.ids) != 2 or not (args.by or "").strip():
             print(f"`same {args.what}` takes two ids and --by", file=sys.stderr)
             return 2
+    from podcast_scraper import ontology
     from podcast_scraper.db import knowledge_store as store
     from podcast_scraper.db.leases import LeaseRefused
 
     try:
-        with store.writing(engine, f"same-{args.what}"), engine.begin() as conn:
+        with (
+            store.writing(engine, f"same-{args.what}"),
+            engine.begin() as conn,
+            ontology.within(ontology.for_writing(conn)),
+        ):
             if args.what == "withdraw":
                 said = {"withdrawn": knowledge_same.withdraw(conn, *args.ids, by=args.by)}
             elif args.what != "rebuild":
@@ -149,22 +172,119 @@ def _same(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
     return 0
 
 
+def _ontology(args: argparse.Namespace) -> int:
+    """Show the ontology the database holds, fill it from the seed, or load one module."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from podcast_scraper import ontology
+    from podcast_scraper.db import knowledge_store as store
+    from podcast_scraper.db.engines import corpus_ro_engine, pipeline_rw_engine, read_connection
+    from podcast_scraper.db.leases import LeaseRefused
+    from podcast_scraper.knowledge_types import TypeRegistryError
+
+    if args.what == "show":
+        with read_connection(corpus_ro_engine()) as conn:
+            held = ontology.stored(conn)
+        for m in held:
+            core = m.name == ontology.CORE
+            things = m.core_types if core else m.entity_types
+            links = m.core_relationships if core else m.relationship_types
+            print(
+                f"{m.name:10} {m.version:6} {len(things):3} {'core' if core else 'entity'} types "
+                f"{len(links):3} {'core relationships' if core else 'relationship types'} "
+                f"{len(m.questions):2} questions  {m.title}"
+            )
+        if not held:
+            print("the database holds no ontology yet: `knowledge ontology fill`", file=sys.stderr)
+        return 0
+    if args.what == "load" and (args.file is None or not (args.by or "").strip()):
+        print("`ontology load` takes the module's file and --by", file=sys.stderr)
+        return 2
+    if args.what == "remove" and args.file is None:
+        print("`ontology remove` takes the module's name", file=sys.stderr)
+        return 2
+    engine = pipeline_rw_engine()
+    try:
+        with store.writing(engine, f"ontology-{args.what}"), engine.begin() as conn:
+            if args.what == "fill":
+                print(json.dumps({"loaded": ontology.ensure(conn)}))
+            elif args.what == "remove":
+                name = str(args.file)
+                print(json.dumps({"module": name, "removed": ontology.remove(conn, name)}))
+            else:
+                module = ontology.read(args.file)
+                written = ontology.load(conn, module, by=args.by.strip())
+                said = {"module": module.name, "version": module.version, "written": written}
+                print(json.dumps(said))
+    except (TypeRegistryError, LeaseRefused, OSError, ValueError, SQLAlchemyError) as exc:
+        print(f"refused, nothing was written: {str(exc).splitlines()[0]}", file=sys.stderr)
+        return 1
+    return 0
+
+
+#: The commands that write reference knowledge: the ontology is filled before they start.
+_WRITES = ("load", "refresh", "same", "show", "undo")
+
+
+def _filled() -> int:
+    """Fill the ontology from the seed where the database lacks a module, before the list of
+    sources is checked against it: a build that brings a new type and a source that asserts it
+    must be able to load both."""
+    from podcast_scraper import ontology
+    from podcast_scraper.db import knowledge_store as store
+    from podcast_scraper.db.engines import pipeline_rw_engine
+    from podcast_scraper.db.leases import LeaseRefused
+    from podcast_scraper.knowledge_types import TypeRegistryError
+
+    engine = pipeline_rw_engine()
+    try:
+        with store.writing(engine, "ontology-fill"), engine.begin() as conn:
+            ontology.ensure(conn)
+    except (TypeRegistryError, LeaseRefused) as exc:
+        print(f"refused, nothing was written: the ontology: {exc}", file=sys.stderr)
+        return 1
+    ontology.forget()
+    return 0
+
+
 def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
     """Run one ``knowledge`` command and return its exit code."""
+    from podcast_scraper.knowledge_sources import SourceError
+
+    # Before the sources are read: these two must work when sources and ontology do not fit.
+    if args.action == "describe":
+        return _describe(args)
+    if args.action == "ontology":
+        return _ontology(args)
+    writes = args.action in _WRITES and not (args.action == "same" and args.what == "decisions")
+    if writes and _filled():
+        return 1
+    try:
+        specs = known()
+    except SourceError as exc:
+        print(
+            f"the list of sources does not fit the ontology: {exc}. "
+            "`knowledge ontology show` lists what the database holds, `ontology fill` fills it",
+            file=sys.stderr,
+        )
+        return 1
+    if args.action == "known":
+        for name, (_, one) in specs.items():
+            print(f"{name:22} {one.title}  [{one.licence}]")
+        return 0
+    return _run(args, specs)
+
+
+def _run(args: argparse.Namespace, specs: Mapping[str, tuple[Reader, DatasetSpec]]) -> int:
+    """Run a command that reads or writes what is loaded, over the known sources."""
+    from podcast_scraper import ontology
     from podcast_scraper.db import knowledge, knowledge_store as store
     from podcast_scraper.db.analyze import AnalyzeRefused
     from podcast_scraper.db.engines import pipeline_rw_engine
     from podcast_scraper.db.leases import LeaseRefused
     from podcast_scraper.knowledge_data import UnreadableDataset
-    from podcast_scraper.knowledge_types import registry
+    from podcast_scraper.knowledge_types import TypeRegistryError
 
-    specs = known()
-    if args.action == "known":
-        for name, (_, one) in specs.items():
-            print(f"{name:22} {one.title}  [{one.licence}]")
-        return 0
-    if args.action == "describe":
-        return _describe(args)
     if args.action in ("list", "joins", "expect"):
         # What only reads asks as a reader does, not with the pipeline's rights.
         from podcast_scraper import knowledge_expect
@@ -211,7 +331,6 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         return 2
     if args.action == "assess":
         from podcast_scraper.db import knowledge_assess
-
         from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
         try:
@@ -240,7 +359,11 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
             with read_connection(corpus_ro_engine()) as conn:
                 print(json.dumps(store.held_by_others(conn, release), indent=2))
             return 0
-        with store.writing(engine, args.action), engine.begin() as conn:
+        with (
+            store.writing(engine, args.action),
+            engine.begin() as conn,
+            ontology.within(ontology.for_writing(conn)) as types,
+        ):
             if args.action == "show":
                 # The licence as its publisher states it, taken on by whoever decides to show it.
                 stated = (
@@ -269,7 +392,7 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
                     spec,
                     dated(release, spec),
                     file,
-                    registry(),
+                    types,
                     allow_loss=args.allow_loss,
                     allow_older=args.allow_older,
                 )
@@ -279,7 +402,13 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
 
             order = [f"{s.provider}/{s.dataset_id}" for _reader, s in specs.values()]
             knowledge_same.rebuild(conn, order)
-    except (store.ReleaseRefused, AnalyzeRefused, UnreadableDataset, LeaseRefused) as exc:
+    except (
+        store.ReleaseRefused,
+        AnalyzeRefused,
+        UnreadableDataset,
+        LeaseRefused,
+        TypeRegistryError,
+    ) as exc:
         print(f"refused, nothing was written: {exc}", file=sys.stderr)
         return 1
     return 0

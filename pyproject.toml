@@ -391,6 +391,7 @@ podcast_scraper = [
     "data/countries.json",
     "data/countries.LICENSE.txt",
     "data/country_outlines.json",
+    "ontology/*.yaml",
     "enrichment/_schema/*.json",
     # Shipped gate metrics — admission read-path; deploy-independent (always in site-packages).
     # write_gate_metrics() still writes fresh runs to data/eval (the recording path is separate).

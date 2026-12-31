@@ -13,13 +13,13 @@ from sqlalchemy.engine import Connection
 from podcast_scraper import knowledge_joins as kj
 from podcast_scraper.db.knowledge import _shown
 from podcast_scraper.db.schema import (
+    assertions,
+    claims,
+    dataset_entities,
+    dataset_identifiers,
     dataset_releases,
     datasets,
     entities,
-    assertions,
-    claims,
-    dataset_identifiers,
-    dataset_entities,
     entity_same_decisions,
 )
 from podcast_scraper.knowledge_types import registry

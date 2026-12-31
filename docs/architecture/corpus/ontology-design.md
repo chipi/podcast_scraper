@@ -317,7 +317,9 @@ authoritative document; by an attestation; and by a person's decision. Content a
 only content names. It adds no assertion about the world.
 
 **The ontology grows** by a reviewed version of a module: a type, a relationship type or a rule, each justified by a
-competency question. Every assertion carries the ontology and mapping versions it was made under. A replaced type
+competency question. The version is loaded into the database, which keeps every version whole
+([where the ontology lives](#where-the-ontology-lives)). Every assertion carries the ontology and mapping versions
+it was made under. A replaced type
 is deprecated with what replaces it, its name is never used again, and a migration writes new assertions without
 editing old ones.
 
@@ -476,7 +478,7 @@ Each item's `kg.json` ([KG 3.0](ontology-v3.md)) is the content part, and nothin
 | --- | --- | --- |
 | publisher, licence and terms, credit | showing where a statement is from | yes |
 | release and date | the two times | yes for datasets; item times for content |
-| **mapping**, with a version | fusion; telling a mapping change from a publisher's | as code in each reader; no version |
+| **mapping**, with a version | fusion; telling a mapping change from a publisher's | as code in each reader, with a version that each release records |
 | **authority**: the ground, and the relationship types | whether a source yields assertions or mentions | no |
 | **scope**: what it covers and leaves out | the vertical's inventory | in the guide's text only |
 | **subject**, for a document | self-report | no |
@@ -497,6 +499,46 @@ The design reuses identifiers and vocabularies and does not invent them. An expo
 | Provenance | W3C PROV-O: release or document, mapping or reading, publisher |
 | Hierarchies and matches between catalogues | SKOS (exact and close match) |
 
+## Where the ontology lives
+
+The ontology is data in the database. No program file declares a type.
+
+| Part | Where | What it holds |
+| --- | --- | --- |
+| a **module** | `ontology_modules` | its name, version and title: the core, the platform's own types, one per vertical |
+| every loaded **version** | `ontology_versions` | the module whole, as it was loaded, by whom and when |
+| the **core** | `ontology_core_types`, `ontology_core_relationships` | the nine core entity types, with which of them can harm; the sixteen core relationship types, with the core types at their ends and the end that harms |
+| **entity types** and **relationship types** | `ontology_entity_types`, `ontology_relationship_types` | every field of a type's definition, and the core type or core parent it extends |
+| **competency questions** | `ontology_questions` | each question a module must answer, with the test that proves it or what is missing |
+
+The platform reads these tables: the registry that every load, read and rule asks is built from them. Code holds
+the shape of a declaration, the checks it must pass, and what follows from the core. Which entity types can harm,
+and which relationship types lead from what harms to what it bears on, are worked out from the core's two flags; a
+module cannot state them.
+
+An empty installation is filled from the modules the package ships, as YAML files a person can read and review
+(`src/podcast_scraper/ontology/*.yaml`). Filling happens before every command that writes reference knowledge, or
+by `podcast_scraper knowledge ontology fill`. After that the database is the installation's own:
+
+- `knowledge ontology show` lists the modules it holds.
+- `knowledge ontology load <file> --by <who>` puts one module in, in place of the version there was. An
+  installation loads a vertical of its own this way; an installed extension brings its module as a file.
+- `knowledge ontology remove <module>` takes one out. A shipped module comes back with the next fill.
+- A version is whole numbers with dots between (`2`, `"1.10"`) and names one text for ever: a changed module
+  carries a new version, and the same text again writes nothing.
+- A change is checked as a whole. A module that does not hold together with the others is refused, and so is
+  one that takes away a type which a dataset states something of today. A fill that changes several modules
+  puts them in together.
+- A later version of a shipped module that an installation loaded itself is left as it is by a new build.
+- Each release of a dataset records the version of every module it was read under
+  (`core/1 platform/1 event/1 security/1`), and every loaded version is kept.
+
+**How a process reads it.** A process reads the ontology again every 30 seconds, so a running server sees a
+loaded module after at most that long. A command that writes names the ontology it checked against, and
+everything it calls reads that one. A database that is there and cannot be read does not swap an installation's
+ontology for the shipped one: what was read last is kept, and the fault is logged. A process with no database,
+such as a unit test or a docs build, reads the shipped modules.
+
 ## Documenting the ontology
 
 Generated from the registry, the one definition that code, prompts, database and documents read: a page for the
@@ -506,7 +548,7 @@ inventory; and a machine-readable export of the same.
 
 The pages are [the cybersecurity vertical](verticals/security.md) and
 [the world-events vocabulary](verticals/event.md). Each is written by `podcast_scraper knowledge describe <module>`
-from the declarations in the code, and a test fails when the page and the code differ. Its inventory is counted on
+from the module, and a test fails when the page and the shipped module differ. Its inventory is counted on
 a loaded platform and kept beside it. A page for the core, and the machine-readable export, are not built.
 
 Four things are measured, each against its own labelled set: whether a mapping reads a source faithfully; whether
@@ -528,9 +570,9 @@ step that rests on an identity join or a disputed assertion says so.
 | This design | Built today |
 | --- | --- |
 | the names of this page | in code, tables, the API and Studio. RFC-148 to RFC-152 still say thing, kind and link |
-| a registry of types with definitions | built. Each entity type names its core type and whether its entities are kinds; each relationship type may name its core parent, and a declaration that the core does not allow is refused. A stated relationship is checked against the core when it is loaded, also where its type declares no ends: "kind of" only between two kinds of one core type. No version and no attributes yet; 5 of 22 relationship types take any type at either end, by their meaning |
-| core relationship types | built as declarations (`CORE_RELATIONSHIPS`): the readers of events go by the core parent, never by a vertical's name. Qualifiers are not declared yet |
-| core entity types; Condition; individuals and kinds | built as declarations (`CORE_TYPES`): a vulnerability and a shortage are conditions, malware and tools are offerings, a sub-technique is a kind of its technique. Roles are not derived yet, and an export rule is still read as affecting goods and countries separately |
+| a registry of types with definitions | built, and read from the database: the ontology is data, loaded by module and version. A replaced type is not marked as deprecated yet, and the rule *exposure* is still code. Each entity type names its core type and whether its entities are kinds; each relationship type may name its core parent, and a declaration that the core does not allow is refused. A stated relationship is checked against the core when it is loaded, also where its type declares no ends: "kind of" only between two kinds of one core type. A module has a version; a type has no attributes yet; 5 of 22 relationship types take any type at either end, by their meaning |
+| core relationship types | built as data, in the module `core`: the readers of events go by the core parent, never by a vertical's name. Qualifiers are not declared yet |
+| core entity types; Condition; individuals and kinds | built as data, in the module `core`: a vulnerability and a shortage are conditions, malware and tools are offerings, a sub-technique is a kind of its technique. Roles are not derived yet, and an export rule is still read as affecting goods and countries separately |
 | claims and assertions with releases and supersession | built for datasets. No polarity, rank or reason for ending; an undo deletes rows |
 | assertions from documents, in the same store | not built. The separate table of statements a model found in talk, and its page, were removed |
 | declared mapping version, authority, scope and subject | built for datasets: a source states its ground of authority and the relationship types it may assert, what it covers and leaves out, and each release records the mapping's and the ontology's version. A relationship that a reader works out says so. The subject of a document is not built |

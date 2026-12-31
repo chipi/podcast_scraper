@@ -17,13 +17,13 @@ from sqlalchemy.sql import ColumnElement
 
 from podcast_scraper.db.fk_free import fk_free
 from podcast_scraper.db.schema import (
+    assertions,
+    claims,
+    dataset_entities,
+    dataset_identifiers,
     dataset_releases,
     datasets,
     entities,
-    assertions,
-    claims,
-    dataset_identifiers,
-    dataset_entities,
     entity_same,
 )
 from podcast_scraper.knowledge_types import registry

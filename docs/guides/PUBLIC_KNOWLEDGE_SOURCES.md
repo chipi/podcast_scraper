@@ -99,7 +99,20 @@ kept to be read and searched, and Studio never shows it: a report belongs to its
 | Command | What it does |
 | --- | --- |
 | `podcast_scraper knowledge expect` | asks the loaded platform thirty-three questions about real entities, with the answers their publishers give, and says which hold. Exit 1 when one does not: a finding about a source or a mapping. `--file` takes expectations of your own |
-| `podcast_scraper knowledge describe security` | prints the [page of the vertical](../architecture/corpus/verticals/security.md) from what the code declares; `describe event` prints [the world-events page](../architecture/corpus/verticals/event.md). `--count` counts what is loaded |
+| `podcast_scraper knowledge describe security` | prints the [page of the vertical](../architecture/corpus/verticals/security.md) from the ontology; `describe event` prints [the world-events page](../architecture/corpus/verticals/event.md). `--count` counts what is loaded |
+
+## The ontology the sources are read under
+
+The types a source may state are data in the database, not code
+([where the ontology lives](../architecture/corpus/ontology-design.md#where-the-ontology-lives)). An empty
+installation is filled from the modules the package ships before the first command that writes.
+
+| Command | What it does |
+| --- | --- |
+| `podcast_scraper knowledge ontology show` | lists the modules the database holds, with their version and what they hold |
+| `podcast_scraper knowledge ontology fill` | loads the shipped modules where the database has none, or an earlier version |
+| `podcast_scraper knowledge ontology load my.yaml --by <who>` | puts a module of your own in, or a new version of one. Refused when it does not hold together with the others, or takes away a type that a dataset states something of today |
+| `podcast_scraper knowledge ontology remove <module>` | takes a module out, under the same two checks |
 
 ## See which things are one
 

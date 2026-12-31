@@ -37,26 +37,25 @@ from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError
 
 from podcast_scraper.db import leases
-
 from podcast_scraper.db.analyze import analyze, require_maintain
 from podcast_scraper.db.corpus_checks import CHECKS, run_check
 from podcast_scraper.db.corpus_entities import reference_entity_row
 from podcast_scraper.db.fk_free import fk_free
 from podcast_scraper.db.graph import of_no_dataset
 from podcast_scraper.db.schema import (
+    assertions,
+    claims,
     content_items,
     corpus_metadata,
+    dataset_entities,
+    dataset_identifiers,
     dataset_releases,
     datasets,
     entities,
+    entity_same,
     insight_mentions,
     item_entities,
     item_nodes,
-    assertions,
-    claims,
-    dataset_identifiers,
-    dataset_entities,
-    entity_same,
 )
 from podcast_scraper.knowledge_data import DatasetSpec, Release
 from podcast_scraper.knowledge_types import REFERENCE, Registry

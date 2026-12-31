@@ -43,6 +43,9 @@ The work that replaced it made nine decisions. None had an ADR.
 3. **Every type is declared, and extends a small core.** Nine core entity types and sixteen core relationship
    types; a vocabulary's type names its core type or core parent, and a declaration or a stated relationship
    that the core does not allow is refused. Rules read the core, never a vocabulary's names.
+   **The declarations are data in the database, not code.** A module (the core, the platform's own types, one
+   per vertical) is a file that is loaded, with a version; the database keeps every loaded version, and the
+   platform reads the ontology from it. An empty installation is filled from the modules the package ships.
 4. **A source asserts only on a stated ground.** Each source declares its authority (a curator, a self-report,
    own records, an attestation) and may name the relationship types it asserts. What it may not assert is not
    stored. Each release records the version of the mapping and of the ontology it was read under.
@@ -53,10 +56,11 @@ The work that replaced it made nine decisions. None had an ADR.
    "potentially affects" from stated relationships and never "affects"; each derived statement carries its path,
    and is computed when asked, not stored. A name in a text is matched to a catalogued entity only as a
    suggestion on screen.
-7. **Vocabularies ship in the public tree, as in-tree extensions.** Cybersecurity, world events and the report
-   libraries register through the extension interface (`EXTENSION`, `_IN_TREE`), as an installed package would.
-   An installation that wants none of them installs a build without them; an installed package of the same name
-   wins.
+7. **Vocabularies ship in the public tree.** The readers of cybersecurity, world events and the report
+   libraries register through the extension interface (`EXTENSION`, `_IN_TREE`), as an installed package would;
+   their types ship as modules of the ontology (decision 3), and an extension brings its own as a file.
+   An installation that wants none of the readers installs a build without them; an installed package of the
+   same name wins. The types are in the installation's database either way, and state nothing by themselves.
 8. **A threat report is a third built-in content type,** beside the podcast episode and the news article. Its
    text goes through the same pipeline stages and the same providers. This amends ADR-177, decision 5.
 9. **Joins among catalogued entities are stored with the datasets.** Which entities of different datasets are
@@ -77,6 +81,11 @@ The work that replaced it made nine decisions. None had an ADR.
   it would have left the same group as two results.
 
 ## Alternatives Considered
+
+- **Types declared in code,** as content types are (RFC-148 as first written, and this branch until
+  2026-12-31). Rejected by the operator: the ontology is knowledge about the world, an installation must be able
+  to read, extend and version it without a build, and a release must be able to say which version it was read
+  under and find that version again. Code keeps the checks, not the content.
 
 - **A model reads documents and proposes relationships.** Rejected for talk (decision 6). For a report whose
   publisher has authority over what it says, a gated reading with a quote check and a person's acceptance is

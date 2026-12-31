@@ -2533,6 +2533,159 @@ entity_same = Table(
     Index("entity_same_shown_idx", "shown"),
 )
 
+# The ontology: modules of types, as data. What the platform reads; seeded from the files of
+# ``podcast_scraper.ontology`` and loaded by a person for a module of their own.
+ontology_modules = Table(
+    "ontology_modules",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    Column("version", Text, nullable=False),
+    Column("title", Text, nullable=False, server_default=text("''")),
+    Column("about", Text, nullable=False, server_default=text("''")),
+    Column("sha256", Text, nullable=False),
+    Column("loaded_by", Text, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+# Every version of a module that was loaded, whole: what a release was read under can be looked up.
+ontology_versions = Table(
+    "ontology_versions",
+    corpus_metadata,
+    Column("module", Text, nullable=False),
+    Column("version", Text, nullable=False),
+    Column("sha256", Text, nullable=False),
+    Column("document", JSONB, nullable=False),
+    Column("loaded_by", Text, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("module", "version", name="ontology_versions_pkey"),
+)
+
+ontology_core_types = Table(
+    "ontology_core_types",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    Column("module", Text, nullable=False),
+    # Where the module's text lists it: the order a person wrote and reads it in.
+    Column("position", Integer, nullable=False),
+    Column("definition", Text, nullable=False),
+    Column("harmful", Boolean, nullable=False, server_default=text("false")),
+    ForeignKeyConstraint(
+        ["module"], ["ontology_modules.name"], name="ontology_core_types_fkey", ondelete="CASCADE"
+    ),
+    Index("ontology_core_types_module_idx", "module"),
+)
+
+ontology_core_relationships = Table(
+    "ontology_core_relationships",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    Column("module", Text, nullable=False),
+    # Where the module's text lists it: the order a person wrote and reads it in.
+    Column("position", Integer, nullable=False),
+    Column("from_types", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("to_types", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("same_core_type", Boolean, nullable=False, server_default=text("false")),
+    Column("harm_at", Text, nullable=False, server_default=text("''")),
+    ForeignKeyConstraint(
+        ["module"],
+        ["ontology_modules.name"],
+        name="ontology_core_relationships_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint("harm_at IN ('', 'from', 'to')", name="ontology_core_relationships_harm_check"),
+    Index("ontology_core_relationships_module_idx", "module"),
+)
+
+ontology_entity_types = Table(
+    "ontology_entity_types",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    Column("module", Text, nullable=False),
+    # Where the module's text lists it: the order a person wrote and reads it in.
+    Column("position", Integer, nullable=False),
+    Column("core", Text, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("plural", Text, nullable=False),
+    Column("definition", Text, nullable=False),
+    Column("is_not", Text, nullable=False),
+    Column("same_when", Text, nullable=False),
+    Column("is_kind", Boolean, nullable=False, server_default=text("false")),
+    Column("document", Boolean, nullable=False, server_default=text("false")),
+    Column("whole_name", Boolean, nullable=False, server_default=text("false")),
+    Column("joins_by_name", Boolean, nullable=False, server_default=text("false")),
+    Column("family", Text, nullable=False, server_default=text("''")),
+    Column("apart_where", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("origins", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("examples", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("counter_examples", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("note", Text, nullable=False, server_default=text("''")),
+    ForeignKeyConstraint(
+        ["module"], ["ontology_modules.name"], name="ontology_entity_types_fkey", ondelete="CASCADE"
+    ),
+    ForeignKeyConstraint(
+        ["core"],
+        ["ontology_core_types.name"],
+        name="ontology_entity_types_core_fkey",
+        deferrable=True,
+        initially="DEFERRED",
+    ),
+    CheckConstraint(f"name ~ '{_TYPE_NAME}'", name="ontology_entity_types_name_check"),
+    Index("ontology_entity_types_module_idx", "module"),
+    Index("ontology_entity_types_core_idx", "core"),
+)
+
+ontology_relationship_types = Table(
+    "ontology_relationship_types",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    Column("module", Text, nullable=False),
+    # Where the module's text lists it: the order a person wrote and reads it in.
+    Column("position", Integer, nullable=False),
+    Column("core", Text, nullable=True),
+    Column("inverse", Boolean, nullable=False, server_default=text("false")),
+    Column("label", Text, nullable=False),
+    Column("inverse_label", Text, nullable=False),
+    Column("edge_class", Text, nullable=False),
+    Column("definition", Text, nullable=False),
+    Column("is_not", Text, nullable=False),
+    Column("from_types", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("to_types", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("origins", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("note", Text, nullable=False, server_default=text("''")),
+    ForeignKeyConstraint(
+        ["module"],
+        ["ontology_modules.name"],
+        name="ontology_relationship_types_fkey",
+        ondelete="CASCADE",
+    ),
+    ForeignKeyConstraint(
+        ["core"],
+        ["ontology_core_relationships.name"],
+        name="ontology_relationship_types_core_fkey",
+        deferrable=True,
+        initially="DEFERRED",
+    ),
+    CheckConstraint(f"name ~ '{_TYPE_NAME}'", name="ontology_relationship_types_name_check"),
+    Index("ontology_relationship_types_module_idx", "module"),
+    Index("ontology_relationship_types_core_idx", "core"),
+)
+
+# The questions a module must answer from what its sources state, each proven by a test or open.
+ontology_questions = Table(
+    "ontology_questions",
+    corpus_metadata,
+    Column("module", Text, nullable=False),
+    Column("number", Integer, nullable=False),
+    Column("question", Text, nullable=False),
+    Column("closed", Boolean, nullable=False),
+    Column("test", Text, nullable=False, server_default=text("''")),
+    Column("gap", Text, nullable=False, server_default=text("''")),
+    PrimaryKeyConstraint("module", "number", name="ontology_questions_pkey"),
+    ForeignKeyConstraint(
+        ["module"], ["ontology_modules.name"], name="ontology_questions_fkey", ondelete="CASCADE"
+    ),
+)
+
 # A person's word that two entities are the same or are to be kept apart, which the rules read.
 entity_same_decisions = Table(
     "entity_same_decisions",

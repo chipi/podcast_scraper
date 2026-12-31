@@ -90,6 +90,7 @@ from podcast_scraper.db.schema import (
     clusters,
     content_items,
     corpus_revision,
+    dataset_entities,
     DECIDED_DISPLAY,
     documents,
     entities,
@@ -104,7 +105,6 @@ from podcast_scraper.db.schema import (
     item_entities,
     person_roles,
     projection_builds,
-    dataset_entities,
     sources,
 )
 from podcast_scraper.db.viewer import Viewer

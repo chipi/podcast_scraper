@@ -16,12 +16,12 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db import exposure
 from podcast_scraper.db.knowledge import name_key
 from podcast_scraper.db.schema import (
-    dataset_releases,
-    datasets,
     assertions,
     claims,
-    dataset_identifiers,
     dataset_entities,
+    dataset_identifiers,
+    dataset_releases,
+    datasets,
 )
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.knowledge_types import registry

@@ -354,22 +354,14 @@ class Extension:
     config_model: type | None = None
     #: Who is who among the ids an identity build writes (:data:`IdentityEvidenceHook`).
     identity_evidence: IdentityEvidenceHook | None = None
-    #: Kinds of things the extension adds (``podcast_scraper.knowledge_types.EntityType``), each
-    #: name with the extension's prefix (``security.technique``). ``() -> [EntityType, ...]``.
-    entity_types: Callable[[], Sequence[Any]] = _none
-    #: Relationship types between entity types
-    #: (``podcast_scraper.knowledge_types.RelationshipType``), named alike.
-    relationship_types: Callable[[], Sequence[Any]] = _none
+    #: Files of ontology modules the extension brings (``podcast_scraper.ontology``): the entity
+    #: types and relationship types of its vertical, each name with the module's prefix
+    #: (``security.technique``), and the questions they must answer. They are data: an installation
+    #: is filled from them, and reads its ontology from the database.
+    ontology: Sequence[Any] = ()
     #: Dataset readers by name (``podcast_scraper.knowledge_data.Reader``): what
     #: ``podcast_scraper knowledge load`` turns a dataset's file into a release with.
     dataset_readers: Mapping[str, Any] = field(default_factory=dict)
-    #: The version of the types above, stored with every release that is read under them. Raise it
-    #: when a type's meaning changes.
-    vocabulary_version: str = "0"
-    #: The questions the extension's types must answer
-    #: (``podcast_scraper.knowledge_types.CompetencyQuestion``), each proven by a test or open
-    #: with what is missing.
-    competency_questions: Sequence[Any] = ()
 
 
 def extension_config_models() -> list[tuple[str, type]]:
