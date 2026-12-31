@@ -80,7 +80,7 @@ def world(conn: Connection) -> Connection:
     reports = _release(
         [
             _product("orion", "Sun", "Orion"),
-            _thing("sun", "Sun", "product"),
+            _thing("sun", "Sun", "company"),
             _thing("sunlight", "Sun security devices", "product"),
             _thing("monitoring", "Monitoring", "product"),
             *(_thing(k, k.title(), "product") for k in ("ann", "bob", "cat", "dan", "eve")),

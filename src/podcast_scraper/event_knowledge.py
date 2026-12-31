@@ -42,7 +42,8 @@ _THINGS = (
             "Shortage of Methotrexate Sodium Injection (FDA)",
         ),
         counter_examples=("A recall of one batch",),
-        event=True,
+        # A state that lasts, with a period: not something that happens once.
+        core="condition",
     ),
     EntityType(
         name="event.disaster",
@@ -58,7 +59,7 @@ _THINGS = (
             "Drought, South-East Asia-2026 (GDACS)",
         ),
         counter_examples=("Shortage of lidocaine",),
-        event=True,
+        core="event",
     ),
     EntityType(
         name="event.rule",
@@ -74,7 +75,7 @@ _THINGS = (
             "Additions and Revisions to the Entity List (BIS, 2026-12-22)",
         ),
         counter_examples=("A company's own ban on a customer",),
-        event=True,
+        core="event",
     ),
 )
 
@@ -87,9 +88,10 @@ _LINKS = (
         definition="The publisher names the product that is short.",
         is_not="That any one user has run out.",
         origins=_REFERENCE,
-        from_kinds=frozenset({"event.shortage"}),
-        to_kinds=frozenset({"product"}),
-        strikes=True,
+        from_types=frozenset({"event.shortage"}),
+        to_types=frozenset({"product"}),
+        core="has_condition",
+        inverse=True,
     ),
     RelationshipType(
         name="event.hit",
@@ -99,9 +101,9 @@ _LINKS = (
         definition="The publisher names the country that the disaster struck.",
         is_not="That all of the country was struck.",
         origins=_REFERENCE,
-        from_kinds=frozenset({"event.disaster"}),
-        to_kinds=frozenset({"country"}),
-        strikes=True,
+        from_types=frozenset({"event.disaster"}),
+        to_types=frozenset({"country"}),
+        core="affects",
     ),
     RelationshipType(
         name="event.limits",
@@ -111,9 +113,12 @@ _LINKS = (
         definition="The rule's title names the goods, or its title or summary the country.",
         is_not="That all trade in it is forbidden: a rule may also free it.",
         origins=_REFERENCE,
-        from_kinds=frozenset({"event.rule"}),
-        to_kinds=frozenset({"product", "country"}),
-        strikes=True,
+        from_types=frozenset({"event.rule"}),
+        to_types=frozenset({"product", "country"}),
+        # A restriction is on goods and a destination together, which one relationship to either
+        # cannot say (the ontology design, the walk's fifth case): to be remodelled with its
+        # vertical. Until then the rule is read as affecting each.
+        core="affects",
     ),
 )
 

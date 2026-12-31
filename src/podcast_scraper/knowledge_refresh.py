@@ -163,7 +163,7 @@ def dated(release: Release, spec: DatasetSpec) -> Release:
         return release
     from podcast_scraper.knowledge_types import registry
 
-    kinds = {name for name, kind in registry().entity_types.items() if kind.event}
+    kinds = {name for name, kind in registry().entity_types.items() if kind.harmful}
     things = []
     for thing in release.entities:
         last = str(thing.props.get("seen_until") or thing.props.get("known_on") or "")

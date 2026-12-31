@@ -518,9 +518,9 @@ step that rests on an identity join or a disputed assertion says so.
 | This design | Built today |
 | --- | --- |
 | the names of this page | in code, tables, the API and Studio. RFC-148 to RFC-152 still say thing, kind and link |
-| a registry of types with definitions | built. No version, no attributes, no parent type; 18 of its 22 relationship types accept any type at either end |
-| core relationship types | in part: a relationship type declares a role (depends, makes, kind of, done by, done with, counters, strikes) that name-free code reads |
-| core entity types; Condition; individuals and kinds | not built: a vulnerability, a shortage and a rule are declared as events |
+| a registry of types with definitions | built. Each entity type names its core type and whether its entities are kinds; each relationship type may name its core parent, and a declaration that the core does not allow is refused. No version and no attributes yet; 5 of 22 relationship types take any type at either end, by their meaning |
+| core relationship types | built as declarations (`CORE_RELATIONSHIPS`): the readers of events go by the core parent, never by a vertical's name. Qualifiers are not declared yet |
+| core entity types; Condition; individuals and kinds | built as declarations (`CORE_TYPES`): a vulnerability and a shortage are conditions, malware and tools are offerings, a sub-technique is a kind of its technique. Roles are not derived yet, and an export rule is still read as affecting goods and countries separately |
 | claims and assertions with releases and supersession | built for datasets. No polarity, rank or reason for ending; an undo deletes rows |
 | assertions from documents, in the same store | not built. The separate table of statements a model found in talk, and its page, were removed |
 | declared mapping version, authority, scope and subject | not built |

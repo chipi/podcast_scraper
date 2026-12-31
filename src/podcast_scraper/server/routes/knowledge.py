@@ -45,7 +45,8 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "plural": t.plural,
                 "definition": t.definition,
                 "is_not": t.is_not,
-                "event": t.event,
+                "event": t.harmful,
+                "core": t.core,
             }
             for t in found.entity_types.values()
         ],
@@ -56,7 +57,8 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "inverse_label": t.inverse_label,
                 "definition": t.definition,
                 "is_not": t.is_not,
-                "strikes": t.strikes,
+                "strikes": t.bears_on,
+                "core": t.core,
             }
             for t in found.relationship_types.values()
         ]

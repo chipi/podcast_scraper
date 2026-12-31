@@ -90,7 +90,7 @@ def members(conn: Connection) -> list[kj.Member]:
 def parts(conn: Connection) -> list[tuple[str, str]]:
     """Each part and its whole, as ids, by the links that shown datasets state now and whose type
     says so: the rules keep the two apart."""
-    types = sorted(n for n, t in registry().relationship_types.items() if t.part)
+    types = sorted(n for n, t in registry().relationship_types.items() if t.keeps_apart)
     if not types:
         return []
     k, s, d = claims, assertions, datasets

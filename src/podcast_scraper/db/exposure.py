@@ -40,12 +40,12 @@ MAX_LISTED = 200
 
 def _events() -> frozenset[str]:
     """The entity types that happen and can hurt, by what the modules declare."""
-    return frozenset(n for n, t in registry().entity_types.items() if t.event)
+    return frozenset(n for n, t in registry().entity_types.items() if t.harmful)
 
 
 def _strikes() -> tuple[str, ...]:
     """The relationships from an event to what it bears on."""
-    return tuple(sorted(n for n, t in registry().relationship_types.items() if t.strikes))
+    return tuple(sorted(n for n, t in registry().relationship_types.items() if t.bears_on))
 
 
 class NoSuchAttack(Exception):
@@ -144,7 +144,7 @@ def _labels(conn: Connection, ids: Iterable[int]) -> dict[int, Any]:
 
 def _index(conn: Connection) -> Index:
     out = Index()
-    stated = [r for r in _current(conn, registry().playing("depends")) if r.props.get("proof")]
+    stated = [r for r in _current(conn, registry().of_core("depends_on")) if r.props.get("proof")]
     known = _labels(conn, (i for r in stated for i in (r.from_id, r.to_id)))
     for r in stated:
         who, thing = known.get(int(r.from_id)), known.get(int(r.to_id))
@@ -160,9 +160,9 @@ def _struck(conn: Connection, ids: Iterable[int]) -> dict[int, Struck]:
     known, types = _labels(conn, ids), registry()
     makers: dict[int, set[int]] = defaultdict(set)
     kinds: dict[int, set[int]] = defaultdict(set)
-    for r in _current(conn, types.playing("makes"), to_ids=known):
+    for r in _current(conn, types.of_core("provides"), to_ids=known):
         makers[int(r.to_id)].add(int(r.from_id))
-    for r in _current(conn, types.playing("kind_of"), from_ids=known):
+    for r in _current(conn, types.of_core("kind_of"), from_ids=known):
         kinds[int(r.from_id)].add(int(r.to_id))
     return {
         pk: Struck(pk, row.label, frozenset(makers[pk]), frozenset(kinds[pk]))
@@ -291,13 +291,13 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
 
 def _how(conn: Connection, pk: int) -> dict[str, Any]:
     """Who is said to be behind it, what with, and what works against most of that, by the
-    relationships its sources state and whose types say so (``RelationshipType.role``). What it was
+    relationships its sources state and whose types say so (``RelationshipType.core``). What it was
     done with comes by entity type, as the types are declared."""
     types = registry()
-    by = {int(r.to_id) for r in _current(conn, types.playing("done_by"), from_ids=[pk])}
-    ways = {int(r.to_id) for r in _current(conn, types.playing("done_with"), from_ids=[pk])}
+    by = {int(r.to_id) for r in _current(conn, types.of_core("attributed_to"), from_ids=[pk])}
+    ways = {int(r.to_id) for r in _current(conn, types.of_core("uses"), from_ids=[pk])}
     against: dict[int, int] = defaultdict(int)
-    for r in _current(conn, types.playing("counters"), to_ids=ways):
+    for r in _current(conn, types.of_core("counters"), to_ids=ways):
         against[int(r.from_id)] += 1
     known = _labels(conn, [*by, *ways, *against])
     used: dict[str, set[str]] = defaultdict(set)

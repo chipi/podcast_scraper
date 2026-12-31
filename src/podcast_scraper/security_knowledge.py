@@ -42,6 +42,28 @@ _SOFTWARE: Mapping[str, Any] = {
 }
 
 
+#: Each entity type's core type, and whether its entities are kinds: what a catalogue lists is
+#: mostly a kind of thing (a technique, a family of malware), not one occurrence of it.
+_CORE: Mapping[str, tuple[str, bool]] = {
+    "technique": ("procedure", True),
+    "tactic": ("procedure", True),
+    "malware": ("offering", True),
+    "tool": ("offering", True),
+    "group": ("agent", False),
+    "campaign": ("event", False),
+    "mitigation": ("procedure", True),
+    # A standing fault of a product. That it is exploited is a dated property, not its type.
+    "weakness": ("condition", False),
+    "asset": ("offering", True),
+    "detection": ("procedure", True),
+    "indicator": ("information", False),
+    "report": ("information", False),
+    "identity": ("agent", False),
+    "location": ("place", False),
+    "observation": ("information", False),
+}
+
+
 def _kind(
     short: str,
     label: str,
@@ -62,6 +84,8 @@ def _kind(
         origins=_REFERENCE,
         examples=examples,
         counter_examples=(but,),
+        core=_CORE[short][0],
+        is_kind=_CORE[short][1],
         **says,
     )
 
@@ -129,7 +153,6 @@ _THINGS = (
         "SolarWinds Compromise",
         "3CX Supply Chain Attack",
         but="APT29, a group",
-        event=True,
     ),
     _kind(
         "mitigation",
@@ -150,7 +173,6 @@ _THINGS = (
         "CVE-2023-34362",
         "CVE-2020-10148",
         but="T1190, a technique",
-        event=True,
     ),
     _kind(
         "asset",
@@ -226,9 +248,46 @@ _THINGS = (
 )
 
 
+def _of(*shorts: str) -> frozenset[str]:
+    return frozenset(s if s == "product" else f"security.{s}" for s in shorts)
+
+
+#: The entity types each relationship type runs between, as STIX 2.1 allows them and the catalogues
+#: use them. One that is missing here takes any: a report covers anything, and "related to" says
+#: no more than that.
+_ENDS: Mapping[str, tuple[frozenset[str], frozenset[str]]] = {
+    "uses": (
+        _of("campaign", "group", "identity", "malware", "tool", "technique"),
+        _of("technique", "malware", "tool", "asset"),
+    ),
+    "mitigates": (_of("mitigation"), _of("technique", "malware", "tool", "weakness")),
+    "detects": (_of("detection"), _of("technique")),
+    "targets": (
+        _of("campaign", "group", "malware", "tool", "technique"),
+        _of("identity", "location", "weakness", "asset"),
+    ),
+    "indicates": (
+        _of("indicator"),
+        _of("technique", "campaign", "group", "malware", "tool", "asset"),
+    ),
+    "attributed_to": (_of("campaign", "group"), _of("group", "identity")),
+    "serves": (_of("technique"), _of("tactic")),
+    "part_of": (_of("detection"), _of("detection")),
+    "covers": (_of("report", "observation"), frozenset()),
+    "located_at": (frozenset(), _of("location", "identity")),
+    "based_on": (
+        _of("detection", "observation", "indicator"),
+        _of("detection", "observation", "malware"),
+    ),
+    "went_through": (_of("campaign"), _of("product")),
+}
+
+
 def _link(
     short: str, label: str, inverse: str, definition: str, is_not: str, **says: Any
 ) -> RelationshipType:
+    from_types, to_types = _ENDS.get(short, (frozenset(), frozenset()))
+    says = {"from_types": from_types, "to_types": to_types, **says}
     return RelationshipType(
         name=f"security.{short}",
         label=label,
@@ -248,7 +307,7 @@ _LINKS = (
         "is used by",
         "The publisher says the first uses the second.",
         "Owns it.",
-        role="done_with",
+        core="uses",
     ),
     _link(
         "mitigates",
@@ -256,7 +315,7 @@ _LINKS = (
         "is countered by",
         "The first works against the second.",
         "Finds it.",
-        role="counters",
+        core="counters",
     ),
     _link("detects", "detects", "is detected by", "The first notices the second.", "Stops it."),
     _link("targets", "targets", "is targeted by", "The first is aimed at the second.", "Uses it."),
@@ -273,15 +332,15 @@ _LINKS = (
         "is said to be behind",
         "The publisher names who did it.",
         "A proof.",
-        role="done_by",
+        core="attributed_to",
     ),
     _link(
         "part_of",
         "is part of",
         "has the part",
-        "The first is a part, or a more exact form, of the second.",
-        "Uses it.",
-        part=True,
+        "The first is a component of the second, as a data component of its data source.",
+        "A more exact form of it: a sub-technique is a kind of its technique.",
+        core="part_of",
     ),
     _link(
         "serves",
@@ -303,6 +362,7 @@ _LINKS = (
         "is reported in",
         "The report lists this thing.",
         "Says it is to blame.",
+        core="about",
     ),
     _link(
         "based_on",
@@ -324,7 +384,7 @@ _LINKS = (
         "was used in the attack",
         "The source says that the attack was carried by the second, or struck it.",
         "A weakness that nobody is said to have used.",
-        strikes=True,
+        core="affects",
     ),
     RelationshipType(
         name="security.weakness_in",
@@ -334,9 +394,10 @@ _LINKS = (
         definition="The fault is in this product.",
         is_not="That a user of the product was attacked.",
         origins=_REFERENCE,
-        from_kinds=frozenset({"security.weakness"}),
-        to_kinds=frozenset({"product"}),
-        strikes=True,
+        from_types=frozenset({"security.weakness"}),
+        to_types=frozenset({"product"}),
+        core="has_condition",
+        inverse=True,
     ),
 )
 
@@ -391,7 +452,8 @@ STIX_LINKS: Mapping[str, str] = {
     "targets": "security.targets",
     "indicates": "security.indicates",
     "attributed-to": "security.attributed_to",
-    "subtechnique-of": "security.part_of",
+    # A sub-technique is a more exact technique, not a component of one.
+    "subtechnique-of": "kind_of",
     "located-at": "security.located_at",
     "based-on": "security.based_on",
     "revoked-by": "replaced_by",

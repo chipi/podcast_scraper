@@ -16,7 +16,7 @@ from podcast_scraper.knowledge_data import UnreadableDataset
 pytestmark = pytest.mark.unit
 
 GADGET = replace(kt.PRODUCT, name="shop.gadget")
-SELLS = replace(kt.REPLACED_BY, name="shop.sells", to_kinds=frozenset({"shop.gadget"}))
+SELLS = replace(kt.REPLACED_BY, name="shop.sells", to_types=frozenset({"shop.gadget"}))
 
 
 def _module(name: str = "shop", entities: Any = (GADGET,), relationships: Any = (SELLS,)) -> Any:
@@ -59,11 +59,74 @@ def test_a_modules_types_are_in_the_registry() -> None:
         (_module(entities=(GADGET, GADGET), relationships=()), "declared twice"),
         (_module(entities=()), "unknown kinds \\['shop.gadget'\\]"),
         (_module(relationships=(replace(SELLS, edge_class="odd"),)), "unknown edge class"),
+        (_module(entities=(replace(GADGET, core=""),), relationships=()), "names no core type"),
+        (
+            _module(entities=(replace(GADGET, core="asset"),), relationships=()),
+            "names no core type",
+        ),
+        (_module(relationships=(replace(SELLS, core="sells"),)), "unknown core 'sells'"),
+        # A gadget is an offering: nothing is provided by one.
+        (
+            _module(
+                relationships=(
+                    replace(SELLS, core="provides", from_types=frozenset({"shop.gadget"})),
+                )
+            ),
+            "provides does not run between these core types",
+        ),
+        (
+            _module(
+                relationships=(
+                    replace(
+                        SELLS,
+                        core="kind_of",
+                        from_types=frozenset({"company"}),
+                        to_types=frozenset({"shop.gadget"}),
+                    ),
+                )
+            ),
+            "kind_of holds between two of one core type",
+        ),
     ],
 )
 def test_a_types_declaration_is_complete_or_refused(module: Any, says: str) -> None:
     with pytest.raises(kt.TypeRegistryError, match=says):
         kt.build([module])
+
+
+def test_every_shipped_type_extends_the_core_and_the_rules_read_the_core() -> None:
+    found = kt.registry()
+    assert all(t.core in kt.CORE_TYPES for t in found.entity_types.values())
+    # What can harm: events, and conditions such as a vulnerability or a shortage.
+    assert {n for n, t in found.entity_types.items() if t.harmful} == {
+        "event.disaster",
+        "event.rule",
+        "event.shortage",
+        "security.campaign",
+        "security.weakness",
+    }
+    assert found.entity_types["security.weakness"].core == "condition"
+    assert found.entity_types["security.malware"].core == "offering"
+    assert found.entity_types["security.technique"].is_kind
+    assert not found.entity_types["security.group"].is_kind
+    # From what can harm to what it bears on, whichever way round the vertical declares it.
+    assert {n for n, t in found.relationship_types.items() if t.bears_on} == {
+        "event.hit",
+        "event.limits",
+        "event.short_of",
+        "security.weakness_in",
+        "security.went_through",
+    }
+    assert found.of_core("depends_on") == ("needs",)
+    assert found.of_core("provides") == ("makes",) and found.of_core("uses") == ("security.uses",)
+    # An inverse declaration is not read in the core's direction.
+    assert found.of_core("has_condition") == ()
+    assert found.relationship_types["kind_of"].keeps_apart
+    # A relationship with ends refuses others: a product does not make a product.
+    assert found.accepts("makes", "company", "product")
+    assert not found.accepts("makes", "product", "product")
+    assert found.accepts("security.uses", "security.group", "security.malware")
+    assert not found.accepts("security.uses", "security.report", "security.malware")
 
 
 def test_a_name_ends_where_it_ends() -> None:

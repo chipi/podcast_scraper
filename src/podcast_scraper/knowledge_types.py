@@ -27,13 +27,66 @@ ORIGINS = frozenset({EXTRACTED, REFERENCE, INFERRED})
 EDGE_CLASSES = frozenset({"structural", "descriptive", "attribution", "discovery", "evidentiary"})
 
 
+#: The core entity types, which every vertical's types extend (the ontology design): what
+#: persists, what occurs or holds, and information about either. A role is no type: nothing is
+#: stored as an asset, a supplier or a victim.
+CORE_TYPES: Mapping[str, str] = {
+    "agent": "A person, organisation or group that can act.",
+    "offering": "A product or service that an agent provides to others.",
+    "site": "A facility or piece of infrastructure at a place.",
+    "material": "A substance or commodity.",
+    "place": "A geographic area.",
+    "event": "Something that happens, with a time.",
+    "condition": "A standing state of something that can harm it or what depends on it.",
+    "procedure": "A general way of doing something.",
+    "information": "A document or a dataset.",
+}
+_ANY = frozenset(CORE_TYPES)
+_HARMFUL = frozenset({"event", "condition"})
+#: The core relationship types, each with the core types it runs from and to. ``None`` at both
+#: ends: between two of one core type.
+CORE_RELATIONSHIPS: Mapping[str, Optional[tuple[frozenset[str], frozenset[str]]]] = {
+    "instance_of": None,
+    "kind_of": None,
+    "part_of": None,
+    "located_in": (frozenset({"site", "agent", "event"}), frozenset({"place"})),
+    "controls": (frozenset({"agent"}), frozenset({"agent"})),
+    "provides": (frozenset({"agent"}), frozenset({"offering", "material"})),
+    "operates": (frozenset({"agent"}), frozenset({"site"})),
+    "depends_on": (
+        frozenset({"agent", "offering", "site"}),
+        frozenset({"agent", "offering", "site", "material", "place"}),
+    ),
+    "has_condition": (
+        frozenset({"offering", "site", "material", "agent", "place"}),
+        frozenset({"condition"}),
+    ),
+    "affects": (
+        frozenset({"event"}),
+        frozenset({"agent", "offering", "site", "material", "place"}),
+    ),
+    "causes": (frozenset({"event"}), _HARMFUL),
+    "attributed_to": (frozenset({"event", "agent"}), frozenset({"agent"})),
+    "uses": (
+        frozenset({"event", "agent", "offering", "procedure"}),
+        frozenset({"offering", "procedure"}),
+    ),
+    "counters": (
+        frozenset({"procedure", "offering"}),
+        frozenset({"condition", "procedure", "event", "offering"}),
+    ),
+    "about": (frozenset({"information"}), _ANY),
+    "issued_by": (frozenset({"information"}), frozenset({"agent"})),
+}
+
+
 class TypeRegistryError(ValueError):
     """A declaration that is incomplete, clashes with another or names something unknown."""
 
 
 @dataclass(frozen=True)
 class EntityType:
-    """One kind of thing."""
+    """One entity type of a vertical, or of the platform."""
 
     name: str
     label: str
@@ -44,8 +97,11 @@ class EntityType:
     origins: frozenset[str]
     examples: Tuple[str, ...]
     counter_examples: Tuple[str, ...]
-    #: It happens, and can hurt those who depend on what it strikes (RFC-151).
-    event: bool = False
+    #: The core type it extends (:data:`CORE_TYPES`).
+    core: str = ""
+    #: Its entities are kinds, not individuals: a product line, a technique, a commodity. An
+    #: assertion about one needs what picks the individuals out, such as a version range.
+    is_kind: bool = False
     #: A page about things, with the day it came out in ``published``: a search gives the things
     #: before it, and of two such pages the newer.
     document: bool = False
@@ -61,21 +117,19 @@ class EntityType:
     apart_where: frozenset[str] = frozenset()
 
     @property
+    def harmful(self) -> bool:
+        """It happens or holds, and can hurt what it bears on and whoever depends on that."""
+        return self.core in _HARMFUL
+
+    @property
     def compared_as(self) -> str:
         """The kind the joining rules compare it as."""
         return self.family or self.name
 
 
-#: What a link means to the platform's own readers, whatever its name (RFC-151):
-#: ``depends`` the first needs the second; ``makes`` the first makes the second; ``kind_of`` the
-#: first is a kind of the second; of an event, ``done_by`` who did it and ``done_with`` what it was
-#: done with; ``counters`` the first works against the second.
-ROLES = frozenset({"", "depends", "makes", "kind_of", "done_by", "done_with", "counters"})
-
-
 @dataclass(frozen=True)
 class RelationshipType:
-    """One kind of link, read from ``from_kinds`` to ``to_kinds``; an empty set takes any kind."""
+    """One relationship type, read from ``from_types`` to ``to_types``; an empty set takes any."""
 
     name: str
     label: str
@@ -84,13 +138,28 @@ class RelationshipType:
     definition: str
     is_not: str
     origins: frozenset[str]
-    from_kinds: frozenset[str] = frozenset()
-    to_kinds: frozenset[str] = frozenset()
-    #: It leads from an event to what the event strikes (RFC-151).
-    strikes: bool = False
-    role: str = ""
-    #: The first is a part of the second: the two are never joined as one thing (RFC-152).
-    part: bool = False
+    from_types: frozenset[str] = frozenset()
+    to_types: frozenset[str] = frozenset()
+    #: The core relationship type it extends (:data:`CORE_RELATIONSHIPS`); the core rules read it
+    #: by this. Empty: only the vertical's own rules read it.
+    core: str = ""
+    #: It is declared the other way round than its core parent: "is a weakness in", for the core's
+    #: "has the condition".
+    inverse: bool = False
+
+    @property
+    def bears_on(self) -> bool:
+        """It leads from what can harm to what it bears on: an event that affects, or a condition
+        read from the condition to what has it."""
+        return (self.core == "affects" and not self.inverse) or (
+            self.core == "has_condition" and self.inverse
+        )
+
+    @property
+    def keeps_apart(self) -> bool:
+        """Its two ends are never one entity: a part and its whole, a kind and what it is a kind
+        of (RFC-152)."""
+        return self.core in ("part_of", "kind_of", "instance_of")
 
 
 @dataclass(frozen=True)
@@ -103,13 +172,18 @@ class Registry:
     def accepts(self, link: str, from_kind: str, to_kind: str) -> bool:
         """Whether link type ``link`` may run between things of these kinds."""
         t = self.relationship_types[link]
-        return (not t.from_kinds or from_kind in t.from_kinds) and (
-            not t.to_kinds or to_kind in t.to_kinds
+        return (not t.from_types or from_kind in t.from_types) and (
+            not t.to_types or to_kind in t.to_types
         )
 
-    def playing(self, *roles: str) -> tuple[str, ...]:
-        """The names of the link types that play one of ``roles``."""
-        return tuple(sorted(n for n, t in self.relationship_types.items() if t.role in roles))
+    def of_core(self, *cores: str) -> tuple[str, ...]:
+        """The names of the relationship types that extend one of these core ones, declared in the
+        core's own direction."""
+        return tuple(
+            sorted(
+                n for n, t in self.relationship_types.items() if t.core in cores and not t.inverse
+            )
+        )
 
 
 PRODUCT = EntityType(
@@ -125,6 +199,8 @@ PRODUCT = EntityType(
         "MOVEit Transfer, by Progress (the same list, CVE-2023-34362)",
     ),
     counter_examples=("SolarWinds, the company",),
+    core="offering",
+    is_kind=True,
 )
 
 COMPANY = EntityType(
@@ -140,6 +216,7 @@ COMPANY = EntityType(
         "Hikma Pharmaceuticals USA, Inc. (the same list)",
     ),
     counter_examples=("Orion, a product",),
+    core="agent",
 )
 
 COUNTRY = EntityType(
@@ -153,6 +230,7 @@ COUNTRY = EntityType(
     examples=("Taiwan (TWN)", "Japan (JPN)"),
     counter_examples=("Taiwan Semiconductor, the company",),
     whole_name=True,
+    core="place",
 )
 
 REPLACED_BY = RelationshipType(
@@ -175,7 +253,7 @@ NEEDS = RelationshipType(
     is_not="A plan, an advice, a mere possibility, a higher price alone, or the second needing the "
     "first.",
     origins=frozenset({EXTRACTED, REFERENCE}),
-    role="depends",
+    core="depends_on",
 )
 
 CONNECTED_TO = RelationshipType(
@@ -187,7 +265,6 @@ CONNECTED_TO = RelationshipType(
     "word on use.",
     is_not="Use, need, an agreement on paper, or being near.",
     origins=frozenset({EXTRACTED, REFERENCE}),
-    role="depends",
 )
 
 MAKES = RelationshipType(
@@ -198,7 +275,9 @@ MAKES = RelationshipType(
     definition="The source names the first as the maker or supplier of the second.",
     is_not="Selling, using or owning what another makes.",
     origins=frozenset({REFERENCE}),
-    role="makes",
+    from_types=frozenset({"company"}),
+    to_types=frozenset({"product"}),
+    core="provides",
 )
 
 KIND_OF = RelationshipType(
@@ -209,7 +288,7 @@ KIND_OF = RelationshipType(
     definition="The second names, in general, what the first is.",
     is_not="Being a part of it, or the same thing under another name.",
     origins=frozenset({REFERENCE}),
-    role="kind_of",
+    core="kind_of",
 )
 
 BUILT_IN_THINGS: Tuple[EntityType, ...] = (PRODUCT, COMPANY, COUNTRY)
@@ -240,6 +319,10 @@ def _check_thing(t: EntityType, prefix: str | None) -> None:
         raise TypeRegistryError(f"kind {t.name!r} needs two examples and a counter-example")
     if not t.origins or not t.origins <= ORIGINS:
         raise TypeRegistryError(f"kind {t.name!r} names no origin or an unknown one")
+    if t.core not in CORE_TYPES:
+        raise TypeRegistryError(
+            f"entity type {t.name!r} names no core type: one of {sorted(CORE_TYPES)}"
+        )
 
 
 def _check_link(t: RelationshipType, prefix: str | None, things: Mapping[str, EntityType]) -> None:
@@ -249,13 +332,36 @@ def _check_link(t: RelationshipType, prefix: str | None, things: Mapping[str, En
             raise TypeRegistryError(f"link type {t.name!r} has no {field}")
     if t.edge_class not in EDGE_CLASSES:
         raise TypeRegistryError(f"link type {t.name!r}: unknown edge class {t.edge_class!r}")
-    if t.role not in ROLES:
-        raise TypeRegistryError(f"link type {t.name!r}: unknown role {t.role!r}")
+    if t.core and t.core not in CORE_RELATIONSHIPS:
+        raise TypeRegistryError(f"relationship type {t.name!r}: unknown core {t.core!r}")
     if not t.origins or not t.origins <= ORIGINS:
         raise TypeRegistryError(f"link type {t.name!r} names no origin or an unknown one")
-    unknown = sorted((t.from_kinds | t.to_kinds) - set(things))
+    unknown = sorted((t.from_types | t.to_types) - set(things))
     if unknown:
         raise TypeRegistryError(f"link type {t.name!r} names unknown kinds {unknown}")
+    _check_ends(t, things)
+
+
+def _check_ends(t: RelationshipType, things: Mapping[str, EntityType]) -> None:
+    """The declared ends must be of core types that the core parent runs between."""
+    if not t.core:
+        return
+    first, second = (t.to_types, t.from_types) if t.inverse else (t.from_types, t.to_types)
+    ends = CORE_RELATIONSHIPS[t.core]
+    a, b = ({things[n].core for n in side} for side in (first, second))
+    if ends is None:
+        if a and b and (len(a | b) > 1):
+            raise TypeRegistryError(
+                f"relationship type {t.name!r}: {t.core} holds between two of one core type, "
+                f"not {sorted(a)} and {sorted(b)}"
+            )
+        return
+    wrong = sorted((a - ends[0]) | (b - ends[1]))
+    if wrong:
+        raise TypeRegistryError(
+            f"relationship type {t.name!r}: {t.core} does not run between these core types: "
+            f"{wrong}"
+        )
 
 
 def build(extensions: Iterable[Any]) -> Registry:

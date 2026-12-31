@@ -240,7 +240,7 @@ def _out_of_time(
         last = str(props.get("seen_until") or props.get("known_on") or "")
         if (
             kind in registry.entity_types
-            and registry.entity_types[kind].event
+            and registry.entity_types[kind].harmful
             and last
             and last < oldest
         ):
