@@ -112,6 +112,7 @@ class Plan:
         return [c for c in self.items if c.rolled_back]
 
     def by_source(self) -> dict[str, int]:
+        """How many fresh items each source (its natural id) would lose."""
         counts: dict[str, int] = {}
         for c in self.fresh:
             counts[c.source] = counts.get(c.source, 0) + 1
@@ -152,10 +153,18 @@ def _candidates(conn: Connection, where: Any, *, lock: bool) -> list[Candidate]:
 
 
 def episode_plan(conn: Connection, natural_id: str, *, lock: bool = False) -> Plan:
-    """The item whose ``natural_id`` this is; :class:`NotFound` when there is none."""
-    items = _candidates(conn, content_items.c.natural_id == natural_id, lock=lock)
+    """The podcast episode whose ``natural_id`` this is, as the file rollback found only episodes
+    (a news item is no rollback's target); :class:`NotFound` when there is none."""
+    items = _candidates(
+        conn,
+        and_(
+            content_items.c.natural_id == natural_id,
+            content_items.c.content_type.in_(sorted(PODCAST_ONLY)),
+        ),
+        lock=lock,
+    )
     if not items:
-        raise NotFound(f"No item found for episode_id {natural_id!r}.")
+        raise NotFound(f"No episode found for episode_id {natural_id!r}.")
     return Plan(items, {"episode": len(items)})
 
 

@@ -479,6 +479,34 @@ def test_a_run_of_no_item_and_a_feed_of_no_item_are_404(world: Dict[str, Any]) -
     assert _delete(world["client"], "episodes", "nope-9").status_code == 404
 
 
+def test_a_news_item_is_no_episode_to_roll_back(world: Dict[str, Any]) -> None:
+    """The file rollback found podcast episodes only; the rows route keeps that."""
+    from sqlalchemy import text
+
+    engine = create_engine(normalize_url(world["url"]))
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO corpus.sources (natural_id, content_type, title, audience) "
+                    "VALUES ('source:news', 'news_article', 'N', 'public')"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO corpus.content_items (natural_id, slug, source_id, "
+                    "external_item_id, content_type, title, audience) "
+                    "SELECT 'news-1', 'news-1', source_id, 'news-1', 'news_article', 'T', 'public' "
+                    "FROM corpus.sources WHERE natural_id = 'source:news'"
+                )
+            )
+    finally:
+        engine.dispose()
+
+    assert _delete(world["client"], "episodes", "news-1").status_code == 404
+    assert _row(world["url"], "news-1")["rolled_back"] is False
+
+
 def test_a_lease_held_on_the_source_refuses_the_rollback_and_writes_nothing(
     world: Dict[str, Any],
 ) -> None:

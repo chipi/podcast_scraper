@@ -412,6 +412,7 @@ HELD = {
     ("cluster_registry_seeds", "taken_at"),
     ("cluster_registry_seeds", "withdrawn_at"),
     ("identity_decisions", "withdrawn_at"),
+    ("item_rollbacks", "undone_at"),
     ("corpus_migrations", "finished_at"),
     ("enrichment_runs", "finished_at"),
     ("ingestion_runs", "finished_at"),

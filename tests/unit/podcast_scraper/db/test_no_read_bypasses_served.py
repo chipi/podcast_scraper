@@ -52,6 +52,11 @@ ALLOWED: dict[tuple[str, str], str] = {
         "upsert_item",
     ): "a writer: an item an operator rolled back (corpus_0050) "
     "stays unserved through a re-sync",
+    ("db/item_rollbacks.py", "_select_items"): "a writer's read: the item's row as the receipt "
+    "records it (corpus_0050)",
+    ("db/item_rollbacks.py", "served_after"): "a writer's read: the served count a dry run shows",
+    ("db/item_rollbacks.py", "roll_back"): "a writer: the rollback writes served 0 and its receipt",
+    ("db/item_rollbacks.py", "undo"): "a writer: the undo restores the receipt's served",
     ("upgrade/migrations/m0055_seed_embeddings_from_lance.py", "_served_item_docs"): "a migration",
     ("upgrade/migrations/m0072_published_names_completed.py", "_pending"): "a migration: the "
     "list's episode ids to the served items it rewrites",

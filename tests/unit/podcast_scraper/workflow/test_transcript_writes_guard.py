@@ -625,12 +625,6 @@ ALLOWED_BY_CATEGORY: Dict[str, Dict[Tuple[str, str], str]] = {
             "writes `<data_dir>/users/<user_id>/avatar.<ext>` through `.avatar.<ext>.tmp`; "
             "the extension is one of the image types in _ALLOWED."
         ),
-        ("server/routes/corpus_rollback.py", "_move_to_trash"): (
-            "moves a rolled-back run dir, or every `NNNN - *` file of a rolled-back episode "
-            "(transcript variants among them), into `<corpus>/.trash/<stamp>/<relpath>`. No "
-            "transcript path is written; the server process holds no pipeline run's register, "
-            "so there is no mark to discard (database's ruling, 2026-12-19)."
-        ),
         ("server/scheduler.py", "SchedulerService._save_state"): (
             "writes `<corpus_root>/<SCHEDULER_STATE_RELPATH>` through a "
             "`.scheduler_state.*` temp."

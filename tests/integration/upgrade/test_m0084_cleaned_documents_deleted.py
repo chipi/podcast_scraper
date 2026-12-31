@@ -1019,9 +1019,15 @@ def test_the_apply_on_a_database_at_corpus_0037_fails_with_a_raw_error_and_rolls
 
 
 def _digest_without_markers(engine: Engine) -> str:
+    # Not ``rolled_back``: the control's database is at corpus_0037, which has no such column.
+    columns = [c for c in content_items.c if c.name != "rolled_back"]
+    with engine.connect() as c:
+        items = [
+            tuple(r) for r in c.execute(select(*columns).order_by(content_items.c.item_id)).all()
+        ]
     parts = [
         _rows(engine, segments, segments.c.item_id, segments.c.document_id, segments.c.seq),
         _rows(engine, documents, documents.c.document_id),
-        _rows(engine, content_items, content_items.c.item_id),
+        items,
     ]
     return hashlib.sha256(repr(parts).encode("utf-8")).hexdigest()
