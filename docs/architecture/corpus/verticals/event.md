@@ -37,8 +37,8 @@ What the module `event` adds to the core of the [ontology design](../ontology-de
 | --- | --- | --- | --- | --- | --- |
 | Drug shortages in the United States | curator | `event.short_of` | Medicines in shortage in the United States, with who makes each. | Who depends on a medicine; other countries. | CC0-1.0 |
 | Rules on exports from the United States | curator | `event.limits` | Rules on exports from the United States, with the goods and countries their titles name. | A rule's goods and destination as one statement; end users. | Not stated where it was read |
-| Strong and harmful earthquakes | curator | `event.hit` | Strong or harmful earthquakes, each with the country its place names. | The area it reached; places finer than a country. | U.S. Public Domain |
-| Disasters worldwide, rated orange or red | curator | `event.hit` | Disasters worldwide rated orange or red, with the countries they struck. | The area it reached; places finer than a country. | Not stated for its data |
+| Strong and harmful earthquakes | curator | `event.hit` | Strong or harmful earthquakes, each with the country its place names and the point it was at. | The area it reached. | U.S. Public Domain |
+| Disasters worldwide, rated orange or red | curator | `event.hit` | Disasters worldwide rated orange or red, with the countries they struck and one point of each. | The area it reached: for a drought or a storm the point is one of a wide area. | Not stated for its data |
 | Active tropical storms near the Americas | curator | `event.hit` | Tropical storms active near the Americas. | The countries on its path; storms elsewhere. | Public domain |
 
 ## Inventory
@@ -64,6 +64,6 @@ Counted on 2026-12-31, on a platform with the default sources loaded and shown.
 - Question 5 is open: The sources are read to the country only: areas and sites are not loaded.
 - Drug shortages in the United States: Who depends on a medicine; other countries.
 - Rules on exports from the United States: A rule's goods and destination as one statement; end users.
-- Strong and harmful earthquakes: The area it reached; places finer than a country.
-- Disasters worldwide, rated orange or red: The area it reached; places finer than a country.
+- Strong and harmful earthquakes: The area it reached.
+- Disasters worldwide, rated orange or red: The area it reached: for a drought or a storm the point is one of a wide area.
 - Active tropical storms near the Americas: The countries on its path; storms elsewhere.

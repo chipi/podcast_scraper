@@ -516,6 +516,58 @@ def events_stated_of(
     return {natural_id: found.get(head, []) for natural_id, head in head_of.items()}
 
 
+def _point(props: Mapping[str, Any]) -> Optional[tuple[float, float]]:
+    """The point an event's source gives for it, as latitude and longitude. Sources keep it the
+    way maps do, longitude first."""
+    where = props.get("where")
+    if not isinstance(where, (list, tuple)) or len(where) != 2:
+        return None
+    try:
+        lon, lat = float(where[0]), float(where[1])
+    except (TypeError, ValueError):
+        return None
+    return (lat, lon) if -90 <= lat <= 90 and -180 <= lon <= 180 else None
+
+
+def states_countries(conn: Connection) -> bool:
+    """Whether a shown dataset states anything of a country."""
+    return bool(_Read(conn).of_types({"country"}))
+
+
+def events_at_a_point(conn: Connection) -> list[dict[str, Any]]:
+    """Every event of a shown dataset whose source gives the point where it happened, with that
+    point and who states the event. For whoever holds places of its own: the source says where
+    the event was, and not how far it reached."""
+    read = _Read(conn)
+    heads = read.of_types(_events())
+    known = read.labels(heads)
+    at = {pk: _point(what.props) for pk, what in known.items()}
+    stated = knowledge.nodes(conn, [pk for pk, where in at.items() if where is not None])
+    out = []
+    for pk, node in stated.items():
+        what = known[pk]
+        day, day_of = _when(what.props, [])
+        out.append(
+            {
+                "id": what.natural_id,
+                "label": what.label,
+                "entity_type": what.entity_type,
+                "number": what.props.get("number"),
+                "known_on": day,
+                "known_as": day_of,
+                "action": what.props.get("action") or "",
+                "url": what.props.get("url"),
+                "where": at[pk],
+                "matters_until": str(what.props.get("matters_until") or ""),
+                "sources": [
+                    {k: s.get(k) for k in ("dataset", "version", "released_at")}
+                    for s in node["sources"]
+                ],
+            }
+        )
+    return sorted(out, key=lambda e: (e["known_on"], e["label"]), reverse=True)
+
+
 def _spoken(props: Mapping[str, Any]) -> Mapping[str, Any]:
     """What one dataset says of a relationship, with nothing that only has a meaning beside the
     rest of it: the ranges of a statement point at names by their place in the statement's own
@@ -577,6 +629,9 @@ def bearing_on(conn: Connection, natural_ids: Iterable[str]) -> dict[str, list[d
                 "relationship": kind.label if kind else said.type,
                 "versions": list(said.props.get("versions") or []),
                 "truncated": bool(said.props.get("truncated")),
+                # Of an event: where its source says it was, and until when it matters.
+                "where": _point(what.props),
+                "matters_until": str(what.props.get("matters_until") or ""),
                 "sources": list(said.sources),
             }
         )

@@ -124,6 +124,86 @@ part of the exposure rule, is a question for the design.
 - The fixed version is named only where a range ends with an excluded version. A range that ends with an
   included one, and an exact version, name none: the page then shows the range and the source's required action.
 
+## The second use case in the MVP: places and physical events (2026-12-31)
+
+The same inventory, findings, event page and answers, with a second kind of asset. It is the test of whether
+the design holds outside software: nothing of the first use case was rebuilt.
+
+**What a place is.** A name, a country, and its coordinates when the person has them. In the words of the
+ontology it is a *site* of one's own. Nothing looks an address up: an asset's data never leaves the
+installation, so there is no geocoding.
+
+**How an event concerns a place.** Two ways, and each says which it is:
+
+| Level | It rests on | Stated or worked out |
+| --- | --- | --- |
+| Near the point a source gives | The source of the event gives a point, and the place is within 300 km of it, whatever country the source names | The point is stated. The distance is worked out here, and the finding says so |
+| In a country a source names | The source of the event names the country of the place | Stated. Not which part of the country |
+
+No source we load says how far an event reached, and every finding of a place says that.
+
+**Decisions of this MVP, taken to be able to prove it:**
+
+| Question | Decision | Why |
+| --- | --- | --- |
+| What identifies a place | Its country, by ISO 3166 code (a name is taken too) | The sources state events by country. It is an identifier, so nothing is matched by a guess |
+| A place near an event in another country | Told by the point alone | The Erciş earthquake is 114 km from Khoy in Iran, and its source names Turkey only: by country it would be a silent miss |
+| How near is near | 300 km, one number for every event | It is ours, not a source's, and is shown with every finding. A person's own distance per place is the real feature |
+| The "box" in the disasters feed | Not used | It is the event's point with four degrees each way, not the area the event reached |
+| Events that are over | No finding, and counted | The sources' own retention says until when an event matters |
+| Answers | The same four as for software | Enough to prove the line; "fixed" does not fit a place |
+| A place whose country nothing is stated of | Watched, with no finding | The event sources cover the world. It is "not watched" only when no catalogue of events by place is loaded |
+
+**The proof, on the real events of 2026-12-31.** The expected findings were written down before the run, from
+the sources' records and distances worked out by hand, and the run gave the same:
+
+| Inventory | Near a stated point | By country only | Of these, trade rules |
+| --- | --- | --- | --- |
+| A person: home in Berlin, weekend house in Nemuro, parents in Malang | 2 (181 km and 183 km) | 9 | 8 |
+| A company: plant in Van, office in Jakarta, depot in Khoy, supplier in Shenzhen, headquarters in Berlin | 2 (55 km; 114 km in Iran, which no source names) | 49 | 45 |
+
+In a browser: the places are added from a file and by hand, and the page of the Erciş earthquake says of the
+plant in Van "about 55 km from the point its source gives (worked out here), its source names the country",
+and of the depot in Khoy "about 114 km … its source does not name the country of the place".
+
+**What it showed:**
+
+- **The design held.** A second vertical needed one new kind of asset, two levels, and one question to the
+  catalogues ("which events give a point"). The path, the sources, the answers, the event's own page and the
+  list of "my events" worked as they were.
+- **A country is too coarse, and too wide.** 45 of the company's 51 findings are trade rules that name a
+  country. A rule on trade with China matters to who buys there, not to who lives there. What is missing is
+  the kind of interest a person has in a place (lives there, makes there, buys from there): in the ontology
+  these are different relationships, and the inventory has one.
+- **A point is not an area.** A drought is "at" one point of a region of 860,000 km². Near and far mean little
+  for it; the country does the work there, and the point for an earthquake.
+
+**What an independent review of this part found, each fixed with a test that failed first:**
+
+- **A typed country was stored as another country.** Any text that held a country's name was taken for it:
+  "South Georgia" as Georgia, "Guinea Bissau" as Guinea, "Mexico City" as Mexico. A place then got the findings
+  of the wrong country and none of its own. A country is now what is written as a whole, its name or its code.
+- **A source's place name was read as a country it does not name.** "New Ireland region, Papua New Guinea" named
+  Ireland; "South Georgia Island region" named Georgia; "New Mexico" named Mexico. The country list now holds
+  the places whose name holds a country's name, each with the country it is in, or none (a sea, a ridge). Held
+  against a month of the earthquake list's own place names (450 earthquakes): one more was wrong ("West Chile
+  Rise", an ocean ridge, read as Chile) and three territories were not recognised under the name the source
+  uses. "Georgia" is both a country and a state of the United States: the source's own point tells them apart.
+- **Coordinates that were not numbers were dropped in silence** ("52,52" with a decimal comma). The place was
+  recorded without them, watched by its country alone, and an event near it would have been missed. The form
+  refuses them.
+- **A table lost what it said of a place**: a row with a country and no word that it is a place was stored as
+  software. It is refused with the reason.
+- **Tropical storms concerned no place**: their reader kept the position only in a sentence. It keeps the point.
+- **"N more events are over" counted pairs of place and event**, not events.
+
+**Not decided by this MVP, and a limit to know:** a source that writes "south of the Fiji Islands" or "Japan
+region" names the country as a region around it, and the reading takes that for the country. With coordinates
+the point decides; without them the finding may be of an event off the coast.
+
+**Cut:** a distance of one's own per place; areas (a storm's path, a flood's extent, a shake map); an address
+looked up; the kind of interest in a place; answers that fit a place; places from a file other than a table.
+
 ## Abstract
 
 An installation keeps an **asset inventory**: software with versions, places, accounts. Each asset is matched to

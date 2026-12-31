@@ -24,10 +24,15 @@ _MAX_FILE = 5_000_000
 class AssetIn(BaseModel):
     """An asset as a person gives it."""
 
+    kind: Literal["software", "site"] = "software"
     name: str = Field(min_length=1, max_length=300)
     version: str = Field(default="", max_length=300)
     cpe: str = Field(default="", max_length=300)
     note: str = Field(default="", max_length=300)
+    # Of a place: its country by name or ISO 3166 code, and where it is when that is known.
+    country: str = Field(default="", max_length=100)
+    lat: Optional[float] = None
+    lon: Optional[float] = None
 
 
 class FileIn(BaseModel):
@@ -92,10 +97,14 @@ class AssetOut(BaseModel):
     """An asset with the entry it means, or why it is not watched."""
 
     id: int
+    kind: str
     name: str
     version: str
     cpe: str
     note: str
+    country: str
+    lat: Optional[float] = None
+    lon: Optional[float] = None
     matched: Optional[Matched] = None
     not_watched: Optional[str] = None
 
@@ -128,7 +137,21 @@ class Finding(BaseModel):
     asset: FindingAsset
     matched: Matched
     subject: Subject
-    level: Literal["affected_by_version", "version_unknown", "versions_not_stated", "check_by_hand"]
+    level: Literal[
+        "affected_by_version",
+        "version_unknown",
+        "versions_not_stated",
+        "check_by_hand",
+        "near_stated_point",
+        "in_named_country",
+    ]
+    # Of a place: the kilometres to the point the event's source gives (worked out here, never
+    # stated), whether the source names the place's country, and the distance within which a
+    # point counts as near.
+    distance_km: Optional[int] = None
+    country_named: Optional[bool] = None
+    watch_km: Optional[int] = None
+    worked_out: str = ""
     fixed_in: list[str]
     stated_versions: list[dict[str, str]]
     more_versions: int
@@ -170,6 +193,7 @@ class FindingsOut(BaseModel):
     open: int
     outside: list[Outside]
     reached_by: list[ReachedBy]
+    over: int
     not_affected_by_version: int
 
 

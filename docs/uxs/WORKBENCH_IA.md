@@ -307,7 +307,8 @@ counters it, where it is documented, which items we hold name its entities, and,
 depends on what, who may be affected, with the path and the source of each step. A date field reads the
 catalogues as they stood on a past day. "See it as a graph" opens the event over the Graph tab, where reference
 data has its own search (by name and entity type) and a key for the lines: stated, possibly the same, derived.
-A part "My assets" holds what the installation records as its own (software with versions, typed or from a file)
+A part "My assets" holds what the installation records as its own (software with versions, and places by
+country with coordinates where the person has them, typed or from a file)
 and the findings the catalogues give for it: by version, with the path and the source of each step, and the
 person's answer. An event's page says which of these assets it concerns and which it does not reach, and the
 list of events can show only those that concern an asset. A last part lists the stated facts that carry their evidence. Admin only.

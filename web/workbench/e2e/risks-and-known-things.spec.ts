@@ -175,6 +175,9 @@ async function mockReferenceData(page: Page): Promise<void> {
   )
 }
 
+/** What an asset of software says of a place: nothing. */
+const NO_PLACE = { kind: 'software', country: '', lat: null, lon: null }
+
 test.describe('Risks, known things and reference data (mocked API)', () => {
   test.beforeEach(async ({ page }) => {
     await mockSignIn(page, 'admin')
@@ -260,9 +263,9 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
     await page.route('**/api/assets/findings', (route) =>
       json(route, {
         assets: [
-          { id: 1, name: 'Front gate', version: '3.1', cpe: 'cpe:2.3:a:acme:gate', note: '', matched: gate, not_watched: null },
-          { id: 2, name: 'Back gate', version: '4.0', cpe: 'cpe:2.3:a:acme:gate', note: '', matched: gate, not_watched: null },
-          { id: 3, name: 'Ledger', version: '', cpe: '', note: '', matched: null, not_watched: 'it has no identifier' },
+          { id: 1, name: 'Front gate', version: '3.1', cpe: 'cpe:2.3:a:acme:gate', note: '', ...NO_PLACE, matched: gate, not_watched: null },
+          { id: 2, name: 'Back gate', version: '4.0', cpe: 'cpe:2.3:a:acme:gate', note: '', ...NO_PLACE, matched: gate, not_watched: null },
+          { id: 3, name: 'Ledger', version: '', cpe: '', note: '', ...NO_PLACE, matched: null, not_watched: 'it has no identifier' },
         ],
         findings: [
           {
@@ -279,6 +282,10 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
             only_for: [],
             conditions_vary: false,
             truncated: false,
+            distance_km: null,
+            country_named: null,
+            watch_km: null,
+            worked_out: '',
             path: [],
             status: null,
           },
@@ -287,6 +294,7 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
         outside: [{ asset: { id: 2, name: 'Back gate', version: '4.0' }, subject_id: EVENT_ID }],
         reached_by: [],
         not_affected_by_version: 1,
+        over: 0,
       }),
     )
     await page.getByTestId('main-tab-risks').click()
@@ -307,6 +315,82 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
     await page.getByTestId('attacks-as-of').fill('')
     await page.getByTestId('attack-go-assets').click()
     await expect(page.getByTestId('assets-count')).toHaveText('3 assets, 1 not watched')
+  })
+
+  test('my assets: a place is recorded by its country and point, and its finding says what is worked out', async ({
+    page,
+  }) => {
+    const turkey = { id: 'object:iso3166:TUR', label: 'Turkey', how: 'identifier' }
+    const sent: unknown[] = []
+    let added = false
+    await page.route('**/api/assets', (route) => {
+      sent.push(route.request().postDataJSON())
+      added = true
+      return json(route, { id: 7 })
+    })
+    await page.route('**/api/assets/findings', (route) =>
+      json(route, {
+        assets: added
+          ? [{ id: 7, kind: 'site', name: 'Plant in Van', version: '', cpe: '', note: '', country: 'TUR', lat: 38.4942, lon: 43.38, matched: turkey, not_watched: null }]
+          : [],
+        findings: added
+          ? [
+              {
+                id: '7|q',
+                asset: { id: 7, name: 'Plant in Van', version: '' },
+                matched: turkey,
+                subject: { id: 'object:usgs:q', label: 'M 5.8 earthquake, 34 km ESE of Erciş, Turkey', entity_type: 'event.disaster', number: null, known_on: '2026-12-19', known_as: 'known on', action: '', url: null },
+                level: 'near_stated_point',
+                fixed_in: [],
+                stated_versions: [],
+                more_versions: 0,
+                every_version: false,
+                only_with: [],
+                only_for: [],
+                conditions_vary: false,
+                truncated: false,
+                distance_km: 55,
+                country_named: true,
+                watch_km: 300,
+                worked_out: 'the distance between the two points',
+                path: [
+                  { from: 'Plant in Van', relationship: 'is at', to: '38.4942, 43.3800 (Turkey)', sources: [{ dataset: 'Your inventory', version: 'as you recorded it', released_at: null }] },
+                  { from: 'M 5.8 earthquake, 34 km ESE of Erciş, Turkey', relationship: 'is at', to: '38.9100, 43.7259', sources: CATALOGUE },
+                ],
+                status: null,
+              },
+            ]
+          : [],
+        open: added ? 1 : 0,
+        outside: [],
+        reached_by: [],
+        not_affected_by_version: 0,
+        over: 2,
+      }),
+    )
+    await page.getByTestId('main-tab-risks').click()
+    await page.getByTestId('risks-assets').click()
+    await page.getByTestId('asset-kind-site').check()
+    await page.getByTestId('asset-name').fill('Plant in Van')
+    await page.getByTestId('asset-country').fill('Turkey')
+    // A decimal comma is refused in the form: dropped, the place would be watched by country alone.
+    await page.getByTestId('asset-lat').fill('38,4942')
+    await page.getByTestId('asset-lon').fill('43.38')
+    await page.getByTestId('asset-add').click()
+    await expect(page.getByRole('alert')).toContainText('are numbers, such as 52.52 and 13.405')
+    expect(sent).toEqual([])
+    await page.getByTestId('asset-lat').fill('38.4942')
+    await page.getByTestId('asset-add').click()
+    await expect(page.getByTestId('asset-7')).toContainText('Plant in Van · Turkey (38.4942, 43.3800)')
+    expect(sent).toEqual([{ kind: 'site', name: 'Plant in Van', note: '', country: 'Turkey', lat: 38.4942, lon: 43.38 }])
+    await expect(page.getByTestId('asset-place-7')).toHaveText('Watched by its country and by where it is.')
+    const near = page.getByTestId('findings-near_stated_point')
+    await expect(near.getByTestId('finding-reach')).toHaveText(
+      'About 55 km from the point its source gives (the distance between the two points, worked out here). Its source names the country of your place.',
+    )
+    await expect(near).toContainText('No source says how far the event reached.')
+    await expect(near.getByTestId('finding-path')).toContainText('2. M 5.8 earthquake, 34 km ESE of Erciş, Turkey is at 38.9100, 43.7259')
+    await expect(page.getByTestId('findings-over')).toContainText('2 more events')
   })
 
   test('my assets: a finding with its path, and an answer that is sent as given', async ({ page }) => {
@@ -333,6 +417,10 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
             only_for: [],
             conditions_vary: false,
             truncated: false,
+            distance_km: null,
+            country_named: null,
+            watch_km: null,
+            worked_out: '',
       path: [
         { from: 'Broker 5.15.3', relationship: 'is matched to', to: 'Apache Activemq', sources: [{ dataset: 'Your inventory', version: 'by its identifier', released_at: null }] },
         { from: 'Deserialization flaw', relationship: 'is a weakness in', to: 'Apache Activemq', sources: CATALOGUE },
@@ -343,12 +431,13 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
     await page.route('**/api/assets/findings', (route) =>
       json(route, {
         assets: [
-          { id: 1, name: 'Broker', version: '5.15.3', cpe: 'cpe:2.3:a:apache:activemq', note: '', matched: finding.matched, not_watched: null },
-          { id: 2, name: 'Ledger', version: '3.2', cpe: '', note: '', matched: null, not_watched: 'it has no identifier, and no catalogue entry was picked for it' },
+          { id: 1, name: 'Broker', version: '5.15.3', cpe: 'cpe:2.3:a:apache:activemq', note: '', ...NO_PLACE, matched: finding.matched, not_watched: null },
+          { id: 2, name: 'Ledger', version: '3.2', cpe: '', note: '', ...NO_PLACE, matched: null, not_watched: 'it has no identifier, and no catalogue entry was picked for it' },
         ],
         findings: [finding],
         open: finding.status ? 0 : 1,
         not_affected_by_version: 4,
+        over: 0,
       }),
     )
     await page.route('**/api/assets/findings/status', (route) => {

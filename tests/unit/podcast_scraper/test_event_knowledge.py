@@ -153,6 +153,20 @@ def _gdacs(level: str, kind: str, country: str, iso3: str, current: str = "true"
     return f"<item>{inside}</item>"
 
 
+def test_a_disaster_keeps_the_point_its_feed_gives_and_no_box() -> None:
+    at = "<geo:Point><geo:lat>14.402</geo:lat><geo:long>-88.561</geo:long></geo:Point>"
+    box = "<gdacs:bbox>-92.561 -84.561 10.402 18.402</gdacs:bbox>"
+    item = _gdacs("Orange", "DR", "Honduras", "HND").replace("</item>", f"{at}{box}</item>")
+    event, _country = ek.read_gdacs(item.encode()).entities
+    # Longitude first, as maps write a point, and as the earthquakes' source does.
+    assert event.props["where"] == [-88.561, 14.402]
+    assert "bbox" not in event.props and "area" not in event.props
+    # A feed item without a point, or with one that is no place on the globe, keeps none.
+    for wrong in ("", "<geo:lat>114.4</geo:lat><geo:long>-88.5</geo:long>", "<geo:lat>x</geo:lat>"):
+        item = _gdacs("Orange", "DR", "Honduras", "HND").replace("</item>", f"{wrong}</item>")
+        assert "where" not in ek.read_gdacs(item.encode()).entities[0].props
+
+
 def test_a_disaster_has_all_its_countries_and_the_days_it_lasts() -> None:
     raw = _gdacs("Orange", "DR", "Papua New Guinea, , Trinidad &amp; Tobago", "PNG", "false")
     got = ek.read_gdacs((raw + _gdacs("Green", "WF", "Chad", "TCD")).encode())
@@ -235,3 +249,112 @@ def test_one_earthquake_or_storm_that_cannot_be_read_is_left_out_and_counted() -
     storms = {"activeStorms": [storm, {"id": "al02", "name": "Bo"}, {**storm, "id": "al03"}]}
     got = ek.read_nhc(json.dumps(storms).encode())
     assert {t.key for t in got.entities} == {"al01", "al03"} and got.skipped[BAD_ROW] == 1
+
+
+@pytest.mark.parametrize(
+    "text, codes",
+    [
+        # A place whose name holds a country's name is not that country.
+        ("New Ireland region, Papua New Guinea", ["PNG"]),
+        ("near the north coast of New Guinea, Papua New Guinea", ["PNG"]),
+        ("South Georgia Island region", ["SGS"]),
+        ("10 km W of Whites City, New Mexico", ["USA"]),
+        ("Belfast, Northern Ireland", ["GBR"]),
+        ("Gulf of Guinea", []),
+        ("Niger Delta", ["NGA"]),
+        ("Gulf of Mexico", []),
+        ("South China Sea", []),
+        ("Sea of Japan", []),
+        ("Mozambique Channel", []),
+        ("Congo (Kinshasa)", ["COD"]),
+        # Found in a month of the earthquake list's own place names.
+        ("West Chile Rise", []),
+        ("South Sandwich Islands region", ["SGS"]),
+        ("Saint Helena", ["SHN"]),
+        ("Wallis and Futuna", ["WLF"]),
+        ("Mauritius - Reunion region", ["MUS", "REU"]),
+        # And the countries themselves are still read.
+        ("34 km ESE of Erciş, Turkey", ["TUR"]),
+        ("Guinea-Bissau and Guinea", ["GNB", "GIN"]),
+        ("off the east coast of Honshu, Japan", ["JPN"]),
+    ],
+)
+def test_a_name_that_holds_a_countrys_name_is_not_taken_for_the_country(
+    text: str, codes: list[str]
+) -> None:
+    assert named_in(text) == codes
+
+
+@pytest.mark.parametrize(
+    "written, code",
+    [
+        ("Germany", "DEU"),
+        ("germany", "DEU"),
+        (" DEU ", "DEU"),
+        ("jpn", "JPN"),
+        ("Türkiye", "TUR"),
+        ("Turkey", "TUR"),
+        ("Jersey", "JEY"),
+        ("US", "USA"),
+        # Only the whole of what is written: a text that holds a name is not the name.
+        ("Guinea Bissau", "GNB"),
+        ("South Georgia", "SGS"),
+        ("Atlanta, Georgia", None),
+        ("New Mexico", None),
+        ("Mexico City", None),
+        ("Not Germany", None),
+        ("Democratic Republic of Germany", None),
+        ("Atlantis", None),
+        ("", None),
+    ],
+)
+def test_a_country_is_what_is_written_as_a_whole(written: str, code: str | None) -> None:
+    from podcast_scraper.countries import code_of
+
+    assert code_of(written) == code
+
+
+def test_a_place_name_that_is_two_places_is_told_apart_by_the_point_the_source_gives() -> None:
+    def at(key: str, place: str, lon: float, lat: float) -> Any:
+        quake = _quake(key, 6.1, place)
+        return {**quake, "geometry": {"coordinates": [lon, lat, 10.0]}}
+
+    doc = {
+        "features": [
+            at("caucasus", "25 km S of Tbilisi, Georgia", 44.8, 41.5),
+            at("state", "5 km N of Lincolnton, Georgia", -82.5, 33.8),
+            at("island", "South Georgia Island region", -36.5, -54.4),
+            at("png", "New Ireland region, Papua New Guinea", 152.9, -4.1),
+        ]
+    }
+    got = ek.read_usgs(ek.gather_usgs(lambda _url: json.dumps(doc).encode(), SPEC))
+    assert _links(got) == {
+        "caucasus": ["Georgia"],
+        "state": ["United States"],
+        "island": ["South Georgia & South Sandwich Islands"],
+        "png": ["Papua New Guinea"],
+    }
+
+
+def test_a_storm_keeps_the_point_its_source_gives() -> None:
+    # The fields of the hurricane center's own sample of its list.
+    storm = {
+        "id": "al062023",
+        "name": "Gert",
+        "classification": "TD",
+        "intensity": "25",
+        "latitude": "17.1N",
+        "longitude": "58.4W",
+        "latitudeNumeric": 17.1,
+        "longitudeNumeric": -58.4,
+        "lastUpdate": "2023-08-22T03:00:00.000Z",
+    }
+    (event,) = ek.read_nhc(json.dumps({"activeStorms": [storm]}).encode()).entities
+    assert event.props["where"] == [-58.4, 17.1]
+    for wrong in (
+        {"latitudeNumeric": None},
+        {"longitudeNumeric": 258.4},
+        {"latitudeNumeric": "north"},
+    ):
+        (event,) = ek.read_nhc(json.dumps({"activeStorms": [{**storm, **wrong}]}).encode()).entities
+        assert "where" not in event.props

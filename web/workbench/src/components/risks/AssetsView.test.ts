@@ -20,6 +20,10 @@ import AssetsView from './AssetsView.vue'
 
 const asset = (id: number, name: string, over: Partial<Asset> = {}): Asset => ({
   id,
+  kind: 'software',
+  country: '',
+  lat: null,
+  lon: null,
   name,
   version: '5.15.3',
   cpe: '',
@@ -51,6 +55,10 @@ const finding = (over: Partial<Finding> = {}): Finding => ({
   only_for: [],
   conditions_vary: false,
   truncated: false,
+  distance_km: null,
+  country_named: null,
+  watch_km: null,
+  worked_out: '',
   path: [
     {
       from: 'Broker 5.15.3',
@@ -93,6 +101,7 @@ const state = (over: Partial<Findings> = {}): Findings => ({
   open: 2,
   reached_by: [],
   not_affected_by_version: 3,
+  over: 0,
   ...over,
 })
 
@@ -117,7 +126,7 @@ describe('AssetsView', () => {
     expect(view.get('[data-testid="findings-count"]').text()).toContain('3 known vulnerabilities')
     const one = view.get('[data-testid="findings-affected_by_version"]')
     expect(one.text()).toContain('Broker 5.15.3')
-    expect(one.text()).toContain('listed on 2023-11-02')
+    expect(one.text()).toContain('listed on 2023-11-02 · stated as affected: before 5.15.16')
     expect(one.text()).toContain('stated as affected: before 5.15.16; from 5.16.0, before 5.16.7; exactly 2020.2 and 2 more')
     expect(one.get('[data-testid="finding-fixed-in"]').text()).toContain('5.15.16')
     expect(one.text()).toContain('What its source says to do: Apply the update.')
@@ -155,7 +164,7 @@ describe('AssetsView', () => {
     api.addAsset.mockResolvedValue({ id: 3 })
     await view.get('[data-testid="asset-form"]').trigger('submit')
     await flushPromises()
-    expect(api.addAsset).toHaveBeenCalledWith({ name: 'nginx', version: '1.24.0', cpe: '', note: '' })
+    expect(api.addAsset).toHaveBeenCalledWith({ kind: 'software', name: 'nginx', version: '1.24.0', cpe: '', note: '' })
     expect((view.get('[data-testid="asset-name"]').element as HTMLInputElement).value).toBe('')
     // Added, and reading the inventory again fails: the form is cleared all the same, so a
     // second press cannot add the asset twice.
@@ -222,6 +231,139 @@ describe('AssetsView', () => {
     await view.get('[data-testid="finding-clear"]').trigger('click')
     await flushPromises()
     expect(view.get('[role="alert"]').text()).toBe("'not affected' says why")
+  })
+
+  it('records a place by its country, with coordinates when the person has them', async () => {
+    const view = await open()
+    expect(view.find('[data-testid="asset-country"]').exists()).toBe(false)
+    await view.get('[data-testid="asset-kind-site"]').setValue(true)
+    expect(view.find('[data-testid="asset-version"]').exists()).toBe(false)
+    await view.get('[data-testid="asset-name"]').setValue('Plant in Van')
+    await view.get('[data-testid="asset-country"]').setValue('Turkey')
+    await view.get('[data-testid="asset-lat"]').setValue('38.4942')
+    await view.get('[data-testid="asset-lon"]').setValue('43.38')
+    api.addAsset.mockResolvedValue({ id: 9 })
+    await view.get('[data-testid="asset-form"]').trigger('submit')
+    await flushPromises()
+    expect(api.addAsset).toHaveBeenLastCalledWith({
+      kind: 'site',
+      name: 'Plant in Van',
+      note: '',
+      country: 'Turkey',
+      lat: 38.4942,
+      lon: 43.38,
+    })
+    // The next one is a place too, until the person says otherwise; without coordinates none are sent.
+    expect((view.get('[data-testid="asset-kind-site"]').element as HTMLInputElement).checked).toBe(true)
+    await view.get('[data-testid="asset-name"]').setValue('Weekend house')
+    await view.get('[data-testid="asset-country"]').setValue('Japan')
+    await view.get('[data-testid="asset-form"]').trigger('submit')
+    await flushPromises()
+    expect(api.addAsset).toHaveBeenLastCalledWith({
+      kind: 'site',
+      name: 'Weekend house',
+      note: '',
+      country: 'Japan',
+      lat: null,
+      lon: null,
+    })
+  })
+
+  it('refuses coordinates that are not numbers, and does not record the place without them', async () => {
+    const view = await open()
+    await view.get('[data-testid="asset-kind-site"]').setValue(true)
+    await view.get('[data-testid="asset-name"]').setValue('Home')
+    await view.get('[data-testid="asset-country"]').setValue('Germany')
+    // A decimal comma, and both numbers pasted into one box: dropped in silence, the place would
+    // be watched by its country alone and an event near it would be missed.
+    for (const [lat, lon] of [
+      ['52,52', '13,405'],
+      ['52.52, 13.405', ''],
+      ['north', '13.4'],
+    ]) {
+      await view.get('[data-testid="asset-lat"]').setValue(lat)
+      await view.get('[data-testid="asset-lon"]').setValue(lon)
+      await view.get('[data-testid="asset-form"]').trigger('submit')
+      await flushPromises()
+      expect(view.get('[role="alert"]').text()).toContain('are numbers, such as 52.52 and 13.405')
+    }
+    expect(api.addAsset).not.toHaveBeenCalled()
+    // What was typed is still there to be corrected.
+    expect((view.get('[data-testid="asset-name"]').element as HTMLInputElement).value).toBe('Home')
+    await view.get('[data-testid="asset-lat"]').setValue(' 52.52 ')
+    await view.get('[data-testid="asset-lon"]').setValue('13.405')
+    api.addAsset.mockResolvedValue({ id: 9 })
+    await view.get('[data-testid="asset-form"]').trigger('submit')
+    await flushPromises()
+    expect(api.addAsset).toHaveBeenCalledWith(expect.objectContaining({ lat: 52.52, lon: 13.405 }))
+  })
+
+  it('says of a place what a source states and what is worked out here', async () => {
+    const quake = {
+      id: 'object:usgs:ercis',
+      label: 'M 5.8 earthquake, 34 km ESE of Erciş, Turkey',
+      entity_type: 'event.disaster',
+      number: null,
+      known_on: '2026-12-19',
+      known_as: 'known on',
+      action: '',
+      url: null,
+    }
+    const turkey = { id: 'object:iso3166:TUR', label: 'Turkey', how: 'identifier' as const }
+    const iran = { id: 'object:iso3166:IRN', label: 'Iran', how: 'identifier' as const }
+    const of = (id: number, name: string, over: Partial<Finding>): Finding =>
+      finding({
+        id: `${id}|q`,
+        asset: { id, name, version: '' },
+        subject: quake,
+        fixed_in: [],
+        stated_versions: [],
+        more_versions: 0,
+        watch_km: 300,
+        path: [],
+        ...over,
+      })
+    api.fetchFindings.mockResolvedValue(
+      state({
+        assets: [
+          asset(1, 'Plant in Van', { kind: 'site', version: '', country: 'TUR', lat: 38.4942, lon: 43.38, matched: turkey }),
+          asset(2, 'Weekend house', { kind: 'site', version: '', country: 'JPN', matched: { ...turkey, label: 'Japan' } }),
+          asset(3, 'Home', { kind: 'site', version: '', country: 'DEU', matched: null, not_watched: 'no catalogue of events by place is loaded and shown' }),
+        ],
+        findings: [
+          of(1, 'Plant in Van', { level: 'near_stated_point', distance_km: 55, country_named: true, matched: turkey, worked_out: 'the distance between the two points' }),
+          of(4, 'Depot in Khoy', { level: 'near_stated_point', distance_km: 114, country_named: false, matched: iran, worked_out: 'the distance between the two points' }),
+          of(2, 'Weekend house', { level: 'in_named_country', distance_km: null, country_named: true }),
+        ],
+        over: 2,
+      }),
+    )
+    const view = await open()
+    expect(view.get('[data-testid="asset-1"]').text()).toContain('Plant in Van · Turkey (38.4942, 43.3800)')
+    expect(view.get('[data-testid="asset-place-1"]').text()).toBe('Watched by its country and by where it is.')
+    expect(view.get('[data-testid="asset-place-2"]').text()).toBe('Watched by its country.')
+    expect(view.get('[data-testid="asset-place-3"]').text()).toContain('Not watched: no catalogue of events by place')
+    const near = view.get('[data-testid="findings-near_stated_point"]')
+    expect(near.text()).toContain('Near the point a source gives (2)')
+    expect(near.text()).toContain('No source says how far the event reached.')
+    const reaches = near.findAll('[data-testid="finding-reach"]').map((p) => p.text())
+    // A day with nothing after it ends without a dangling separator.
+    expect(near.text()).toContain('known on 2026-12-19')
+    expect(near.text()).not.toContain('2026-12-19 ·')
+    expect(reaches).toEqual([
+      'About 55 km from the point its source gives (the distance between the two points, worked out here). Its source names the country of your place.',
+      'About 114 km from the point its source gives (the distance between the two points, worked out here). Its source does not name the country of your place.',
+    ])
+    // An event has no number: its name is written once.
+    expect(near.text().match(/M 5\.8 earthquake/g)).toHaveLength(2)
+    const named = view.get('[data-testid="findings-in_named_country"]')
+    expect(named.get('[data-testid="finding-reach"]').text()).toBe('Its source names the country of your place.')
+    expect(view.get('[data-testid="findings-over"]').text()).toContain('2 more events')
+    // A finding of software says nothing of places.
+    api.fetchFindings.mockResolvedValue(state())
+    const software = await open()
+    expect(software.find('[data-testid="finding-reach"]').exists()).toBe(false)
+    expect(software.find('[data-testid="findings-over"]').exists()).toBe(false)
   })
 
   it('says that the inventory could not be read when the answer is not one', async () => {

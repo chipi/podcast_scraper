@@ -53,21 +53,27 @@ const mine = (asset: number, subject: string, over: Partial<Finding> = {}): Find
   only_for: [],
   conditions_vary: false,
   truncated: false,
+  distance_km: null,
+  country_named: null,
+  watch_km: null,
+  worked_out: '',
   path: [],
   status: null,
   ...over,
 })
+const SOFTWARE = { kind: 'software' as const, cpe: '', note: '', country: '', lat: null, lon: null, matched: null }
 const held = (over: Partial<Findings> = {}): Findings => ({
   assets: [
-    { id: 1, name: 'Broker', version: '5.1', cpe: '', note: '', matched: null, not_watched: null },
-    { id: 2, name: 'Broker', version: '5.2', cpe: '', note: '', matched: null, not_watched: null },
-    { id: 3, name: 'Ledger', version: '', cpe: '', note: '', matched: null, not_watched: 'it has no identifier' },
+    { ...SOFTWARE, id: 1, name: 'Broker', version: '5.1', not_watched: null },
+    { ...SOFTWARE, id: 2, name: 'Broker', version: '5.2', not_watched: null },
+    { ...SOFTWARE, id: 3, name: 'Ledger', version: '', not_watched: 'it has no identifier' },
   ],
   findings: [mine(1, 'a')],
   open: 1,
   outside: [{ asset: { id: 2, name: 'Broker', version: '6.2.3' }, subject_id: 'a' }],
   reached_by: [],
   not_affected_by_version: 1,
+  over: 0,
   ...over,
 })
 
@@ -386,6 +392,33 @@ describe('AttacksView', () => {
     expect(view.get('[data-testid="attack-assets-none"]').text()).toContain('None of the assets you recorded')
     await view.get('[data-testid="attack-go-assets"]').trigger('click')
     expect(view.emitted('go-assets')).toHaveLength(1)
+  })
+
+  it('says of a place how near the event is, and that no source says how far it reached', async () => {
+    const place = (id: number, over: Partial<Finding>) =>
+      mine(id, 'a', { asset: { id, name: `Place ${id}`, version: '' }, fixed_in: [], watch_km: 300, ...over })
+    inventory.mockResolvedValue(
+      held({
+        findings: [
+          place(1, { level: 'near_stated_point', distance_km: 114, country_named: false, worked_out: 'the distance between the two points' }),
+          place(2, { level: 'in_named_country', distance_km: null, country_named: true }),
+        ],
+        outside: [],
+      }),
+    )
+    const view = await open()
+    const near = view.get('[data-testid="attack-asset-1"]')
+    expect(near.text()).toContain('Place 1 · near the point its source gives')
+    expect(near.get('[data-testid="attack-asset-reach"]').text()).toBe(
+      'About 114 km from the point its source gives (the distance between the two points, worked out here). Its source does not name the country of the place. No source says how far it reached.',
+    )
+    const named = view.get('[data-testid="attack-asset-2"]')
+    expect(named.text()).toContain('Place 2 · in a country its source names')
+    expect(named.text()).toContain('Watched by its country, Sun Orion')
+    expect(named.get('[data-testid="attack-asset-reach"]').text()).toBe(
+      'Its source names the country of the place. No source says how far it reached.',
+    )
+    expect(view.get('[data-testid="attack-mine-a"]').text()).toBe('concerns 2 of your assets')
   })
 
   it('says "not reached" of an asset that the vulnerability of an event leaves outside', async () => {

@@ -562,9 +562,13 @@ def test_an_asset_is_stored_as_given_or_refused(app: Connection) -> None:
     with pytest.raises(store.Refused, match="cannot be read"):
         store.read_file("name,note\nX," + "y" * 200_000)
     table = "name;version\nX;1"
-    assert store.read_file("name,version,note\n Acme Gate ,3.1,front door\n,,\n") == [
-        {"name": "Acme Gate", "version": "3.1", "cpe": "", "note": "front door"}
-    ]
+    (row,) = store.read_file("name,version,note\n Acme Gate ,3.1,front door\n,,\n")
+    assert {k: v for k, v in row.items() if v} == {
+        "kind": "software",
+        "name": "Acme Gate",
+        "version": "3.1",
+        "note": "front door",
+    }
     with pytest.raises(store.Refused):
         store.read_file(table)
 
@@ -634,6 +638,23 @@ def test_the_routes_take_an_inventory_from_a_file_to_an_answered_finding(
         )
         after = client.get("/api/assets/findings").json()
         assert after["open"] == 28 and after["findings"][0]["status"]["status"] == "fixed"
+        # A place goes the same way, and comes back with its country as a code.
+        home = {"kind": "site", "name": "Home", "country": "Germany", "lat": 52.52, "lon": 13.405}
+        assert client.post("/api/assets", json=home).status_code == 200
+        assert (
+            client.post("/api/assets", json={**home, "name": "Else", "lon": None}).status_code
+            == 400
+        )
+        (place,) = [
+            a for a in client.get("/api/assets/findings").json()["assets"] if a["kind"] == "site"
+        ]
+        assert (place["country"], place["lat"], place["matched"]["label"]) == (
+            "DEU",
+            52.52,
+            "Germany",
+        )
+        assert place["not_watched"] == af._NO_PLACES
+        assert client.get("/api/assets/findings").json()["over"] == 0
         added = client.post("/api/assets", json={"name": "Gate", "version": "1"}).json()["id"]
         assert (
             client.post("/api/assets", json={"name": "Gate", "cpe": "nonsense"}).status_code == 400
@@ -680,7 +701,31 @@ def test_the_inventory_tables_go_with_their_revision_and_come_back(
                 command.upgrade(migrate._config("player", c, history), "head")
                 c.commit()
             assert c.execute(there).scalar_one() == 2
-            assert migrate.current_revision(c, "player", history) == "assets_0001_inventory"
+            assert migrate.current_revision(c, "player", history) == "assets_0002_places"
+            # One step back keeps the inventory and takes the places out of it.
+            c.execute(
+                text(
+                    "INSERT INTO player.assets_asset (kind, name, country, created_by)"
+                    " VALUES ('site', 'Home', 'DEU', 'ann'), ('software', 'nginx', '', 'ann')"
+                )
+            )
+            c.commit()
+            try:
+                command.downgrade(migrate._config("player", c, history), "assets_0001_inventory")
+                c.commit()
+                kept = c.execute(text("SELECT name FROM player.assets_asset")).scalars().all()
+                assert kept == ["nginx"]
+                columns = text(
+                    "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'player'"
+                    " AND table_name = 'assets_asset' AND column_name IN ('country', 'lat', 'lon')"
+                )
+                assert c.execute(columns).scalar_one() == 0
+            finally:
+                c.rollback()
+                command.upgrade(migrate._config("player", c, history), "head")
+                c.execute(text("DELETE FROM player.assets_asset"))
+                c.commit()
+            assert c.execute(columns).scalar_one() == 3
     finally:
         engine.dispose()
 

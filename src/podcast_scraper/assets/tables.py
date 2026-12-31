@@ -11,6 +11,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     DateTime,
+    Float,
     ForeignKey,
     func,
     Identity,
@@ -21,7 +22,9 @@ from sqlalchemy import (
 
 metadata = MetaData()
 
-SOFTWARE = "software"
+#: The kinds of asset: software that is run, and a place that is one's own (the "site" of the
+#: ontology's core: a home, an office, a plant).
+SOFTWARE, SITE = "software", "site"
 #: How an asset came to mean a catalogue entry: by its identifier, or a person picked it.
 BY_IDENTIFIER, PICKED = "identifier", "picked"
 #: A person's answer to a finding, in the words of VEX.
@@ -37,12 +40,22 @@ assets = Table(
     # The product identifier as the person or the file gave it; empty when there is none.
     Column("cpe", Text, nullable=False, server_default=""),
     Column("note", Text, nullable=False, server_default=""),
+    # Of a place: its country by ISO 3166 code, and where it is when the person gave that.
+    Column("country", Text, nullable=False, server_default=""),
+    Column("lat", Float, nullable=True),
+    Column("lon", Float, nullable=True),
     Column("matched_id", Text, nullable=True),
     Column("matched_how", Text, nullable=True),
     Column("matched_by", Text, nullable=True),
     Column("created_by", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    CheckConstraint("kind IN ('software')", name="assets_asset_kind_check"),
+    CheckConstraint("kind IN ('software', 'site')", name="assets_asset_kind_check"),
+    CheckConstraint(
+        "(kind = 'site') = (btrim(country) <> '') AND (lat IS NULL) = (lon IS NULL) "
+        "AND (lat IS NULL OR (kind = 'site' AND lat BETWEEN -90 AND 90 "
+        "AND lon BETWEEN -180 AND 180))",
+        name="assets_asset_place_check",
+    ),
     CheckConstraint("btrim(name) <> ''", name="assets_asset_name_check"),
     CheckConstraint(
         "(matched_id IS NULL) = (matched_how IS NULL) "

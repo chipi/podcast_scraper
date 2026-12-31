@@ -350,8 +350,8 @@ sources:
   - name: usgs-earthquakes
     authority: curator
     asserts: [event.hit]
-    covers: "Strong or harmful earthquakes, each with the country its place names."
-    lacks: "The area it reached; places finer than a country."
+    covers: "Strong or harmful earthquakes, each with the country its place names and the point it was at."
+    lacks: "The area it reached."
     reader: usgs-earthquakes
     provider: usgs
     dataset_id: earthquakes
@@ -374,8 +374,8 @@ sources:
   - name: gdacs
     authority: curator
     asserts: [event.hit]
-    covers: "Disasters worldwide rated orange or red, with the countries they struck."
-    lacks: "The area it reached; places finer than a country."
+    covers: "Disasters worldwide rated orange or red, with the countries they struck and one point of each."
+    lacks: "The area it reached: for a drought or a storm the point is one of a wide area."
     reader: gdacs
     provider: gdacs
     dataset_id: disasters

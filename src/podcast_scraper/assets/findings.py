@@ -8,18 +8,32 @@ guessed: an asset means a catalogue entry by its identifier or because a person 
 
 from __future__ import annotations
 
+import math
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy.engine import Connection
 
-from podcast_scraper import version_ranges as vr
+from podcast_scraper import countries, version_ranges as vr
 from podcast_scraper.assets import store
-from podcast_scraper.assets.tables import BY_IDENTIFIER, PICKED
+from podcast_scraper.assets.tables import BY_IDENTIFIER, PICKED, SITE, SOFTWARE
 from podcast_scraper.db import exposure, knowledge
 
 #: How a finding stands, the one to look at first first. An asset whose version is outside every
 #: stated range has no finding: it is counted.
-LEVELS = ("affected_by_version", "version_unknown", "versions_not_stated", "check_by_hand")
+LEVELS = (
+    "affected_by_version",
+    "version_unknown",
+    "versions_not_stated",
+    "check_by_hand",
+    # Of a place: an event whose source gives a point near it, and one whose source names its
+    # country and no more.
+    "near_stated_point",
+    "in_named_country",
+)
+#: How near the point a source gives for an event a place is, to be told of it whatever country
+#: the source names. Ours, not a source's: no source says how far an event reached.
+WATCH_KM = 300
 #: The answers that leave a finding open.
 OPEN = (None, "affected", "under_investigation")
 MAX_SHOWN_RANGES = 8
@@ -27,6 +41,26 @@ MAX_SHOWN_RANGES = 8
 _NO_IDENTIFIER = "it has no identifier, and no catalogue entry was picked for it"
 _NOT_LISTED = "no catalogue that is loaded and shown lists its identifier"
 _GONE = "the entry picked for it is no longer in a catalogue that is shown"
+_SHOWN = ("id", "kind", "name", "version", "cpe", "note", "country", "lat", "lon")
+_NO_PLACES = "no catalogue of events by place is loaded and shown"
+#: What a finding says of versions, when it is not about a version at all.
+_NO_VERSIONS: dict[str, Any] = {
+    "fixed_in": [],
+    "stated_versions": [],
+    "more_versions": 0,
+    "every_version": False,
+    "only_with": [],
+    "only_for": [],
+    "conditions_vary": False,
+    "truncated": False,
+}
+#: What a finding says of a place, when it is about software.
+_NO_PLACE: dict[str, Any] = {
+    "distance_km": None,
+    "country_named": None,
+    "watch_km": None,
+    "worked_out": "",
+}
 
 
 _LEVEL_OF = {
@@ -126,6 +160,7 @@ def _finding(
         "conditions_vary": vr.conditions_vary(deciding),
         # The source's statement was cut when it was read: more ranges than are kept.
         "truncated": hit["truncated"],
+        **_NO_PLACE,
         # From what is yours to what a catalogue states, each step with who says it.
         "path": [
             {
@@ -145,10 +180,132 @@ def _finding(
     }
 
 
+def _distance(a: tuple[float, float], b: tuple[float, float]) -> int:
+    """The kilometres between two points on the globe, each a latitude and a longitude."""
+    lat_a, lon_a, lat_b, lon_b = (math.radians(v) for v in (*a, *b))
+    half = (
+        math.sin((lat_b - lat_a) / 2) ** 2
+        + math.cos(lat_a) * math.cos(lat_b) * math.sin((lon_b - lon_a) / 2) ** 2
+    )
+    return round(2 * 6371.0088 * math.asin(math.sqrt(half)))
+
+
+def _written(point: tuple[float, float]) -> str:
+    return f"{point[0]:.4f}, {point[1]:.4f}"
+
+
+def _of_place(
+    site: dict[str, Any], event: dict[str, Any], named: Optional[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """The finding of a place about an event, or None when nothing ties them: the event's source
+    names the place's country (``named`` is that statement), or gives a point within
+    :data:`WATCH_KM` of the place. What is stated and what is worked out are kept apart: the
+    distance is ours, and no source says how far the event reached."""
+    country = countries.NAMES[site["country"]]
+    at = (site["lat"], site["lon"]) if site["lat"] is not None else None
+    far = _distance(at, event["where"]) if at and event["where"] else None
+    near = far is not None and far <= WATCH_KM
+    if named is None and not near:
+        return None
+    mine = [{"dataset": "Your inventory", "version": "as you recorded it", "released_at": None}]
+    path = []
+    if far is not None:
+        path += [
+            {
+                "from": site["name"],
+                "relationship": "is at",
+                "to": f"{_written(at)} ({country})" if at else country,
+                "sources": mine,
+            },
+            {
+                "from": event["label"],
+                "relationship": "is at",
+                "to": _written(event["where"]),
+                "sources": event["sources"],
+            },
+        ]
+    else:
+        path.append({"from": site["name"], "relationship": "is in", "to": country, "sources": mine})
+    if named is not None:
+        path.append(
+            {
+                "from": event["label"],
+                "relationship": named["relationship"],
+                "to": country,
+                "sources": named["sources"],
+            }
+        )
+    return {
+        "id": f"{site['id']}|{event['id']}",
+        "asset": {"id": site["id"], "name": site["name"], "version": ""},
+        "matched": _country_of(site),
+        "subject": {
+            k: event[k]
+            for k in (
+                "id",
+                "label",
+                "entity_type",
+                "number",
+                "known_on",
+                "known_as",
+                "action",
+                "url",
+            )
+        },
+        "level": "near_stated_point" if near else "in_named_country",
+        **_NO_VERSIONS,
+        "distance_km": far,
+        "country_named": named is not None,
+        "watch_km": WATCH_KM,
+        "worked_out": "the distance between the two points" if far is not None else "",
+        "path": path,
+        "status": site["statuses"].get(event["id"]),
+    }
+
+
+def _country_of(site: dict[str, Any]) -> dict[str, str]:
+    code = site["country"]
+    return {"id": f"object:iso3166:{code}", "label": countries.NAMES[code], "how": BY_IDENTIFIER}
+
+
+def _over(event: dict[str, Any], today: str) -> bool:
+    """Whether the event's source says it no longer matters: it does through the day it names."""
+    return bool(event["matters_until"]) and event["matters_until"] < today
+
+
+def _places(
+    sites: list[dict[str, Any]], corpus: Connection
+) -> tuple[list[dict[str, Any]], int, bool]:
+    """The findings of the places; how many more events would concern a place had their sources
+    not said that they no longer matter; and whether any catalogue states events by place."""
+    if not sites:
+        return [], 0, False
+    today = datetime.now(timezone.utc).date().isoformat()
+    by_country = exposure.bearing_on(corpus, {_country_of(s)["id"] for s in sites})
+    points = exposure.events_at_a_point(corpus)
+    found: list[dict[str, Any]] = []
+    over: set[str] = set()
+    for site in sites:
+        named = {hit["id"]: hit for hit in by_country.get(_country_of(site)["id"], [])}
+        # Each event once: as its source names the country, and else by its point alone.
+        events = {**{e["id"]: e for e in points}, **named}
+        for event in events.values():
+            finding = _of_place(site, event, named.get(event["id"]))
+            if finding is None:
+                continue
+            if _over(event, today):
+                over.add(event["id"])
+            else:
+                found.append(finding)
+    return found, len(over), bool(points) or exposure.states_countries(corpus)
+
+
 def findings(app: Connection, corpus: Connection) -> dict[str, Any]:
     """The inventory held against the catalogues: each asset with the entry it means, those that
     mean none and why, and the findings, the ones to look at first first."""
-    held = store.listed(app)
+    every = store.listed(app)
+    held = [a for a in every if a["kind"] == SOFTWARE]
+    sites = [a for a in every if a["kind"] == SITE]
     matched = _matches(held, corpus)
     bearing = exposure.bearing_on(corpus, {entry["id"] for entry in matched.values()})
     found: list[dict[str, Any]] = []
@@ -177,25 +334,38 @@ def findings(app: Connection, corpus: Connection) -> dict[str, Any]:
         for event in events
     ]
     reached.sort(key=lambda r: (r["known_on"] or "", r["label"], r["through"]), reverse=True)
+    of_places, over, watched = _places(sites, corpus)
+    found += of_places
+    found.sort(key=lambda f: f["distance_km"] if f["distance_km"] is not None else 10**6)
     found.sort(key=lambda f: f["subject"]["label"])
     found.sort(key=lambda f: f["subject"]["known_on"] or "", reverse=True)
     found.sort(key=lambda f: LEVELS.index(f["level"]))
     return {
         "assets": [
             {
-                **{k: asset[k] for k in ("id", "name", "version", "cpe", "note")},
+                **{k: asset[k] for k in _SHOWN},
                 "matched": (
-                    {k: matched[asset["id"]][k] for k in ("id", "label", "how")}
-                    if asset["id"] in matched
-                    else None
+                    _country_of(asset)
+                    if asset["kind"] == SITE
+                    else (
+                        {k: matched[asset["id"]][k] for k in ("id", "label", "how")}
+                        if asset["id"] in matched
+                        else None
+                    )
                 ),
-                "not_watched": None if asset["id"] in matched else _why_not(asset),
+                "not_watched": (
+                    (None if watched else _NO_PLACES)
+                    if asset["kind"] == SITE
+                    else (None if asset["id"] in matched else _why_not(asset))
+                ),
             }
-            for asset in held
+            for asset in every
         ],
         "findings": found,
         "open": sum((f["status"] or {}).get("status") in OPEN for f in found),
         "outside": outside,
         "reached_by": reached,
         "not_affected_by_version": len(outside),
+        # Events that would concern a place, had their sources not said they no longer matter.
+        "over": over,
     }

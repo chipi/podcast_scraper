@@ -394,6 +394,10 @@ def read_usgs(raw: bytes) -> Release:
             latest = max(latest, day)
             place = _text(row["place"])
             codes = named_in(place) or (["USA"] if place.endswith(_US_STATES) else [])
+            if "GEO" in codes and float(row["where"][0]) < 0:
+                # "Georgia" is a country and a state of the United States. The source's own
+                # point tells them apart: the country lies east of Greenwich.
+                codes = ["USA" if code == "GEO" else code for code in codes]
             props = {
                 "description": f"Magnitude {row['mag']}. "
                 + (f"Expected damage: {row['alert']}. " if row["alert"] else "")
@@ -462,6 +466,10 @@ def read_gdacs(raw: bytes) -> Release:
                 "ended_on": end if field(item, "iscurrent") == "false" else "",
                 "seen_until": end,
                 "number": field(item, "glide"),
+                # The point the feed gives for the event. For a drought or a storm it is one
+                # point of a wide area, and the feed's "box" is only that point with four
+                # degrees each way, so the box is not kept as an area.
+                "where": _gdacs_point(item),
                 "url": f"https://www.gdacs.org/report.aspx?eventid={number}"
                 f"&eventtype={field(item, 'eventtype')}",
             }
@@ -470,6 +478,28 @@ def read_gdacs(raw: bytes) -> Release:
             events.append((event, "event.hit", [_country(c) for c in codes]))
     rows_read.check()
     return _release(latest, events, skipped)
+
+
+def _nhc_point(row: Mapping[str, Any]) -> list[float]:
+    """Longitude and latitude of a storm, from the numbers its list gives; nothing without."""
+    lon, lat = row.get("longitudeNumeric"), row.get("latitudeNumeric")
+    if isinstance(lon, bool) or isinstance(lat, bool):
+        return []
+    if not isinstance(lon, (int, float)) or not isinstance(lat, (int, float)):
+        return []
+    return [float(lon), float(lat)] if -90 <= lat <= 90 and -180 <= lon <= 180 else []
+
+
+def _gdacs_point(item: str) -> list[float]:
+    """Longitude and latitude of an item, as maps write a point; nothing when it gives none."""
+    found = [
+        re.search(rf"<geo:{tag}>\s*(-?\d+(?:\.\d+)?)\s*</geo:{tag}>", item)
+        for tag in ("long", "lat")
+    ]
+    if not all(found):
+        return []
+    lon, lat = (float(m[1]) for m in found if m)
+    return [lon, lat] if -90 <= lat <= 90 and -180 <= lon <= 180 else []
 
 
 def _rfc_day(text: str) -> str:
@@ -498,6 +528,8 @@ def read_nhc(raw: bytes) -> Release:
                     f"{_text(row.get('latitude'))} {_text(row.get('longitude'))}.",
                     "known_on": day,
                     "url": _text((row.get("publicAdvisory") or {}).get("url")),
+                    # Where the storm was last seen: a point on its way, not the way.
+                    "where": _nhc_point(row),
                 }
                 label = f"Tropical storm {_text(row['name'])}, {day[:4]}"
                 event = Entity(str(row["id"]), "nhc", "event.disaster", label, _kept(props))
@@ -570,9 +602,12 @@ def read_bis(raw: bytes) -> Release:
 
 dataset_readers: Mapping[str, Reader] = {
     "fda-shortages": Reader(read=read_fda, gather=gather_fda),
-    "usgs-earthquakes": Reader(read=read_usgs, gather=gather_usgs),
-    "gdacs": Reader(read=read_gdacs),
-    "nhc-storms": Reader(read=read_nhc),
+    # 2: a place whose name holds a country's name is not taken for the country.
+    "usgs-earthquakes": Reader(read=read_usgs, gather=gather_usgs, version="2"),
+    # 2: an event keeps the point its item gives.
+    "gdacs": Reader(read=read_gdacs, version="2"),
+    # 2: a storm keeps the point it was last seen at.
+    "nhc-storms": Reader(read=read_nhc, version="2"),
     "us-export-rules": Reader(read=read_bis),
 }
 

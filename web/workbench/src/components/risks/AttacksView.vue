@@ -61,12 +61,32 @@ const LEVEL: Record<FindingLevel, string> = {
   version_unknown: 'no version recorded, so it may be affected',
   versions_not_stated: 'the source states no versions',
   check_by_hand: 'compare the version by hand',
+  near_stated_point: 'near the point its source gives',
+  in_named_country: 'in a country its source names',
 }
 const ANSWER: Record<string, string> = {
   affected: 'affected',
   under_investigation: 'looking into it',
   fixed: 'fixed',
   not_affected: 'not affected',
+}
+
+/** What an asset is watched as: a catalogue entry, or for a place its country. */
+function watchedAs(f: Finding): string {
+  if (f.country_named !== null) return `Watched by its country, ${f.matched.label}`
+  return `Watched as ${f.matched.label} (${f.matched.how === 'picked' ? 'picked' : 'by its identifier'})`
+}
+
+/** How a place stands to the event: what its source states, and what is worked out here. */
+function reach(f: Finding): string {
+  const far =
+    f.distance_km === null
+      ? ''
+      : `About ${f.distance_km} km from the point its source gives (${f.worked_out}, worked out here). `
+  const named = f.country_named
+    ? 'Its source names the country of the place.'
+    : 'Its source does not name the country of the place.'
+  return `${far}${named} No source says how far it reached.`
 }
 
 async function readInventory(): Promise<void> {
@@ -490,7 +510,7 @@ onMounted(() => {
             >
               <li v-for="f in concerned.findings" :key="f.id" class="px-3 py-2" :data-testid="`attack-asset-${f.asset.id}`">
                 <p>
-                  <strong class="text-surface-foreground">{{ f.asset.name }} {{ f.asset.version }}</strong>
+                  <strong class="text-surface-foreground">{{ `${f.asset.name} ${f.asset.version}`.trim() }}</strong>
                   <span class="text-muted"> · </span>{{ LEVEL[f.level]
                   }}<template v-if="f.subject.id !== attack.id"> ({{ f.subject.number || f.subject.label }})</template>
                 </p>
@@ -498,6 +518,9 @@ onMounted(() => {
                   {{ attack.label }} {{ concerned.via.get(f.subject.id)?.relationship }}
                   {{ f.subject.number || f.subject.label }} ({{ said(concerned.via.get(f.subject.id)?.sources ?? []) }}).
                   That it affects whoever has it is not stated.
+                </p>
+                <p v-if="f.country_named !== null" class="text-xs text-muted" data-testid="attack-asset-reach">
+                  {{ reach(f) }}
                 </p>
                 <p v-if="f.fixed_in.length" class="text-xs">
                   <span class="font-medium text-surface-foreground">{{
@@ -515,8 +538,7 @@ onMounted(() => {
                   The source states this under conditions that differ from range to range: My assets shows them.
                 </p>
                 <p class="text-xs text-muted">
-                  Watched as {{ f.matched.label }} ({{ f.matched.how === 'picked' ? 'picked' : 'by its identifier'
-                  }})<template v-if="f.status"> · your answer: {{ ANSWER[f.status.status] }}</template>
+                  {{ watchedAs(f) }}<template v-if="f.status"> · your answer: {{ ANSWER[f.status.status] }}</template>
                 </p>
               </li>
             </ul>

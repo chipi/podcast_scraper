@@ -25,7 +25,8 @@ import { findKnowledge, type KnowledgeFound } from '../../api/knowledgeApi'
 const held = ref<Findings | null>(null)
 const error = ref<string | null>(null)
 const busy = ref(false)
-const draft = ref({ name: '', version: '', cpe: '', note: '' })
+const BLANK = { kind: 'software' as 'software' | 'site', name: '', version: '', cpe: '', note: '', country: '', lat: '', lon: '' }
+const draft = ref({ ...BLANK })
 const file = ref<{ text: string; name: string; read: FileRead } | null>(null)
 /** The asset an entry is being picked for, with what the search found. */
 const picking = ref<{ asset: Asset; q: string; found: KnowledgeFound[] } | null>(null)
@@ -50,6 +51,16 @@ const LEVELS: { id: FindingLevel; title: string; hint: string }[] = [
     id: 'check_by_hand',
     title: 'Check by hand',
     hint: 'A version is written in a form that is not put in order by a guess. Compare it yourself.',
+  },
+  {
+    id: 'near_stated_point',
+    title: 'Near the point a source gives',
+    hint: 'The source of the event gives a point, and your place is near it. No source says how far the event reached.',
+  },
+  {
+    id: 'in_named_country',
+    title: 'In a country a source names',
+    hint: 'The source of the event names the country of your place. It does not say which part of it.',
   },
 ]
 const STATUSES: { id: FindingStatus; label: string }[] = [
@@ -142,15 +153,38 @@ async function change(what: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
+/** A place as it is shown: its country, with its coordinates when it has them. */
+function where(a: Asset): string {
+  const country = a.matched?.label || a.country
+  return a.lat === null || a.lon === null ? country : `${country} (${a.lat.toFixed(4)}, ${a.lon.toFixed(4)})`
+}
+
+/** What a finding of a place rests on, the stated and the worked out kept apart. */
+function reach(f: Finding): string {
+  const named = f.country_named ? 'Its source names the country of your place.' : 'Its source does not name the country of your place.'
+  if (f.distance_km === null) return named
+  return `About ${f.distance_km} km from the point its source gives (${f.worked_out}, worked out here). ${named}`
+}
+
 async function add(): Promise<void> {
-  const asset = { ...draft.value }
+  const d = draft.value
+  const number = (text: string) => (text.trim() === '' ? null : Number(text))
+  if (d.kind === 'site' && [d.lat, d.lon].some((text) => text.trim() !== '' && !Number.isFinite(Number(text)))) {
+    // Sent as they are they would arrive as nothing, and the place be recorded without them.
+    error.value = 'A latitude and a longitude are numbers, such as 52.52 and 13.405.'
+    return
+  }
+  const asset =
+    d.kind === 'site'
+      ? { kind: d.kind, name: d.name, note: d.note, country: d.country, lat: number(d.lat), lon: number(d.lon) }
+      : { kind: d.kind, name: d.name, version: d.version, cpe: d.cpe, note: d.note }
   let added = false
   await change(async () => {
     await addAsset(asset)
     added = true
   })
   // Added, even when reading the inventory again failed: a second press must not add it twice.
-  if (added) draft.value = { name: '', version: '', cpe: '', note: '' }
+  if (added) draft.value = { ...BLANK, kind: d.kind }
 }
 
 async function chosen(event: Event): Promise<void> {
@@ -214,18 +248,57 @@ onMounted(() => void load())
     <div class="flex w-96 shrink-0 flex-col gap-3 overflow-y-auto">
       <h2 class="font-semibold text-surface-foreground">My assets</h2>
       <p class="text-xs text-muted">
-        What you run. It stays in this installation. An asset is watched when it carries a product identifier that
+        What you run, and the places that are yours. It stays in this installation. An asset is watched when it carries a product identifier that
         a loaded catalogue lists, or when you pick the catalogue entry it means.
       </p>
       <form class="flex flex-col gap-1" data-testid="asset-form" @submit.prevent="add()">
+        <div class="flex gap-3 text-xs" role="radiogroup" aria-label="Kind of asset">
+          <label class="flex items-center gap-1">
+            <input v-model="draft.kind" type="radio" value="software" data-testid="asset-kind-software">
+            Software
+          </label>
+          <label class="flex items-center gap-1">
+            <input v-model="draft.kind" type="radio" value="site" data-testid="asset-kind-site">
+            Place
+          </label>
+        </div>
         <input
           v-model="draft.name"
           class="h-7 rounded border border-border bg-surface px-2"
-          placeholder="Name, such as Apache ActiveMQ"
+          :placeholder="draft.kind === 'site' ? 'Name, such as Home or Plant in Van' : 'Name, such as Apache ActiveMQ'"
           aria-label="Asset name"
           data-testid="asset-name"
         >
-        <div class="flex gap-1">
+        <div v-if="draft.kind === 'site'" class="flex gap-1">
+          <input
+            v-model="draft.country"
+            class="h-7 min-w-0 flex-1 rounded border border-border bg-surface px-2"
+            placeholder="Country"
+            aria-label="Country"
+            data-testid="asset-country"
+          >
+          <input
+            v-model="draft.lat"
+            class="h-7 w-24 rounded border border-border bg-surface px-2"
+            placeholder="Latitude"
+            aria-label="Latitude, if you have it"
+            inputmode="decimal"
+            data-testid="asset-lat"
+          >
+          <input
+            v-model="draft.lon"
+            class="h-7 w-24 rounded border border-border bg-surface px-2"
+            placeholder="Longitude"
+            aria-label="Longitude, if you have it"
+            inputmode="decimal"
+            data-testid="asset-lon"
+          >
+        </div>
+        <p v-if="draft.kind === 'site'" class="text-xs text-muted">
+          Nothing looks an address up: what you record stays here. With coordinates, an event near the place is
+          found whatever country its source names.
+        </p>
+        <div v-else class="flex gap-1">
           <input
             v-model="draft.version"
             class="h-7 w-28 rounded border border-border bg-surface px-2"
@@ -281,7 +354,8 @@ onMounted(() => void load())
           :data-testid="`asset-${a.id}`"
         >
           <p>
-            <span class="font-medium text-surface-foreground">{{ a.name }}</span> {{ a.version }}
+            <span class="font-medium text-surface-foreground">{{ a.name }}</span>
+            {{ a.kind === 'site' ? `· ${where(a)}` : a.version }}
             <button
               type="button"
               class="float-right text-xs text-muted underline"
@@ -292,7 +366,13 @@ onMounted(() => void load())
               remove
             </button>
           </p>
-          <p v-if="a.matched" class="text-xs text-muted">
+          <p v-if="a.kind === 'site'" class="text-xs text-muted" :data-testid="`asset-place-${a.id}`">
+            <template v-if="a.not_watched">Not watched: {{ a.not_watched }}.</template>
+            <template v-else>
+              Watched by its country{{ a.lat === null ? '' : ' and by where it is' }}.
+            </template>
+          </p>
+          <p v-else-if="a.matched" class="text-xs text-muted">
             Watched as {{ a.matched.label }}
             ({{ a.matched.how === 'picked' ? 'picked' : 'by its identifier' }})
             <button
@@ -349,6 +429,10 @@ onMounted(() => void load())
           {{ held.not_affected_by_version }} known vulnerabilities of your products do not reach your versions.
         </template>
       </p>
+      <p v-if="held?.over" class="text-xs text-muted" data-testid="findings-over">
+        {{ held.over }} more {{ held.over === 1 ? 'event' : 'events' }} in the countries of your places, or near
+        them, no longer {{ held.over === 1 ? 'matters' : 'matter' }} by what their sources say.
+      </p>
       <p v-if="held && !held.findings.length" class="mt-2 text-muted" data-testid="findings-none">
         No catalogue that is loaded states anything of the assets that are watched. That says nothing of the ones
         that are not.
@@ -359,7 +443,7 @@ onMounted(() => void load())
         <ul class="mt-1 divide-y divide-border rounded border border-border bg-surface">
           <li v-for="f in g.rows" :key="f.id" class="px-3 py-2" :data-testid="`finding-${f.id}`">
             <p>
-              <strong class="text-surface-foreground">{{ f.asset.name }} {{ f.asset.version }}</strong>
+              <strong class="text-surface-foreground">{{ `${f.asset.name} ${f.asset.version}`.trim() }}</strong>
               <span class="text-muted"> · </span>
               <a
                 v-if="f.subject.url"
@@ -370,12 +454,13 @@ onMounted(() => void load())
                 >{{ f.subject.number || f.subject.label }}</a
               >
               <template v-else>{{ f.subject.number || f.subject.label }}</template>
-              <span class="text-muted"> {{ f.subject.label }}</span>
+              <span v-if="f.subject.number" class="text-muted"> {{ f.subject.label }}</span>
             </p>
+            <p v-if="f.country_named !== null" class="text-xs" data-testid="finding-reach">{{ reach(f) }}</p>
             <p class="text-xs text-muted">
-              <template v-if="f.subject.known_on">{{ f.subject.known_as }} {{ f.subject.known_on }} · </template>
+              <template v-if="f.subject.known_on">{{ f.subject.known_as }} {{ f.subject.known_on }}</template>
               <template v-if="f.stated_versions.length">
-                stated as affected: {{ f.stated_versions.map(range).join('; ')
+                <template v-if="f.subject.known_on"> · </template>stated as affected: {{ f.stated_versions.map(range).join('; ')
                 }}<template v-if="f.more_versions"> and {{ f.more_versions }} more</template>
               </template>
             </p>

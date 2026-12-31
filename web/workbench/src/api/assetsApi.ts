@@ -16,15 +16,28 @@ export interface AssetMatched {
 /** An asset with the catalogue entry it means, or why it is not watched. */
 export interface Asset {
   id: number
+  /** Software that is run, or a place of one's own (a "site"). */
+  kind: 'software' | 'site'
   name: string
   version: string
   cpe: string
   note: string
+  /** Of a place: its country's ISO 3166 code, and where it is when the person gave that. */
+  country: string
+  lat: number | null
+  lon: number | null
   matched: AssetMatched | null
   not_watched: string | null
 }
 
-export type FindingLevel = 'affected_by_version' | 'version_unknown' | 'versions_not_stated' | 'check_by_hand'
+export type FindingLevel =
+  | 'affected_by_version'
+  | 'version_unknown'
+  | 'versions_not_stated'
+  | 'check_by_hand'
+  /** Of a place: an event whose source gives a point near it, or names its country and no more. */
+  | 'near_stated_point'
+  | 'in_named_country'
 export type FindingStatus = 'affected' | 'not_affected' | 'fixed' | 'under_investigation'
 
 /** Something a catalogue states that concerns an asset, with the path between them. */
@@ -60,6 +73,15 @@ export interface Finding {
   conditions_vary: boolean
   /** The source states more ranges than are kept: what was cut may hold the version. */
   truncated: boolean
+  /**
+   * Of a place: the kilometres to the point the event's source gives (worked out here, not
+   * stated), whether the source names the place's country, and within how many kilometres a
+   * point counts as near.
+   */
+  distance_km: number | null
+  country_named: boolean | null
+  watch_km: number | null
+  worked_out: string
   path: { from: string; relationship: string; to: string; sources: AssetStated[] }[]
   status: { status: FindingStatus; justification: string; by: string; at: string } | null
 }
@@ -85,6 +107,8 @@ export interface Findings {
     sources: AssetStated[]
   }[]
   not_affected_by_version: number
+  /** Findings there would be of events that their sources say no longer matter. */
+  over: number
 }
 
 export interface FileRead {
@@ -121,7 +145,16 @@ export async function fetchFindings() {
   return answer<Findings>(await fetchWithTimeout('/api/assets/findings'))
 }
 
-export async function addAsset(asset: { name: string; version: string; cpe: string; note: string }) {
+export async function addAsset(asset: {
+  kind?: 'software' | 'site'
+  name: string
+  version?: string
+  cpe?: string
+  note?: string
+  country?: string
+  lat?: number | null
+  lon?: number | null
+}) {
   return answer<{ id: number }>(await send('POST', '/api/assets', asset))
 }
 

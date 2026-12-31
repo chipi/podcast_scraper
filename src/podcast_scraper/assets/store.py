@@ -15,8 +15,16 @@ from typing import Any, Mapping, Optional, Sequence
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.engine import Connection
 
-from podcast_scraper import cpe_names
-from podcast_scraper.assets.tables import assets, BY_IDENTIFIER, PICKED, statuses, STATUSES
+from podcast_scraper import countries, cpe_names
+from podcast_scraper.assets.tables import (
+    assets,
+    BY_IDENTIFIER,
+    PICKED,
+    SITE,
+    SOFTWARE,
+    statuses,
+    STATUSES,
+)
 
 #: The most assets one file may bring, and the most one inventory holds.
 MAX_FILE_ROWS = 5000
@@ -57,18 +65,71 @@ def _version(typed: str, cpe: str) -> str:
     return version if update.lower() in version.lower() else f"{version} {update}".strip()
 
 
-def _clean(row: Mapping[str, Any]) -> dict[str, str]:
-    """One asset as it is stored: a name, and what there is of a version and an identifier. A
-    version that only the identifier carries is taken from it."""
+def kind_of(written: object) -> str:
+    """The kind of asset a row says it is: software when it says nothing."""
+    said = str(written or "").strip().lower()
+    if said in ("", SOFTWARE):
+        return SOFTWARE
+    if said in (SITE, "place"):
+        return SITE
+    raise Refused(f"an asset is {SOFTWARE!r} or a place, not {said!r}")
+
+
+def _country(written: object) -> str:
+    """The ISO 3166 code of the country a place is in, by its code or its name as a whole: a text
+    that only holds a country's name ("Mexico City", "South Georgia") is not taken for it."""
+    said = " ".join(str(written or "").split())
+    if not said:
+        raise Refused("a place has a country")
+    code = countries.code_of(said)
+    if code is None:
+        raise Refused(f"{said!r} is not a country, by its name or its three-letter code")
+    return code
+
+
+def _point(row: Mapping[str, Any]) -> tuple[Optional[float], Optional[float]]:
+    """Where a place is, when the person gave both numbers; nothing when they gave neither."""
+    given = [row.get(k) for k in ("lat", "lon")]
+    blank = [v is None or str(v).strip() == "" for v in given]
+    if all(blank):
+        return None, None
+    if any(blank):
+        raise Refused("a place has both a latitude and a longitude, or neither")
+    try:
+        lat, lon = (float(str(v).strip()) for v in given)
+    except ValueError as exc:
+        raise Refused("a latitude and a longitude are numbers") from exc
+    if not -90 <= lat <= 90:
+        raise Refused("a latitude is between -90 and 90")
+    if not -180 <= lon <= 180:
+        raise Refused("a longitude is between -180 and 180")
+    return lat, lon
+
+
+def _clean(row: Mapping[str, Any]) -> dict[str, Any]:
+    """One asset as it is stored. Software: a name, and what there is of a version and an
+    identifier (a version that only the identifier carries is taken from it). A place: a name,
+    its country, and its coordinates when it has them."""
+    kind = kind_of(row.get("kind"))
     name = " ".join(str(row.get("name") or "").split())[:MAX_TEXT]
-    cpe = str(row.get("cpe") or "").strip()[:MAX_TEXT]
     if not name:
         raise Refused("an asset has a name")
+    note = " ".join(str(row.get("note") or "").split())[:MAX_TEXT]
+    plain = {"version": "", "cpe": "", "country": "", "lat": None, "lon": None}
+    if kind == SITE:
+        lat, lon = _point(row)
+        where = {"country": _country(row.get("country")), "lat": lat, "lon": lon}
+        return {"kind": kind, "name": name, "note": note, **plain, **where}
+    if any(
+        str(row.get(k) if row.get(k) is not None else "").strip() for k in ("country", "lat", "lon")
+    ):
+        # Dropped in silence, the place would not be watched by where it is.
+        raise Refused(f"{name!r} gives a country or a point: say that it is a place (kind: place)")
+    cpe = str(row.get("cpe") or "").strip()[:MAX_TEXT]
     if cpe and not product_identifier(cpe):
         raise Refused(f"{cpe!r} is not a product identifier (cpe:2.3:a:vendor:product)")
     version = _version(str(row.get("version") or "").strip(), cpe)[:MAX_TEXT]
-    note = " ".join(str(row.get("note") or "").split())[:MAX_TEXT]
-    return {"name": name, "version": version, "cpe": cpe, "note": note}
+    return {"kind": kind, "name": name, "note": note, **plain, "version": version, "cpe": cpe}
 
 
 def listed(conn: Connection) -> list[dict[str, Any]]:
@@ -90,6 +151,9 @@ def listed(conn: Connection) -> list[dict[str, Any]]:
             "version": r.version,
             "cpe": r.cpe,
             "note": r.note,
+            "country": r.country,
+            "lat": r.lat,
+            "lon": r.lon,
             "matched_id": r.matched_id,
             "matched_how": r.matched_how,
             "matched_by": r.matched_by,
@@ -108,22 +172,20 @@ def _alone(conn: Connection) -> None:
     conn.execute(select(func.pg_advisory_xact_lock(func.hashtext("assets.inventory"))))
 
 
-def _key(row: Mapping[str, Any]) -> tuple[str, str, str, str]:
-    """What makes two assets the same one: name, version, identifier and note. The note tells
-    two of the same software apart (two hosts, two groups of a file)."""
-    return (
-        str(row["name"]).lower(),
-        str(row["version"]),
-        str(row["cpe"]).lower(),
-        str(row["note"]),
-    )
+_SAME = ("kind", "version", "note", "country", "lat", "lon")
+#: Other names a table may give its columns.
+_COLUMNS = {"latitude": "lat", "longitude": "lon", "type": "kind"}
 
 
-def _held(conn: Connection) -> set[tuple[str, str, str, str]]:
-    rows = conn.execute(select(assets.c.name, assets.c.version, assets.c.cpe, assets.c.note))
-    return {
-        _key({"name": r.name, "version": r.version, "cpe": r.cpe, "note": r.note}) for r in rows
-    }
+def _key(row: Mapping[str, Any]) -> tuple[Any, ...]:
+    """What makes two assets the same one: all a person gives of it. The note tells two of the
+    same software apart (two hosts, two groups of a file)."""
+    return (str(row["name"]).lower(), str(row["cpe"]).lower(), *(row[k] for k in _SAME))
+
+
+def _held(conn: Connection) -> set[tuple[Any, ...]]:
+    rows = conn.execute(select(assets)).mappings()
+    return {_key(dict(row)) for row in rows}
 
 
 def add(conn: Connection, row: Mapping[str, Any], *, by: str) -> int:
@@ -218,7 +280,8 @@ def answer(
 
 def read_file(text: str) -> list[dict[str, str]]:
     """The assets of a file: a CycloneDX document (its components: name, version, cpe), or a
-    table with a header row that names at least ``name`` (and ``version``, ``cpe``, ``note``)."""
+    table with a header row that names at least ``name`` (and ``version``, ``cpe``, ``note``;
+    for a place ``kind`` with "place" in it, ``country``, ``lat``, ``lon``)."""
     body = text.lstrip("\ufeff").strip()
     if not body:
         raise Refused("the file is empty")
@@ -238,9 +301,15 @@ def read_file(text: str) -> list[dict[str, str]]:
             raise Refused("the table's first row names its columns, and one of them is 'name'")
         out = []
         for row in table:
-            one = {str(k or "").strip().lower(): str(v or "").strip() for k, v in row.items()}
+            one = {
+                _COLUMNS.get(key, key): str(v or "").strip()
+                for key, v in ((str(k or "").strip().lower(), v) for k, v in row.items())
+            }
             if one.get("name"):
-                out.append({k: one.get(k, "") for k in ("name", "version", "cpe", "note")})
+                given = ("name", "version", "cpe", "note", "country", "lat", "lon")
+                out.append({"kind": kind_of(one.get("kind")), **{k: one.get(k, "") for k in given}})
+                # Refused here, as a whole file, and not row by row when it is added.
+                _clean(out[-1])
     except csv.Error as exc:
         raise Refused(f"the table cannot be read: {exc}") from exc
     return out
@@ -253,6 +322,7 @@ def _components(parts: list[Any], depth: int = 0) -> Iterator[dict[str, str]]:
             continue
         if c.get("name"):
             yield {
+                "kind": SOFTWARE,
                 "name": str(c.get("name") or ""),
                 "version": str(c.get("version") or ""),
                 "cpe": str(c.get("cpe") or ""),
