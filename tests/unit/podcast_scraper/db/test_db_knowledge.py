@@ -46,7 +46,15 @@ from tests.unit.podcast_scraper.db.test_db_graph import Corpus
 pytestmark = pytest.mark.unit
 
 SPEC = DatasetSpec(
-    "test", "catalogue", "Catalogue", "https://x.test/c", "https://x.test", "L", "", "C"
+    "test",
+    "catalogue",
+    "Catalogue",
+    "https://x.test/c",
+    "https://x.test",
+    "L",
+    "",
+    "C",
+    authority="curator",
 )
 OTHER = replace(SPEC, dataset_id="other", title="Other")
 TYPES = registry()
@@ -1025,3 +1033,39 @@ def test_a_thing_is_found_by_its_public_number_only_while_its_dataset_is_shown(
     assert knowledge.numbered(conn, "cve", "lab.test/a") is None
     _load(conn, _release([_thing("s", identifiers=(("url", "lab.test/b"),))]), allow_loss=True)
     assert knowledge.numbered(conn, "url", "lab.test/a") is None
+
+
+def test_a_source_asserts_only_what_it_has_authority_for(conn: Connection) -> None:
+    """Entities need none: that something exists is no assertion about the world."""
+    stated = _release([A, B, C], [_uses("a", "b"), _uses("b", "c")])
+    none = replace(SPEC, dataset_id="talk", authority="")
+    done = _load(conn, stated, spec=none)
+    assert done.entities["held"] == 3 and done.relationships["held"] == 0
+    assert done.skipped == {store.NO_AUTHORITY: 2}
+    replaced = Relationship(key="a>c", type="replaced_by", from_key="a", to_key="c")
+    narrow = replace(SPEC, dataset_id="narrow", asserts=frozenset({"replaced_by"}))
+    done = _load(conn, _release([A, B, C], [_uses("a", "b"), replaced]), spec=narrow)
+    assert done.relationships["held"] == 1 and done.skipped == {store.NOT_ITS_TO_ASSERT: 1}
+    assert _load(conn, stated).relationships["held"] == 2
+
+
+def test_a_release_says_which_mapping_read_it_and_under_which_ontology(conn: Connection) -> None:
+    fetched = store.Fetched(b"x", SPEC.url, datetime(2026, 2, 1, tzinfo=timezone.utc), "7")
+    store.load_release(conn, SPEC, _release([A]), fetched, TYPES)
+    _show(conn)
+    (listed,) = knowledge.dataset_list(conn)
+    assert listed["release"]["mapping_version"] == "7"
+    assert listed["release"]["ontology_version"] == TYPES.version
+    assert TYPES.version.startswith("core/") and "security/" in TYPES.version
+
+
+def test_the_same_key_under_another_scheme_is_another_entity(conn: Connection) -> None:
+    """A reader that changes how it names an entity states another one: the old is closed."""
+    _load(conn, _release([A, B]))
+    moved = replace(A, scheme="other")
+    done = _load(conn, _release([moved, B], day=2), raw="again")
+    assert done.entities == {"held": 2, "added": 0, "changed": 1, "gone": 0}
+    rt = dataset_entities
+    now = select(entities.c.natural_id).join(rt, rt.c.entity_id == entities.c.entity_id)
+    now = now.where(rt.c.external_key == "a", rt.c.until_ordinal.is_(None))
+    assert list(conn.execute(now).scalars()) == ["object:other:a"]

@@ -217,7 +217,7 @@ def refresh(
         try:
             raw = fetched(reader, spec, fetching)
             release = dated(reader.read(raw), spec)
-            file = store.Fetched(raw, spec.url, datetime.now(timezone.utc))
+            file = store.Fetched(raw, spec.url, datetime.now(timezone.utc), reader.version)
             with engine.begin() as conn:
                 done = store.load_release(conn, spec, release, file, types)
                 basis = agreed or ("agreed where the source is listed" if spec.show else "")

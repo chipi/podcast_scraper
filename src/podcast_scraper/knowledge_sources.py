@@ -76,6 +76,13 @@ class Source(BaseModel):
     #: The dataset's own name, when it is not the row's.
     dataset_id: str = ""
     terms: Optional[Terms] = None
+    #: The ground on which it may assert relationships; without one it asserts none.
+    authority: Literal["", "curator", "self_report", "own_records", "attestation"] = ""
+    #: The relationship types it may assert; left out: all that its reader can state.
+    asserts: Optional[list[str]] = None
+    #: What it covers and what it is known to leave out, for the vertical's inventory.
+    covers: str = Field(default="", max_length=400)
+    lacks: str = Field(default="", max_length=400)
     refresh: bool = True
     #: ``keeps``: the file holds only the latest, and what drops out of it stays, for ``keep_days``
     #: when given. ``matters_days``: how long after its last sign an event is still shown first.
@@ -132,6 +139,8 @@ class Source(BaseModel):
             headers={k: _filled(self.name, v) for k, v in self.headers.items()},
             show=self.show,
             terms_note=self.terms_note,
+            authority=self.authority,
+            asserts=None if self.asserts is None else frozenset(self.asserts),
         )
 
 
@@ -192,8 +201,20 @@ def datasets(readers: dict[str, Reader]) -> dict[str, tuple[Reader, DatasetSpec]
                 f"source {source.name!r}: no reader {source.reader!r}; there are "
                 f"{', '.join(sorted(readers))}"
             )
+        unknown = sorted(set(source.asserts or ()) - set(_relationship_types()))
+        if unknown:
+            raise SourceError(
+                f"source {source.name!r} may assert only declared relationship types, not "
+                f"{', '.join(unknown)}"
+            )
         out[source.name] = (reader, source.spec())
     return out
+
+
+def _relationship_types() -> set[str]:
+    from podcast_scraper.knowledge_types import registry
+
+    return set(registry().relationship_types)
 
 
 def describe(sources: Optional[list[Source]] = None) -> list[dict[str, Any]]:

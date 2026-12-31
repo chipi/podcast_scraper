@@ -140,6 +140,12 @@ class DatasetSpec:
     headers: Mapping[str, str] = field(default_factory=dict, repr=False, compare=False)
     #: Whoever wrote the source down agreed that it is shown.
     show: bool = False
+    #: The ground on which it may assert relationships (the ontology design, "Authority"):
+    #: ``curator``, ``self_report``, ``own_records`` or ``attestation``. Empty: it has none, and no
+    #: relationship of it is stored.
+    authority: str = ""
+    #: The relationship types it may assert; None: every one its reader's mapping can state.
+    asserts: Optional[frozenset[str]] = None
     #: What whoever runs the platform should know of its terms, as somebody read them; empty when
     #: there is nothing to note. It holds nothing back: how the data is used is theirs to decide.
     terms_note: str = ""
@@ -151,6 +157,10 @@ class Reader:
 
     read: Callable[[bytes], Release]
     datasets: Mapping[str, DatasetSpec] = field(default_factory=dict)
+    #: The version of this mapping. It is stored with every release, so that a change of the
+    #: mapping is not taken for a change by the publisher: raise it when the reader states other
+    #: entities or relationships of the same file.
+    version: str = "1"
     #: For a source that is not one file: fetches its parts and returns them as one.
     gather: Optional[Callable[[Callable[..., bytes], DatasetSpec], bytes]] = None
     #: The datasets a publisher has put out by now, for one that gives each report its own file.

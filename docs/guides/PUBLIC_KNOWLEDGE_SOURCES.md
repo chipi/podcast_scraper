@@ -68,6 +68,12 @@ A worker whose schedule does not name the job does not have it. What a run does:
   loaded. A thing too large to store loses its longest texts until it fits, counted too. A file of which most rows
   cannot be read is refused.
 - A key in `headers` is sent to the source's own host only.
+- A source asserts relationships only on a stated ground: `authority: curator` for a catalogue that a publisher
+  stands for, `own_records` for a list of your own. Without one its entities are loaded and its relationships are
+  left out and counted. `asserts` narrows it to the relationship types named; left out, it may assert all that its
+  reader can state. `covers` and `lacks` say what it holds and what it is known to leave out.
+- Every release records the version of the mapping that read it and of the ontology it was read under, so a change of
+  either is not taken for a change by the publisher.
 - A load that went wrong is taken back with `podcast_scraper knowledge undo <name>`, the first one too.
 
 ## Read the reports themselves

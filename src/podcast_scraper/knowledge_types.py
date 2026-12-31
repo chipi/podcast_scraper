@@ -80,6 +80,10 @@ CORE_RELATIONSHIPS: Mapping[str, Optional[tuple[frozenset[str], frozenset[str]]]
 }
 
 
+#: The version of the core above. A vertical's module states its own as ``version``.
+CORE_VERSION = "1"
+
+
 class TypeRegistryError(ValueError):
     """A declaration that is incomplete, clashes with another or names something unknown."""
 
@@ -168,6 +172,8 @@ class Registry:
 
     entity_types: Mapping[str, EntityType]
     relationship_types: Mapping[str, RelationshipType]
+    #: The core's version and each module's, as one text: stored with every release.
+    version: str = ""
 
     def accepts(self, link: str, from_kind: str, to_kind: str) -> bool:
         """Whether link type ``link`` may run between things of these kinds."""
@@ -383,7 +389,9 @@ def build(extensions: Iterable[Any]) -> Registry:
             if link.name in links:
                 raise TypeRegistryError(f"link type {link.name!r} is declared twice")
             links[link.name] = link
-    return Registry(things, links)
+    versions = [f"core/{CORE_VERSION}"]
+    versions += sorted(f"{e.name}/{getattr(e, 'version', '0')}" for e in extensions)
+    return Registry(things, links, " ".join(versions))
 
 
 #: The vocabularies this package ships beside its own types: modules with ``name``,

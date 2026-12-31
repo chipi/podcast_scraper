@@ -2340,6 +2340,10 @@ dataset_releases = Table(
     Column("sha256", Text, nullable=False),
     Column("size_bytes", BigInteger, nullable=False),
     Column("state", Text, nullable=False),
+    # Which mapping read the file and under which ontology: a change of either is not a change by
+    # the publisher.
+    Column("mapping_version", Text, nullable=False, server_default=text("''")),
+    Column("ontology_version", Text, nullable=False, server_default=text("''")),
     Column("counts", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     PrimaryKeyConstraint("dataset_pk", "ordinal", name="dataset_releases_pkey"),
     ForeignKeyConstraint(

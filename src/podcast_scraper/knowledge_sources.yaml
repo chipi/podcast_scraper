@@ -6,6 +6,10 @@
 # In order: a source whose links lead to another's things comes after it.
 sources:
   - name: attack-enterprise
+    authority: curator
+    asserts: [kind_of, replaced_by, security.attributed_to, security.based_on, security.covers, security.detects, security.indicates, security.located_at, security.mitigates, security.part_of, security.related_to, security.serves, security.targets, security.uses]
+    covers: "Groups, campaigns, software, techniques, mitigations and detections for attacks on enterprise systems."
+    lacks: "Which product a campaign went through; who was attacked; vulnerabilities."
     reader: stix
     provider: mitre
     title: MITRE ATT&CK for enterprise
@@ -23,6 +27,10 @@ sources:
       train: "unclear"
     about: Groups, campaigns, malware, techniques and measures, for attacks on companies.
   - name: attack-ics
+    authority: curator
+    asserts: [kind_of, replaced_by, security.attributed_to, security.based_on, security.covers, security.detects, security.indicates, security.located_at, security.mitigates, security.part_of, security.related_to, security.serves, security.targets, security.uses]
+    covers: "The same for industrial control systems, with the classes of equipment a technique targets."
+    lacks: "Which product a campaign went through; who was attacked."
     reader: stix
     provider: mitre
     title: MITRE ATT&CK for industrial systems
@@ -40,6 +48,10 @@ sources:
       train: "unclear"
     about: The same for plants and power grids.
   - name: attack-mobile
+    authority: curator
+    asserts: [kind_of, replaced_by, security.attributed_to, security.based_on, security.covers, security.detects, security.indicates, security.located_at, security.mitigates, security.part_of, security.related_to, security.serves, security.targets, security.uses]
+    covers: "The same for phones and tablets."
+    lacks: "Which product a campaign went through; who was attacked."
     reader: stix
     provider: mitre
     title: MITRE ATT&CK for mobile
@@ -57,6 +69,10 @@ sources:
       train: "unclear"
     about: The same for phones.
   - name: atlas
+    authority: curator
+    asserts: [kind_of, replaced_by, security.attributed_to, security.based_on, security.covers, security.detects, security.indicates, security.located_at, security.mitigates, security.part_of, security.related_to, security.serves, security.targets, security.uses]
+    covers: "Techniques, case studies and mitigations for attacks on AI systems."
+    lacks: "Groups; products."
     reader: stix
     provider: mitre
     title: MITRE ATLAS, threats to AI systems
@@ -74,6 +90,10 @@ sources:
       train: "unclear"
     about: Attacks on AI systems.
   - name: capec
+    authority: curator
+    asserts: [kind_of, replaced_by, security.attributed_to, security.based_on, security.covers, security.detects, security.indicates, security.located_at, security.mitigates, security.part_of, security.related_to, security.serves, security.targets, security.uses]
+    covers: "Patterns of attack on software, with what works against each."
+    lacks: "Who uses them; products."
     reader: stix
     provider: mitre
     title: MITRE CAPEC, ways to attack software
@@ -91,6 +111,10 @@ sources:
       train: "unclear"
     about: Patterns of attack on software. Last released in January 2023.
   - name: cisa-kev
+    authority: curator
+    asserts: [security.weakness_in]
+    covers: "Vulnerabilities known to be exploited, each with the vendor and product words of its entry and the day it was listed."
+    lacks: "Affected versions; a publisher's product identifier; who exploited it."
     reader: cisa-kev
     provider: cisa
     dataset_id: kev
@@ -109,6 +133,10 @@ sources:
       train: "yes"
     about: Weaknesses that are being used in attacks, each with its product. The way in to who is at risk.
   - name: cisa-advisories
+    authority: curator
+    asserts: [kind_of, replaced_by, security.attributed_to, security.based_on, security.covers, security.detects, security.indicates, security.located_at, security.mitigates, security.part_of, security.related_to, security.serves, security.targets, security.uses]
+    covers: "CISA's advisories that come with a STIX file: the actors, software, techniques and indicators each reports."
+    lacks: "Advisories without a STIX file; products."
     reader: cisa-advisories
     provider: cisa
     dataset_id: advisories
@@ -127,6 +155,10 @@ sources:
       train: "unclear"
     about: Reports on single attacks. Each advisory with a STIX file becomes a dataset of its own.
   - name: cisa-aa23-353a
+    authority: curator
+    asserts: [kind_of, replaced_by, security.attributed_to, security.based_on, security.covers, security.detects, security.indicates, security.located_at, security.mitigates, security.part_of, security.related_to, security.serves, security.targets, security.uses]
+    covers: "One advisory, kept as the example of an older one."
+    lacks: "Everything but that advisory."
     reader: stix
     provider: cisa
     dataset_id: aa23-353a
@@ -145,6 +177,10 @@ sources:
       train: "unclear"
     about: An older advisory that CISA's list, which holds the newest only, no longer names.
   - name: cisa-ics
+    authority: curator
+    asserts: [security.weakness_in]
+    covers: "The newest 150 advisories on industrial and medical equipment: each vulnerability with its products."
+    lacks: "Older advisories; affected versions; whether a vulnerability is exploited."
     reader: cisa-ics
     provider: cisa
     dataset_id: ics-advisories
@@ -164,6 +200,10 @@ sources:
     matters_days: 365
     about: Weaknesses in the equipment of plants, grids and hospitals, with how likely each is to be attacked (EPSS).
   - name: misp-actors
+    authority: curator
+    asserts: [security.related_to]
+    covers: "Threat actors with their other names, the country they are said to be from and their suspected victims."
+    lacks: "What an actor uses; campaigns."
     reader: misp-actors
     provider: misp
     dataset_id: threat-actors
@@ -181,6 +221,10 @@ sources:
       commercial: "yes"
     about: Many more groups than ATT&CK has, and the many names each goes by.
   - name: attack-flow
+    authority: curator
+    asserts: [security.uses]
+    covers: "Attacks taken apart step by step, each step tied to a technique."
+    lacks: "Which product each went through, as a relationship; who did it."
     reader: attack-flow
     provider: ctid
     dataset_id: attack-flows
@@ -198,6 +242,10 @@ sources:
       commercial: "yes"
     about: Some 40 known attacks, each with the techniques it used, in the words of analysts.
   - name: malpedia
+    authority: curator
+    asserts: [security.covers, security.uses]
+    covers: "Malware families, the actors said to use them, and the reports on either."
+    lacks: "Techniques; versions; what a report says beyond its title."
     reader: malpedia
     provider: malpedia
     dataset_id: library
@@ -215,6 +263,10 @@ sources:
       commercial: "no"
     about: Malware families, the groups that use them, and the reports on both. Not for commercial use.
   - name: orkl
+    authority: curator
+    asserts: [security.covers]
+    covers: "Threat reports with the actors that their titles name."
+    lacks: "What a report covers beyond what its title names; the library ties reports to actors by text only."
     reader: orkl
     provider: orkl
     dataset_id: reports
@@ -232,6 +284,10 @@ sources:
     keeps: true
     about: The threat reports of the last year, by title, publisher and address. Never their files or texts.
   - name: fda-shortages
+    authority: curator
+    asserts: [event.short_of, makes]
+    covers: "Medicines in shortage in the United States, with who makes each."
+    lacks: "Who depends on a medicine; other countries."
     reader: fda-shortages
     provider: fda
     dataset_id: drug-shortages
@@ -250,6 +306,10 @@ sources:
       train: "yes"
     about: Medicines that are short now, who makes them and why they are short.
   - name: us-export-rules
+    authority: curator
+    asserts: [event.limits]
+    covers: "Rules on exports from the United States, with the goods and countries their titles name."
+    lacks: "A rule's goods and destination as one statement; end users."
     reader: us-export-rules
     provider: us-bis
     dataset_id: export-rules
@@ -266,6 +326,10 @@ sources:
     keeps: true
     about: Who may be sold what, such as chips. The newest 100 rules; older ones stay once loaded.
   - name: usgs-earthquakes
+    authority: curator
+    asserts: [event.hit]
+    covers: "Strong or harmful earthquakes, each with the country its place names."
+    lacks: "The area it reached; places finer than a country."
     reader: usgs-earthquakes
     provider: usgs
     dataset_id: earthquakes
@@ -286,6 +350,10 @@ sources:
     matters_days: 90
     about: Magnitude 6 and more, or with damage expected, of the last 30 days. A handful a month.
   - name: gdacs
+    authority: curator
+    asserts: [event.hit]
+    covers: "Disasters worldwide rated orange or red, with the countries they struck."
+    lacks: "The area it reached; places finer than a country."
     reader: gdacs
     provider: gdacs
     dataset_id: disasters
@@ -305,6 +373,10 @@ sources:
     matters_days: 90
     about: Floods, droughts, storms, fires, eruptions and earthquakes that can do harm, with their countries.
   - name: nhc-storms
+    authority: curator
+    asserts: [event.hit]
+    covers: "Tropical storms active near the Americas."
+    lacks: "The countries on its path; storms elsewhere."
     reader: nhc-storms
     provider: noaa
     dataset_id: tropical-storms

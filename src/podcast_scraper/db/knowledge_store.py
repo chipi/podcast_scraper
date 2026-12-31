@@ -89,6 +89,8 @@ class Fetched:
     raw: bytes
     source_url: str
     retrieved_at: datetime
+    #: The version of the mapping that read them (``Reader.version``).
+    mapping_version: str = ""
 
     @property
     def sha256(self) -> str:
@@ -200,6 +202,27 @@ def _other_ends(conn: Connection, release: Release) -> dict[str, tuple[int, str]
             if end in wanted and int(r.entity_id) in kinds:
                 out.setdefault(end, (int(r.entity_id), kinds[int(r.entity_id)]))
     return out
+
+
+NO_AUTHORITY = "relationship of a source that has no authority to assert"
+NOT_ITS_TO_ASSERT = "relationship type the source may not assert"
+
+
+def _authorised(release: Release, spec: DatasetSpec) -> tuple[Release, Counter[str]]:
+    """The release with only the relationships its source may assert (the ontology design,
+    "Authority"), and how many were left out. Entities need no authority: that something exists is
+    no assertion about the world."""
+    left = Counter[str]()
+    if not spec.authority:
+        if release.relationships:
+            left[NO_AUTHORITY] = len(release.relationships)
+        return replace(release, relationships=()), left
+    if spec.asserts is None:
+        return release, left
+    kept = [k for k in release.relationships if k.type in spec.asserts]
+    if len(kept) != len(release.relationships):
+        left[NOT_ITS_TO_ASSERT] = len(release.relationships) - len(kept)
+    return replace(release, relationships=tuple(kept)), left
 
 
 def _joined(
@@ -415,18 +438,23 @@ def load_release(
         )
     ordinal = current.ordinal + 1 if current is not None else 1
     others = _other_ends(conn, release)
+    release, not_its = _authorised(release, spec)
     release, left_out = _joined(release, registry, others)
-    skipped += left_out
+    skipped += not_its + left_out
 
     rt, lr, ri = dataset_entities, assertions, dataset_identifiers
-    held_things = {
-        r.external_key: (r.entity_type, r.label, r.retired, r.props)
-        for r in conn.execute(
-            select(rt.c.external_key, rt.c.entity_type, rt.c.label, rt.c.retired, rt.c.props).where(
-                rt.c.dataset_pk == pk, rt.c.until_ordinal.is_(None)
-            )
-        )
-    }
+    held_rows = conn.execute(
+        select(
+            rt.c.external_key,
+            rt.c.entity_type,
+            rt.c.label,
+            rt.c.retired,
+            rt.c.props,
+            rt.c.entity_id,
+        ).where(rt.c.dataset_pk == pk, rt.c.until_ordinal.is_(None))
+    ).all()
+    held_things = {r.external_key: (r.entity_type, r.label, r.retired, r.props) for r in held_rows}
+    held_ids = {r.external_key: int(r.entity_id) for r in held_rows}
     held_links = {
         r.external_key: (r.type, r.a, r.b, r.valid_from, r.valid_until, r.props)
         for r in conn.execute(
@@ -512,6 +540,8 @@ def load_release(
             new_things[k].retired,
             dict(new_things[k].props),
         )
+        # The same key under another id (its scheme changed): another entity is stated.
+        or held_ids[k] != id_of[k]
     }
     added_things = new_things.keys() - held_things.keys()
 
@@ -548,6 +578,8 @@ def load_release(
             sha256=fetched.sha256,
             size_bytes=len(fetched.raw),
             state="current",
+            mapping_version=fetched.mapping_version,
+            ontology_version=registry.version,
         )
     )
 

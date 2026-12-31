@@ -66,6 +66,8 @@ def dataset_list(conn: Connection) -> list[dict[str, Any]]:
             r.c.released_at,
             r.c.retrieved_at,
             r.c.source_url,
+            r.c.mapping_version,
+            r.c.ontology_version,
             r.c.counts,
         )
         .select_from(d.join(r, and_(r.c.dataset_pk == d.c.dataset_pk, r.c.state == "current")))
@@ -87,6 +89,8 @@ def dataset_list(conn: Connection) -> list[dict[str, Any]]:
                     "released_at": row.released_at.isoformat() if row.released_at else None,
                     "retrieved_at": row.retrieved_at.isoformat(),
                     "source_url": row.source_url,
+                    "mapping_version": row.mapping_version,
+                    "ontology_version": row.ontology_version,
                 },
                 "relationships": int((row.counts or {}).get("relationships", {}).get("held", 0)),
                 "entity_types": kinds.get(int(row.dataset_pk), {}),

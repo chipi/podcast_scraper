@@ -143,3 +143,28 @@ def test_a_taxii_collection_is_read_to_its_end_with_the_latest_of_each_object() 
 def test_what_is_not_a_taxii_collection_is_refused() -> None:
     with pytest.raises(UnreadableDataset, match="not a TAXII 2.1 collection"):
         kr.fetched(sk.dataset_readers["taxii"], SPEC, lambda *_a: b"<html>")
+
+
+def test_every_default_says_on_what_ground_it_asserts_and_what_it_covers() -> None:
+    from podcast_scraper.knowledge_types import registry
+
+    declared = set(registry().relationship_types)
+    for source in ks.listed():
+        assert source.authority == "curator", source.name
+        assert source.asserts and set(source.asserts) <= declared, source.name
+        assert source.covers and source.lacks, source.name
+        spec = source.spec()
+        assert spec.authority == "curator" and spec.asserts == frozenset(source.asserts)
+
+
+def test_a_source_may_assert_only_declared_relationship_types(
+    file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file.write_text(
+        "defaults: false\nsources:\n  - name: mine\n    reader: stix\n"
+        "    url: https://x.test/b.json\n    title: Mine\n    licence: L\n    credit: C\n"
+        "    authority: own_records\n    asserts: [depends_on_everything]\n"
+    )
+    monkeypatch.setenv(ks.ENV_SOURCES, str(file))
+    with pytest.raises(ks.SourceError, match="not depends_on_everything"):
+        ks.datasets({"stix": sk.dataset_readers["stix"]})

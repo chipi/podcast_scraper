@@ -161,6 +161,8 @@ def upgrade() -> None:
         sa.Column("sha256", sa.Text(), nullable=False),
         sa.Column("size_bytes", sa.BigInteger(), nullable=False),
         sa.Column("state", sa.Text(), nullable=False),
+        sa.Column("mapping_version", sa.Text(), nullable=False, server_default=sa.text("''")),
+        sa.Column("ontology_version", sa.Text(), nullable=False, server_default=sa.text("''")),
         sa.Column("counts", JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
         sa.PrimaryKeyConstraint("dataset_pk", "ordinal", name="dataset_releases_pkey"),
         sa.ForeignKeyConstraint(

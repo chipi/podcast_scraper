@@ -128,6 +128,8 @@ def test_a_report_is_on_a_group_only_when_its_title_names_it() -> None:
     assert b"never kept" not in raw
     got = rk.read_orkl(raw)
     assert [(k.from_key, k.to_key) for k in got.relationships] == [("1", "id:object:misp:u-1")]
+    # The library ties a report to a group by text only: the relationship is this reader's.
+    assert "title names the group" in got.relationships[0].props["derived_by"]
     assert dict(got.skipped) == {
         "report without a title": 1,
         "report whose title names none of the groups found in its text": 2,

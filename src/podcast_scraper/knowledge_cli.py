@@ -153,7 +153,7 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
                     conn,
                     spec,
                     dated(reader.read(raw), spec),
-                    store.Fetched(raw, spec.url, datetime.now(timezone.utc)),
+                    store.Fetched(raw, spec.url, datetime.now(timezone.utc), reader.version),
                     registry(),
                     allow_loss=args.allow_loss,
                     allow_older=args.allow_older,

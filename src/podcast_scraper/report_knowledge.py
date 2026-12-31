@@ -24,6 +24,8 @@ from podcast_scraper.knowledge_data import (
 from podcast_scraper.knowledge_types import RelationshipType, EntityType
 
 name = "report"
+#: The version of this module's types. Stored with every release.
+version = "1"
 
 #: Whose groups both catalogues use. Their ids are those of the source ``misp-actors``.
 _GALAXY = "https://raw.githubusercontent.com/MISP/misp-galaxy/main/clusters/threat-actor.json"
@@ -56,8 +58,11 @@ def _report(
     )
 
 
-def _link(kind: str, from_key: str, to_key: str) -> Relationship:
-    return Relationship(f"{from_key}|{kind}|{to_key}", f"security.{kind}", from_key, to_key)
+def _link(kind: str, from_key: str, to_key: str, derived_by: str = "") -> Relationship:
+    """``derived_by`` says how this reader worked the relationship out, when the publisher does
+    not state it as one: such an assertion is the reader's, and says so."""
+    props = {"derived_by": derived_by} if derived_by else {}
+    return Relationship(f"{from_key}|{kind}|{to_key}", f"security.{kind}", from_key, to_key, props)
 
 
 # --- Malpedia -------------------------------------------------------------------------------
@@ -245,7 +250,12 @@ def read_orkl(raw: bytes) -> Release:
                 known = [n for n in row["named"] if n in groups]
                 told = {groups[n] for n in _in_title(known, title)}
                 for group in told:
-                    link = _link("covers", key, f"id:object:misp:{group}")
+                    link = _link(
+                        "covers",
+                        key,
+                        f"id:object:misp:{group}",
+                        "the report's title names the group; the library ties them only by text",
+                    )
                     links[link.key] = link
                 if known and not told:
                     skipped["report whose title names none of the groups found in its text"] += 1

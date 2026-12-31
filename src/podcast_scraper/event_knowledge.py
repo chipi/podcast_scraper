@@ -26,6 +26,8 @@ from podcast_scraper.knowledge_data import (
 from podcast_scraper.knowledge_types import RelationshipType, REFERENCE, EntityType
 
 name = "event"
+#: The version of this module's types. Stored with every release.
+version = "1"
 _REFERENCE = frozenset({REFERENCE})
 
 _THINGS = (

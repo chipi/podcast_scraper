@@ -180,3 +180,20 @@ def test_one_object_of_a_bundle_that_cannot_be_read_is_left_out_and_counted() ->
     bundle = {"type": "bundle", "objects": [malware(1), malware(2), odd]}
     got = sk.read_stix(json.dumps(bundle).encode())
     assert {t.label for t in got.entities} == {"M1", "M2"} and got.skipped[BAD_ROW] == 1
+
+
+def test_a_vulnerability_is_one_entity_whichever_of_cisas_lists_states_it() -> None:
+    kev = {
+        "catalogVersion": "1",
+        "vulnerabilities": [
+            {"cveID": "CVE-2026-1001", "vendorProject": "Acme", "product": "PLC One"},
+        ],
+    }
+    listed = next(
+        t for t in sk.read_kev(json.dumps(kev).encode()).entities if t.key == "CVE-2026-1001"
+    )
+    advisory = {"advisories": [_advisory("ICSA-26-001-01", "CVE-2026-1001")], "likely": {}}
+    advised = next(
+        t for t in sk.read_ics(json.dumps(advisory).encode()).entities if t.key == "CVE-2026-1001"
+    )
+    assert listed.natural_id == advised.natural_id == "object:cve:CVE-2026-1001"

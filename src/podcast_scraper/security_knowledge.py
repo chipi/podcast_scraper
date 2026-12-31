@@ -29,6 +29,8 @@ from podcast_scraper.knowledge_data import (
 from podcast_scraper.knowledge_types import RelationshipType, REFERENCE, EntityType
 
 name = "security"
+#: The version of this module's types. Stored with every release.
+version = "1"
 
 _REFERENCE = frozenset({REFERENCE})
 
@@ -716,9 +718,10 @@ def read_kev(raw: bytes) -> Release:
                 "used_by_ransomware": str(row.get("knownRansomwareCampaignUse") or ""),
                 "action": _text(row.get("requiredAction")),
             }
+            # A vulnerability is the one its CVE number names, whichever list states it.
             things[cve] = Entity(
                 key=cve,
-                scheme="cisa-kev",
+                scheme="cve",
                 entity_type="security.weakness",
                 label=str(row.get("vulnerabilityName") or cve).strip(),
                 props={k: v for k, v in props.items() if v},
@@ -750,6 +753,7 @@ def _advisory(number: str, title: str, path: str) -> DatasetSpec:
         licence_url="https://www.cisa.gov/tlp",
         credit_text="Source: Cybersecurity and Infrastructure Security Agency (CISA).",
         refresh=True,
+        authority="curator",
     )
 
 
@@ -763,6 +767,7 @@ def _example(dataset_id: str, title: str, path: str) -> DatasetSpec:
         licence="BSD-3-Clause",
         licence_url="https://github.com/oasis-open/cti-documentation/blob/main/LICENSE",
         credit_text="Example report of the OASIS Cyber Threat Intelligence committee.",
+        authority="curator",
     )
 
 
