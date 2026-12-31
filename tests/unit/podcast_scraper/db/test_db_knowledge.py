@@ -931,6 +931,15 @@ def test_the_downgrade_refuses_while_a_dataset_is_stored(url: str) -> None:  # n
             c.rollback()
             c.execute(text("DELETE FROM corpus.datasets WHERE provider = 't'"))
             c.commit()
+            # A person's word on two entities is a record too: it is not dropped with the table.
+            said = "INSERT INTO corpus.entity_same_decisions (a, b, kind, reviewer) "
+            c.execute(text(said + "VALUES ('object:t:A', 'object:t:b', 'same', 'ann')"))
+            c.commit()
+            with pytest.raises(RuntimeError, match="entity_same_decisions holds 1 row"):
+                command.downgrade(config, "corpus_0047_identity_decisions")
+            c.rollback()
+            c.execute(text("DELETE FROM corpus.entity_same_decisions"))
+            c.commit()
             # One that stopped half way can be run again.
             c.execute(text("DROP TABLE corpus.assertions"))
             c.execute(text("ALTER TABLE corpus.entities DROP COLUMN entity_type"))
@@ -938,6 +947,9 @@ def test_the_downgrade_refuses_while_a_dataset_is_stored(url: str) -> None:  # n
             command.downgrade(config, "corpus_0047_identity_decisions")
             c.commit()
             assert c.execute(text("SELECT to_regclass('corpus.claims')")).scalar() is None
+            for gone in ("entity_same", "entity_same_decisions"):
+                there = text("SELECT to_regclass(:name)")
+                assert c.execute(there, {"name": f"corpus.{gone}"}).scalar() is None
             left = "SELECT count(*) FROM pg_proc WHERE proname = ANY(:n)"
             names = ["dataset_show_changes_refuse", "datasets_log_show"]
             names += ["entities_reference_id", "entities_reference_alone"]

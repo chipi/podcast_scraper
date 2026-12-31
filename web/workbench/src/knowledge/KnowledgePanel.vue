@@ -7,7 +7,7 @@ import { useGraphNavigationStore } from '../stores/graphNavigation'
 import { useKnowledgeStore } from '../stores/knowledge'
 import { useSubjectStore } from '../stores/subject'
 import { StaleGeneration } from '../utils/staleGeneration'
-import { HINTS, iconOf, LOOKS } from './kinds'
+import { DERIVED, HINTS, iconOf, LOOKS } from './kinds'
 
 const store = useKnowledgeStore()
 const artifacts = useArtifactsStore()
@@ -34,6 +34,7 @@ const types = computed(() =>
 
 /** Whether a line drawn now is a hint and not a stated relationship: the key says what it means. */
 const hinted = computed(() => [...store.edges.values()].some((e) => HINTS.has(e.type)))
+const derived = computed(() => [...store.edges.values()].some((e) => DERIVED.has(e.type)))
 
 watch([q, only], ([value]) => {
   clearTimeout(timer)
@@ -183,6 +184,8 @@ function move(step: number): void {
       <span class="text-muted" data-testid="knowledge-key">
         Solid line: a catalogue states it.<template v-if="hinted">
           Dashed line: possibly the same entity, by name or number; nobody states it.</template
+        ><template v-if="derived">
+          Dotted line: derived by a rule from what catalogues state; the event’s page shows the path.</template
         >
       </span>
       <label

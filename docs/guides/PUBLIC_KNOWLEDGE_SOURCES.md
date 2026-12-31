@@ -96,8 +96,8 @@ kept to be read and searched, and Studio never shows it: a report belongs to its
 
 | Command | What it does |
 | --- | --- |
-| `podcast_scraper knowledge expect` | asks the loaded platform twelve questions about real entities, with the answers their publishers give, and says which hold. Exit 1 when one does not: a finding about a source or a mapping. `--file` takes expectations of your own |
-| `podcast_scraper knowledge describe security` | prints the [page of the vertical](../architecture/corpus/verticals/security.md) from what the code declares. `--count` counts what is loaded |
+| `podcast_scraper knowledge expect` | asks the loaded platform twenty-two questions about real entities, with the answers their publishers give, and says which hold. Exit 1 when one does not: a finding about a source or a mapping. `--file` takes expectations of your own |
+| `podcast_scraper knowledge describe security` | prints the [page of the vertical](../architecture/corpus/verticals/security.md) from what the code declares; `describe event` prints [the world-events page](../architecture/corpus/verticals/event.md). `--count` counts what is loaded |
 
 ## See which things are one
 

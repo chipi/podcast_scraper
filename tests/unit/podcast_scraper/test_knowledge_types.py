@@ -286,3 +286,20 @@ def test_the_registry_is_built_again_when_the_modules_change(
     monkeypatch.setattr(kt, "modules", lambda: list(swapped))
     kt.registry()
     assert built == [len(first), len(first) - 1, len(first) - 1]
+
+
+def test_the_core_is_asked_for_every_relationship_and_not_only_where_ends_are_declared() -> None:
+    """A type that declares no ends says nothing of them: the core still does."""
+    types = kt.registry()
+    # "kind of": two kinds of one core type.
+    assert types.accepts("kind_of", "security.technique", "security.technique")
+    assert types.accepts("kind_of", "product", "product")
+    assert not types.accepts("kind_of", "security.technique", "product")
+    assert not types.accepts("kind_of", "company", "company")
+    # A dependence runs from an agent, an offering or a site, and never from an event.
+    assert types.accepts("needs", "company", "product")
+    assert types.accepts("needs", "product", "country")
+    assert not types.accepts("needs", "security.campaign", "product")
+    assert not types.accepts("needs", "company", "security.weakness")
+    # One with no core parent is read by no core rule, and asked nothing.
+    assert types.accepts("connected_to", "security.campaign", "country")

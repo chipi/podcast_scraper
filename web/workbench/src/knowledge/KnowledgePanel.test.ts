@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../api/knowledgeApi', () => api)
 
+import { useKnowledgeStore } from '../stores/knowledge'
 import KnowledgePanel from './KnowledgePanel.vue'
 
 const node = (id: string, label: string) => ({
@@ -89,5 +90,16 @@ describe('KnowledgePanel', () => {
     await view.get('[role="option"]').trigger('click')
     await flushPromises()
     expect(key()).toContain('Dashed line: possibly the same entity, by name or number; nobody states it.')
+    expect(key()).not.toContain('Dotted line')
+    // What a rule derived is drawn between entities that are open, and the key says what it is.
+    const store = useKnowledgeStore()
+    const derived = { type: 'potentially_affects', props: {}, sources: [] }
+    store.derive([
+      { ...derived, from: 'object:a', to: 'object:c' },
+      { ...derived, from: 'object:a', to: 'object:not-open' },
+    ])
+    await flushPromises()
+    expect([...store.edges.values()].filter((e) => e.type === 'potentially_affects')).toHaveLength(1)
+    expect(key()).toContain('Dotted line: derived by a rule from what catalogues state')
   })
 })

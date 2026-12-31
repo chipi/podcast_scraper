@@ -146,9 +146,9 @@ Two decisions that the types rest on:
 | *has condition* | Offering, Site, Material, Agent, Place → Condition | since, until, version range | |
 | *affects* | Event → Agent, Offering, Site, Material, Place | when | |
 | *causes* | Event → Event, Condition | | an event behind another, or behind a condition |
-| *attributed to* | Event → Agent | how strongly | who is said to be behind it; an attribution, not a cause |
-| *uses* | Event, Agent → Offering, Procedure | | what it was done with |
-| *counters* | Procedure, Offering → Condition, Procedure, Event | | |
+| *attributed to* | Event, Agent → Agent | how strongly | who is said to be behind it; an attribution, not a cause. Also a group to the actor behind it |
+| *uses* | Event, Agent, Offering, Procedure → Offering, Procedure | | what it was done with; also what a piece of malware does, as catalogues state it |
+| *counters* | Procedure, Offering → Condition, Procedure, Offering, Event | | |
 | *about* | Information → any | | what a document or dataset covers |
 | *issued by* | Information → Agent | | whose document it is |
 
@@ -504,10 +504,10 @@ core; a page for each vertical with its types (definition, what each is not, ide
 rules, its competency questions with their fixtures, its sources with mapping, authority and scope, and its
 inventory; and a machine-readable export of the same.
 
-The first such page is [the cybersecurity vertical](verticals/security.md). It is written by
-`podcast_scraper knowledge describe security` from the declarations in the code, and a test fails when the page and
-the code differ. Its inventory is counted on a loaded platform and kept beside it. A page for the core, and the
-machine-readable export, are not built.
+The pages are [the cybersecurity vertical](verticals/security.md) and
+[the world-events vocabulary](verticals/event.md). Each is written by `podcast_scraper knowledge describe <module>`
+from the declarations in the code, and a test fails when the page and the code differ. Its inventory is counted on
+a loaded platform and kept beside it. A page for the core, and the machine-readable export, are not built.
 
 Four things are measured, each against its own labelled set: whether a mapping reads a source faithfully; whether
 identity joins are right; whether document reading is right; and whether a rule finds those it should and no
@@ -528,7 +528,7 @@ step that rests on an identity join or a disputed assertion says so.
 | This design | Built today |
 | --- | --- |
 | the names of this page | in code, tables, the API and Studio. RFC-148 to RFC-152 still say thing, kind and link |
-| a registry of types with definitions | built. Each entity type names its core type and whether its entities are kinds; each relationship type may name its core parent, and a declaration that the core does not allow is refused. No version and no attributes yet; 5 of 22 relationship types take any type at either end, by their meaning |
+| a registry of types with definitions | built. Each entity type names its core type and whether its entities are kinds; each relationship type may name its core parent, and a declaration that the core does not allow is refused. A stated relationship is checked against the core when it is loaded, also where its type declares no ends: "kind of" only between two kinds of one core type. No version and no attributes yet; 5 of 22 relationship types take any type at either end, by their meaning |
 | core relationship types | built as declarations (`CORE_RELATIONSHIPS`): the readers of events go by the core parent, never by a vertical's name. Qualifiers are not declared yet |
 | core entity types; Condition; individuals and kinds | built as declarations (`CORE_TYPES`): a vulnerability and a shortage are conditions, malware and tools are offerings, a sub-technique is a kind of its technique. Roles are not derived yet, and an export rule is still read as affecting goods and countries separately |
 | claims and assertions with releases and supersession | built for datasets. No polarity, rank or reason for ending; an undo deletes rows |
@@ -536,10 +536,10 @@ step that rests on an identity join or a disputed assertion says so.
 | declared mapping version, authority, scope and subject | built for datasets: a source states its ground of authority and the relationship types it may assert, what it covers and leaves out, and each release records the mapping's and the ontology's version. A relationship that a reader works out says so. The subject of a document is not built |
 | one entity across sources | built for catalogues: the rules' outcome and people's decisions are stored, and search, the graph and the rule over events read a joined set as one entity. A text's entity is offered a catalogue's by name, as a suggestion |
 | a mention that refers to a catalogue's entity | not stored: a check refuses an item's row that points at one. An event's page lists the served items whose text names an entity of the page, by the exact name and a fitting type, and says that it is by the name alone |
-| the exposure rule with levels, time and limits | one step of dependence over stored relationships, at the levels dependent, provider and kind. Each answer carries its path, and every step the datasets and releases that state it; joined entities are read as one. Who is behind an event, what counters its methods and where it is documented are plain queries with their sources. No validity in time, no versions, no denial, no chains |
+| the exposure rule with levels, time and limits | one step of dependence over stored relationships, at the levels dependent, provider and kind. Each answer carries its path, and every step the datasets and releases that state it; joined entities are read as one. Who is behind an event, what counters its methods, who provides what it affects and where it is documented are plain queries with their sources. An event can be read as its catalogues stood on a past day, by the releases of that day; which records are one entity is stored only as it is now, and is read so for any day. No validity period on a relationship, no versions, no denial, no chains |
 | the installation's own records | not built |
 | attestation; decisions on assertions | not built |
-| competency questions with fixtures; an inventory for each vertical | built for cybersecurity: six questions are declared, four are proven on a fixture and two say what is missing; twelve expected answers on real entities are checked by `knowledge expect` on a loaded platform; the vertical's page with its inventory is generated. Not built for the world-events vocabulary |
+| competency questions with fixtures; an inventory for each vertical | built: cybersecurity declares six questions, four proven on a fixture and two that say what is missing; the world-events vocabulary declares five, three proven and two open. Twenty-two expected answers on real cybersecurity entities are checked by `knowledge expect` on a loaded platform; the world-events sources change by the day and have no such list. Each page with its inventory is generated |
 | the model is asked through the platform's providers | nothing in this part asks a model today |
 | verticals chosen by a setting | no: three vocabularies are always loaded |
 

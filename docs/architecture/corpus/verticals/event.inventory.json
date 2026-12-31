@@ -1,0 +1,17 @@
+{
+  "measured_on": "2026-12-31",
+  "entities": {
+    "event.disaster": 12,
+    "event.rule": 86,
+    "event.shortage": 70
+  },
+  "relationships": {
+    "event.hit": 46,
+    "event.limits": 204,
+    "event.short_of": 70
+  },
+  "joined": {
+    "entities": 0,
+    "sets": 0
+  }
+}

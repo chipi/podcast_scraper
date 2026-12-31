@@ -17,7 +17,7 @@ from podcast_scraper import knowledge_sources
 from podcast_scraper.knowledge_types import competency_questions, modules, registry
 
 #: How each module's page is headed.
-TITLES = {"security": "The cybersecurity vertical", "event": "The world-events vertical"}
+TITLES = {"security": "The cybersecurity vertical", "event": "The world-events vocabulary"}
 
 
 class NoSuchVertical(ValueError):

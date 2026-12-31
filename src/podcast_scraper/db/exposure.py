@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Iterable, Mapping, Optional
 
 from sqlalchemy import and_, func, select
@@ -148,9 +148,19 @@ def _both(held: Optional[Stated], said: Stated) -> Stated:
 class _Read:
     """What shown datasets state now, with joined entities read as one."""
 
-    def __init__(self, conn: Connection) -> None:
+    def __init__(self, conn: Connection, as_of: Optional[date] = None) -> None:
         self.conn = conn
+        #: The day whose releases are read; None for the current ones. Which entities are one is
+        #: stored only as it is now, and is read so for any day.
+        self.as_of = as_of
         self.wholes = knowledge.joined(conn)
+
+    def _release(self, d: Any, r: Any) -> Any:
+        """The join of a dataset to the release that is read."""
+        if self.as_of is None:
+            return and_(r.c.dataset_pk == d.c.dataset_pk, r.c.state == "current")
+        at = knowledge.release_on(d.c.dataset_pk, self.as_of)
+        return and_(r.c.dataset_pk == d.c.dataset_pk, r.c.ordinal == at)
 
     def head(self, entity_id: int) -> int:
         """The entity that ``entity_id`` is read as."""
@@ -170,7 +180,7 @@ class _Read:
         """The relationships of these types that shown datasets state now; with ``from_ids`` or
         ``to_ids``, only those that leave or reach one of them or what it is one with."""
         k, s, d, r = claims, assertions, datasets, dataset_releases
-        where = [k.c.type.in_(list(types)), s.c.until_ordinal.is_(None), _shown(d)]
+        where = [k.c.type.in_(list(types)), knowledge.held_on(s, self.as_of), _shown(d)]
         for column, ids in ((k.c.from_id, from_ids), (k.c.to_id, to_ids)):
             if ids is not None:
                 wanted = self.members(ids)
@@ -184,7 +194,7 @@ class _Read:
             .select_from(
                 s.join(k, k.c.claim_id == s.c.claim_id)
                 .join(d, d.c.dataset_pk == s.c.dataset_pk)
-                .join(r, and_(r.c.dataset_pk == d.c.dataset_pk, r.c.state == "current"))
+                .join(r, self._release(d, r))
             )
             .where(*where)
             .order_by(k.c.claim_id, s.c.dataset_pk)
@@ -213,9 +223,65 @@ class _Read:
             select(t.c.entity_id)
             .distinct()
             .join(d, d.c.dataset_pk == t.c.dataset_pk)
-            .where(t.c.until_ordinal.is_(None), _shown(d), t.c.entity_type.in_(sorted(types)))
+            .where(knowledge.held_on(t, self.as_of), _shown(d), t.c.entity_type.in_(sorted(types)))
         ).scalars()
         return {self.head(int(i)) for i in rows}
+
+    def node(self, head: int) -> Optional[dict[str, Any]]:
+        """The entity with what every shown dataset says of it and of those it is one with: now,
+        or as its datasets stated it in the releases of the day that is read."""
+        if self.as_of is None:
+            return knowledge.nodes(self.conn, [head]).get(head)
+        t, d, r, e = dataset_entities, datasets, dataset_releases, entities
+        rows = self.conn.execute(
+            select(
+                e.c.natural_id,
+                t.c.entity_id,
+                t.c.entity_type,
+                t.c.label,
+                t.c.props,
+                d.c.title,
+                d.c.landing_url,
+                d.c.licence,
+                d.c.licence_url,
+                d.c.credit_text,
+                r.c.version,
+                r.c.released_at,
+            )
+            .select_from(
+                t.join(d, d.c.dataset_pk == t.c.dataset_pk)
+                .join(r, self._release(d, r))
+                .join(e, e.c.entity_id == t.c.entity_id)
+            )
+            .where(
+                knowledge.held_on(t, self.as_of),
+                _shown(d),
+                t.c.entity_id == func.any(self.members([head])),
+            )
+            # The one it is read as first, then the others, each dataset in the order loaded.
+            .order_by(t.c.entity_id != head, t.c.entity_id, d.c.dataset_pk)
+        ).all()
+        if not rows or int(rows[0].entity_id) != head:
+            return None
+        return {
+            "id": rows[0].natural_id,
+            "entity_type": rows[0].entity_type,
+            "label": rows[0].label,
+            "props": dict(rows[0].props or {}),
+            "sources": [
+                {
+                    "origin": "reference",
+                    "dataset": row.title,
+                    "url": row.landing_url,
+                    "version": row.version,
+                    "released_at": row.released_at.date().isoformat() if row.released_at else None,
+                    "licence": row.licence,
+                    "licence_url": row.licence_url,
+                    "credit": row.credit_text,
+                }
+                for row in rows
+            ],
+        }
 
     def labels(self, ids: Iterable[int]) -> dict[int, Any]:
         """Each entity as the first shown dataset states it now."""
@@ -226,7 +292,9 @@ class _Read:
                 t.join(d, d.c.dataset_pk == t.c.dataset_pk).join(e, e.c.entity_id == t.c.entity_id)
             )
             .where(
-                t.c.until_ordinal.is_(None), _shown(d), t.c.entity_id == func.any(sorted(set(ids)))
+                knowledge.held_on(t, self.as_of),
+                _shown(d),
+                t.c.entity_id == func.any(sorted(set(ids))),
             )
             .order_by(t.c.entity_id, t.c.dataset_pk)
         )
@@ -291,11 +359,13 @@ def attacks(
     over: bool = False,
     limit: int = 50,
     offset: int = 0,
+    as_of: Optional[date] = None,
 ) -> dict[str, Any]:
     """Events, the latest first, with how many depend on what each bears on (``at_risk``) or only
     on its provider or its kind (``maybe``). With ``touching``, only those that somebody is stated
-    to depend on; those that no longer matter, by what their source says, only with ``over``."""
-    read = _Read(conn)
+    to depend on; those that no longer matter, by what their source says, only with ``over``.
+    With ``as_of``, as the datasets stated it in their releases of that day."""
+    read = _Read(conn, as_of)
     hits: dict[int, list[Stated]] = defaultdict(list)
     events = _events()
     for r in read.current(_strikes()):
@@ -310,7 +380,7 @@ def attacks(
     index = _index(read)
     risk = {pk: index.at_risk(s) for pk, s in struck.items()}
     wanted = " ".join(q.lower().split())
-    today = datetime.now(timezone.utc).date().isoformat()
+    today = (as_of or datetime.now(timezone.utc).date()).isoformat()
     out = []
     for pk, rows in hits.items():
         attack = known.get(pk)
@@ -361,19 +431,23 @@ def _step(said: Stated, names: Mapping[int, str]) -> dict[str, Any]:
     }
 
 
-def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, Any]:
+def attack(
+    conn: Connection, natural_id: str, *, viewer: Viewer, as_of: Optional[date] = None
+) -> dict[str, Any]:
     """One event: what it bears on, who is stated to depend on that and by which path, who is
     said to be behind it and what with, what its sources say works against that, and where it is
-    documented. Asked by the id of an entity that is one with another, it answers as that one."""
-    read = _Read(conn)
+    documented. Asked by the id of an entity that is one with another, it answers as that one.
+    With ``as_of``, as the datasets stated it in their releases of that day, and with the items
+    published by then."""
+    read = _Read(conn, as_of)
     pk = conn.execute(
         select(entities.c.entity_id).where(entities.c.natural_id == natural_id)
     ).scalar_one_or_none()
     head = read.head(int(pk)) if pk is not None else None
-    known = knowledge.nodes(conn, [head]) if head is not None else {}
-    if head is None or head not in known or known[head]["entity_type"] not in _events():
+    found = read.node(head) if head is not None else None
+    if head is None or found is None or found["entity_type"] not in _events():
         raise NoSuchAttack(natural_id)
-    me, types = known[head], registry()
+    me, types = found, registry()
     rows = read.current(_strikes(), from_ids=[head])
     struck = _struck(read, {r.to_id for r in rows})
     index = _index(read)
@@ -409,6 +483,7 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
         "label": me["label"],
         "entity_type": me["entity_type"],
         "core": core,
+        "as_of": as_of.isoformat() if as_of else None,
         "props": me["props"],
         "sources": me["sources"],
         "same": me.get("same", []),
@@ -422,6 +497,19 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
                 "relationship": _step(r, names)["relationship"],
                 "sources": list(r.sources),
                 "proof": r.props.get("proof") or [],
+                # Who a source says provides it: stated, and no part of the rule's answer.
+                "provided_by": sorted(
+                    (
+                        {
+                            "id": through[i].natural_id,
+                            "label": through[i].label,
+                            "sources": list(said.sources),
+                        }
+                        for i, said in struck[r.to_id].makers.items()
+                        if i in through
+                    ),
+                    key=lambda p: p["label"],
+                ),
             }
             for r in rows
             if r.to_id in struck
@@ -431,15 +519,18 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
         ),
         **how,
         "mentioned": _mentioned(
-            conn, {head: me["label"], **{i: on[i].label for i in on}, **behind}, viewer
+            conn, {head: me["label"], **{i: on[i].label for i in on}, **behind}, viewer, as_of
         ),
     }
 
 
-def _mentioned(conn: Connection, on_page: Mapping[int, str], viewer: Viewer) -> dict[str, Any]:
-    """The served items whose text names an entity of the page, the newest first. By the name
-    alone: a text's entity and a catalogue's are not joined, so each row says whose name it is.
-    What the viewer may not be served is not there."""
+def _mentioned(
+    conn: Connection, on_page: Mapping[int, str], viewer: Viewer, until: Optional[date] = None
+) -> dict[str, Any]:
+    """The served items whose text names an entity of the page, the newest first; with ``until``,
+    those published on that day or before. By the name alone: a text's entity and a catalogue's
+    are not joined, so each row says whose name it is. What the viewer may not be served is not
+    there."""
     from podcast_scraper.db import intents
 
     found: dict[int, dict[str, Any]] = {}
@@ -447,6 +538,9 @@ def _mentioned(conn: Connection, on_page: Mapping[int, str], viewer: Viewer) -> 
         for natural_id in written:
             items = intents.entity_items(conn, natural_id, limit=MAX_MENTIONS + 1, viewer=viewer)
             for item in items:
+                published = item["published_at"].date() if item["published_at"] else None
+                if until is not None and (published is None or published > until):
+                    continue
                 row = found.setdefault(
                     int(item["item_id"]),
                     {

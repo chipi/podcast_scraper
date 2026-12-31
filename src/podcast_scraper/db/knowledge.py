@@ -8,6 +8,7 @@ there, for any viewer. Only the current release is read.
 from __future__ import annotations
 
 import re
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Callable, Iterable, Optional, Sequence
 
 from sqlalchemy import and_, case, distinct, exists, func, literal, or_, Select, select, union_all
@@ -53,6 +54,33 @@ SAME_NAME = "same_name"
 def _shown(d: Any) -> ColumnElement[bool]:
     shown: ColumnElement[bool] = d.c.show.in_(SHOWN)
     return shown
+
+
+def release_on(dataset_pk: Any, day: date) -> Any:
+    """The ordinal of the release that was the dataset's on ``day``: the newest one that its
+    publisher dates, or that was fetched when the publisher gives no date, on that day or before.
+    NULL when the dataset had none yet."""
+    r = fk_free(dataset_releases).alias("on_day")
+    end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=timezone.utc)
+    return (
+        select(func.max(r.c.ordinal))
+        .where(r.c.dataset_pk == dataset_pk, func.coalesce(r.c.released_at, r.c.retrieved_at) < end)
+        .scalar_subquery()
+    )
+
+
+def held_on(table: Any, day: Optional[date]) -> ColumnElement[bool]:
+    """Whether a row of ``table``, which a dataset states from one release until another, is
+    stated: now, or in the release that was its dataset's on ``day``. Whether the dataset may be
+    shown is asked as of now either way: that is a permission, not a part of what was stated."""
+    now: ColumnElement[bool] = table.c.until_ordinal.is_(None)
+    if day is None:
+        return now
+    at = release_on(table.c.dataset_pk, day)
+    then: ColumnElement[bool] = and_(
+        table.c.first_ordinal <= at, or_(now, table.c.until_ordinal > at)
+    )
+    return then
 
 
 def dataset_list(conn: Connection) -> list[dict[str, Any]]:

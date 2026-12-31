@@ -28,3 +28,20 @@ expected:
     name: Cobalt Strike
     entity_type: security.malware
     datasets: ["MITRE ATT&CK for enterprise", "Malpedia, malware and the reports on it"]
+  # A second set, 2026-12-31, written down before any of these was looked at on the platform.
+  - {ask: bears_on, number: CVE-2021-34527, expect: ["Microsoft", "Windows"]}
+  - {ask: bears_on, number: CVE-2019-19781, expect: ["Citrix"]}
+  - {ask: bears_on, number: CVE-2022-22965, expect: ["Spring"]}
+  - {ask: bears_on, number: CVE-2021-26855, expect: ["Microsoft", "Exchange"]}
+  - {ask: behind, name: Triton Safety Instrumented System Attack, expect: ["TEMP.Veles"]}
+  - {ask: behind, name: 2015 Ukraine Electric Power Attack, expect: ["Sandworm Team"]}
+  - {ask: used, name: Triton Safety Instrumented System Attack, expect: ["Triton"]}
+  - {ask: countered, name: Operation Dream Job, at_least: 3}
+  - ask: one
+    name: TrickBot
+    entity_type: security.malware
+    datasets: ["MITRE ATT&CK for enterprise", "Malpedia, malware and the reports on it"]
+  - ask: one
+    name: Sandworm Team
+    entity_type: security.group
+    datasets: ["MITRE ATT&CK for enterprise", "MITRE ATT&CK for industrial systems"]

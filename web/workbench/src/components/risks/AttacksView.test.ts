@@ -70,6 +70,7 @@ const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
     likely_to_be_attacked: 'raised',
   },
   core: 'event',
+  as_of: null,
   sources: [{ ...CATALOGUE[0], origin: 'reference', url: null, licence: 'L', licence_url: null, credit: 'C' }],
   same: [],
   known_on: '2020-12',
@@ -82,6 +83,7 @@ const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
       relationship: 'went through',
       sources: CATALOGUE,
       proof: [],
+      provided_by: [{ id: 'object:test:sun', label: 'Sun', sources: REPORTS }],
     },
   ],
   at_risk: [
@@ -147,8 +149,8 @@ describe('AttacksView (RFC-151)', () => {
 
   it('opens on the latest attack that touches someone', async () => {
     const view = await open()
-    expect(list).toHaveBeenCalledWith({ q: '', touching: true, limit: 50, offset: 0 })
-    expect(one).toHaveBeenCalledWith('a')
+    expect(list).toHaveBeenCalledWith({ q: '', touching: true, limit: 50, offset: 0, asOf: '' })
+    expect(one).toHaveBeenCalledWith('a', '')
     expect(view.get('[data-testid="attack-a"]').text()).toContain('1 at risk')
     expect(view.get('header').text()).toContain('done by Gang')
     expect(view.get('header').text()).toContain('last seen 2020-12')
@@ -182,6 +184,8 @@ describe('AttacksView (RFC-151)', () => {
     expect(on).toContain('What it affects')
     expect(on).toContain('Attack a went through Sun Orion')
     expect(on).toContain('According to Catalogue, version 7 (2026-12-30).')
+    expect(view.get('[data-testid="attack-provider"]').text()).toContain('Provided by Sun')
+    expect(view.get('[data-testid="attack-provider"]').text()).toContain('according to Reports, version 2.')
     expect(view.get('[data-testid="attack-behind"]').text()).toContain(
       'Gang (according to Catalogue, version 7 (2026-12-30))',
     )
@@ -215,6 +219,37 @@ describe('AttacksView (RFC-151)', () => {
     )
   })
 
+  it('reads the list and the open event again as of a day, and says so', async () => {
+    const view = await open()
+    expect(view.find('[data-testid="attack-as-of"]').exists()).toBe(false)
+    one.mockImplementation(async (id, day) => detail(id, { as_of: day || null }))
+    await view.get('[data-testid="attacks-as-of"]').setValue('2026-01-03')
+    await view.get('[data-testid="attacks-as-of"]').trigger('change')
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith({ q: '', touching: true, limit: 50, offset: 0, asOf: '2026-01-03' })
+    expect(one).toHaveBeenLastCalledWith('a', '2026-01-03')
+    expect(view.get('[data-testid="attack-as-of"]').text()).toContain('As the catalogues stood on 2026-01-03')
+  })
+
+  it('does not open an event for a day whose list no longer has it, however the answers arrive', async () => {
+    const view = await open()
+    one.mockClear()
+    // Two changes of the day in a row: the first list answers late, and with the event still in it.
+    let late: (v: { total: number; attacks: AttackRow[] }) => void = () => {}
+    const first = new Promise<{ total: number; attacks: AttackRow[] }>((done) => (late = done))
+    let asked = 0
+    list.mockImplementation(() => (asked++ === 0 ? first : Promise.resolve({ total: 0, attacks: [] })))
+    const day = view.get('[data-testid="attacks-as-of"]')
+    await day.setValue('2020-01-01')
+    await day.trigger('change')
+    await day.trigger('change')
+    await flushPromises()
+    late({ total: 1, attacks: [row('a')] })
+    await flushPromises()
+    expect(one).not.toHaveBeenCalled()
+    expect(view.find('[data-testid="attack-detail"]').exists()).toBe(false)
+  })
+
   it('does not take no words for no risk', async () => {
     one.mockResolvedValue(detail('a', { at_risk: [] }))
     expect((await open()).get('[data-testid="attack-nobody"]').text()).toContain('does not mean')
@@ -239,12 +274,41 @@ describe('AttacksView (RFC-151)', () => {
     expect(view.emitted('go-graph')).toEqual([['a']])
   })
 
+  it('draws those potentially affected as derived lines, when a catalogue states who they are', async () => {
+    one.mockResolvedValue(
+      detail('a', { at_risk: [risk('Ann', { who_id: 'object:test:ann' }), risk('Bob')] }),
+    )
+    const view = await open()
+    const store = useKnowledgeStore()
+    vi.spyOn(store, 'hydrate').mockResolvedValue()
+    vi.spyOn(store, 'follow').mockResolvedValue(true)
+    const opened = vi.spyOn(store, 'open').mockResolvedValue(true)
+    const drawn = vi.spyOn(store, 'derive')
+    await view.get('[data-testid="attack-connections"]').trigger('click')
+    await flushPromises()
+    // Bob is named in a text only: no catalogue states him, so there is no node to draw to.
+    expect(opened.mock.calls).toEqual([['object:test:ann', { add: true }]])
+    expect(drawn).toHaveBeenCalledWith([
+      {
+        type: 'potentially_affects',
+        from: 'a',
+        to: 'object:test:ann',
+        props: {
+          level: 'dependent',
+          path: ['Ann uses or needs Sun Orion', 'Attack a went through Sun Orion'],
+        },
+        sources: [],
+      },
+    ])
+    expect(store.focusId).toBe('a')
+  })
+
   it('leaves nothing on screen when nothing is found', async () => {
     const view = await open()
     list.mockResolvedValue({ total: 0, attacks: [] })
     await view.get('[data-testid="attacks-touching"]').setValue(false)
     await flushPromises()
-    expect(list).toHaveBeenLastCalledWith({ q: '', touching: false, limit: 50, offset: 0 })
+    expect(list).toHaveBeenLastCalledWith({ q: '', touching: false, limit: 50, offset: 0, asOf: '' })
     expect(view.find('[data-testid="attack-detail"]').exists()).toBe(false)
   })
 

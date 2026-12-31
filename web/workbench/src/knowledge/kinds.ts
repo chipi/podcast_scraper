@@ -234,3 +234,7 @@ export const LINK_LAYOUT: Record<string, { length: number; elasticity: number }>
 /** Links the server makes from two datasets' equal numbers or names. Neither states them, and they
  * have no direction. */
 export const HINTS: ReadonlySet<string> = new Set(['same_number', 'same_name'])
+
+/** What a rule derives from what catalogues state. No source states it: its path is on the
+ * event's page. */
+export const DERIVED: ReadonlySet<string> = new Set(['potentially_affects'])

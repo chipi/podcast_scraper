@@ -176,11 +176,30 @@ class Registry:
     version: str = ""
 
     def accepts(self, link: str, from_kind: str, to_kind: str) -> bool:
-        """Whether link type ``link`` may run between things of these kinds."""
+        """Whether a relationship of type ``link`` may run between entities of these types: by
+        the ends the type declares, and, for a type with a core parent, by what the core allows.
+        The core is asked here too because a type may declare no ends, and then says nothing of
+        them: "kind of" holds between two kinds of one core type, "instance of" leads from an
+        individual to a kind, and every other core relationship runs between its core types."""
         t = self.relationship_types[link]
-        return (not t.from_types or from_kind in t.from_types) and (
-            not t.to_types or to_kind in t.to_types
-        )
+        if (t.from_types and from_kind not in t.from_types) or (
+            t.to_types and to_kind not in t.to_types
+        ):
+            return False
+        a, b = self.entity_types.get(from_kind), self.entity_types.get(to_kind)
+        if not t.core or a is None or b is None:
+            return True
+        first, second = (b, a) if t.inverse else (a, b)
+        ends = CORE_RELATIONSHIPS[t.core]
+        if ends is not None:
+            return first.core in ends[0] and second.core in ends[1]
+        if first.core != second.core:
+            return False
+        if t.core == "kind_of":
+            return first.is_kind and second.is_kind
+        if t.core == "instance_of":
+            return not first.is_kind and second.is_kind
+        return True
 
     def of_core(self, *cores: str) -> tuple[str, ...]:
         """The names of the relationship types that extend one of these core ones, declared in the

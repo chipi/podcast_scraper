@@ -19,6 +19,8 @@ const PAGE = 50
 const knowledge = useKnowledgeStore()
 const q = ref('')
 const touching = ref(true)
+/** A day to read the catalogues as of; empty for now. */
+const asOf = ref('')
 const rows = ref<AttackRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -30,11 +32,16 @@ const busy = ref(false)
 const lists = new StaleGeneration()
 const details = new StaleGeneration()
 
+/** Another day: the list is read again, and the event that is open when the list still has it. */
+function onDay(): void {
+  void load(false, true)
+}
+
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
-async function load(more = false): Promise<void> {
+async function load(more = false, again = false): Promise<void> {
   const seq = lists.bump()
   loading.value = true
   error.value = null
@@ -44,6 +51,7 @@ async function load(more = false): Promise<void> {
       touching: touching.value,
       limit: PAGE,
       offset: more ? rows.value.length : 0,
+      asOf: asOf.value,
     })
     if (lists.isStale(seq)) return
     rows.value = more ? [...rows.value, ...got.attacks] : got.attacks
@@ -56,6 +64,9 @@ async function load(more = false): Promise<void> {
         chosen.value = null
         attack.value = null
       }
+    } else if (again && chosen.value) {
+      // Decided on the list that just came in, never on one that an earlier answer left.
+      void open(chosen.value)
     }
   } catch (e) {
     if (!lists.isStale(seq)) error.value = message(e)
@@ -70,7 +81,7 @@ async function open(id: string): Promise<void> {
   opening.value = true
   error.value = null
   try {
-    const got = await fetchAttack(id)
+    const got = await fetchAttack(id, asOf.value)
     if (!details.isStale(seq)) attack.value = got
   } catch (e) {
     if (!details.isStale(seq)) {
@@ -88,11 +99,35 @@ async function connections(): Promise<void> {
   const id = attack.value.id
   try {
     if (!knowledge.available) await knowledge.hydrate()
-    if (await knowledge.follow(id)) emit('go-graph', id)
-    else error.value = knowledge.error ?? 'The connections could not be read.'
+    if (await knowledge.follow(id)) {
+      await drawDerived(attack.value)
+      emit('go-graph', id)
+    } else error.value = knowledge.error ?? 'The connections could not be read.'
   } finally {
     busy.value = false
   }
+}
+
+/** How many of those potentially affected the graph opens beside the event. */
+const MOST_DERIVED = 6
+
+/**
+ * Draws what the rule derived as lines of their own: from the event to each one potentially
+ * affected that a catalogue states, with the level and the path in words.
+ */
+async function drawDerived(of: Attack): Promise<void> {
+  const found = of.at_risk.filter((r) => r.who_id).slice(0, MOST_DERIVED)
+  for (const r of found) await knowledge.open(r.who_id as string, { add: true })
+  knowledge.derive(
+    found.map((r) => ({
+      type: 'potentially_affects',
+      from: of.id,
+      to: r.who_id as string,
+      props: { level: r.level, path: r.path.map((p) => `${p.from} ${p.relationship} ${p.to}`) },
+      sources: [],
+    })),
+  )
+  knowledge.focusId = of.id
 }
 
 const GROUPS: { id: string; title: string; hint: string; has: (r: AtRisk) => boolean }[] = [
@@ -194,6 +229,16 @@ onMounted(() => {
         <input v-model="touching" type="checkbox" data-testid="attacks-touching" @change="load()">
         Only where someone may be at risk
       </label>
+      <label class="flex items-center gap-2 text-xs text-muted">
+        As the catalogues stood on
+        <input
+          v-model="asOf"
+          type="date"
+          class="h-7 rounded border border-border bg-surface px-1 text-surface-foreground"
+          data-testid="attacks-as-of"
+          @change="onDay()"
+        >
+      </label>
       <p class="text-xs text-muted" aria-live="polite" data-testid="attacks-count">
         {{ loading ? 'Loading…' : `${total} events, latest first` }}
       </p>
@@ -237,6 +282,10 @@ onMounted(() => {
               · {{ attack.core === 'condition' ? 'in' : 'hit' }} {{ brief(attack.struck.map((s) => s.label)) }}</template
             >
           </p>
+          <p v-if="attack.as_of" class="mt-1 text-xs font-medium text-surface-foreground" data-testid="attack-as-of">
+            As the catalogues stood on {{ attack.as_of }}, with what we held that was published by then. Which
+            records are one entity is read as it is today.
+          </p>
           <p v-if="text('description')" class="mt-2 line-clamp-4 text-surface-foreground">{{ text('description') }}</p>
           <p class="mt-1 flex flex-wrap gap-x-3 text-xs">
             <a
@@ -272,6 +321,10 @@ onMounted(() => {
                 >
               </p>
               <p class="text-xs text-muted">According to {{ said(s.sources) }}.</p>
+              <p v-for="p in s.provided_by" :key="p.id" class="text-xs text-muted" data-testid="attack-provider">
+                Provided by <span class="text-surface-foreground">{{ p.label }}</span
+                >, according to {{ said(p.sources) }}.
+              </p>
             </li>
           </ul>
         </section>

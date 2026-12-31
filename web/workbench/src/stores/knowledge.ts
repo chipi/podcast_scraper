@@ -176,6 +176,18 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     return true
   }
 
+  /**
+   * Adds statements that a rule derived, between entities that are open. They are drawn as their
+   * own kind of line, and go when what is open is replaced.
+   */
+  function derive(found: KnowledgeEdge[]): void {
+    const next = new Map(edges.value)
+    for (const e of found) {
+      if (nodes.value.has(e.from) && nodes.value.has(e.to)) next.set(`${e.from}\0${e.type}\0${e.to}`, e)
+    }
+    edges.value = next
+  }
+
   function close(): void {
     gate.bump()
     loading.value = false
@@ -243,6 +255,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     has,
     open,
     follow,
+    derive,
     close,
     drawn,
   }

@@ -58,6 +58,8 @@ export interface Attack {
   props: Record<string, unknown>
   /** Its core type: an event that happened, or a condition that entities have. */
   core: string
+  /** The day whose releases were read, `YYYY-MM-DD`; null for the current ones. */
+  as_of: string | null
   sources: KnowledgeSource[]
   /** The entities of other datasets it is one with. */
   same: KnowledgeSame[]
@@ -71,6 +73,8 @@ export interface Attack {
     relationship: string
     sources: Stated[]
     proof: Words[]
+    /** Who a source says provides it. */
+    provided_by: { id: string; label: string; sources: Stated[] }[]
   }[]
   at_risk: AtRisk[]
   by: string[]
@@ -112,6 +116,8 @@ export async function fetchAttacks(ask: {
   touching: boolean
   limit: number
   offset: number
+  /** A day, `YYYY-MM-DD`: as the catalogues stood then. Empty for now. */
+  asOf?: string
 }) {
   const params = new URLSearchParams({
     q: ask.q,
@@ -119,12 +125,14 @@ export async function fetchAttacks(ask: {
     limit: String(ask.limit),
     offset: String(ask.offset),
   })
+  if (ask.asOf) params.set('as_of', ask.asOf)
   return answer<{ total: number; attacks: AttackRow[] }>(
     await fetchWithTimeout(`/api/attacks?${params.toString()}`),
   )
 }
 
-export async function fetchAttack(id: string) {
+export async function fetchAttack(id: string, asOf = '') {
   const params = new URLSearchParams({ id })
+  if (asOf) params.set('as_of', asOf)
   return answer<Attack>(await fetchWithTimeout(`/api/attacks/one?${params.toString()}`))
 }

@@ -73,6 +73,15 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "strikes": False,
             },
             {
+                "name": "potentially_affects",
+                "label": "potentially affects",
+                "inverse_label": "is potentially affected by",
+                "definition": "Derived by the exposure rule: a dataset says that they depend on "
+                "what the event affects, on who provides it, or on a kind it is of.",
+                "is_not": "A statement of any dataset, or a word that anybody was affected.",
+                "strikes": False,
+            },
+            {
                 "name": SAME_NAME,
                 "label": "has the same name as",
                 "inverse_label": "has the same name as",

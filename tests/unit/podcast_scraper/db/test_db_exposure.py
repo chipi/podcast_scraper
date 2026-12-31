@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 import pytest
@@ -171,6 +171,8 @@ def test_every_answer_carries_its_path_and_who_states_each_step(world: Connectio
             "relationship": "went through",
             "sources": CATALOGUE,
             "proof": [],
+            # Who makes it is stated by the other dataset, and says so.
+            "provided_by": [{"id": "object:test:sun", "label": "Sun", "sources": STATED}],
         }
     ]
     assert got["behind"] == [
@@ -413,3 +415,61 @@ def test_what_one_dataset_adds_to_a_relationship_another_states_is_kept(conn: Co
     assert [s["dataset"] for s in got["struck"][0]["sources"]] == ["First", "Second"]
     assert (got["known_on"], got["known_as"]) == ("2020-12", "known since")
     assert exposure.attacks(conn, **ADMIN)["attacks"][0]["at_risk"] == 1
+
+
+def test_an_event_is_read_as_its_catalogues_stood_on_a_day(conn: Connection) -> None:
+    """The first release says that the campaign was by Gang and went through Orion. The second,
+    four days later, renames it, gives it to Crew and no longer says what it went through. Asked
+    as of a day between the two, the first is the answer, with the release that said it."""
+    orion, gang = _product("orion", "Sun", "Orion"), _thing("gang", "Gang", "security.group")
+    crew = _thing("crew", "Crew", "security.group")
+    first = [
+        _link("camp", "security.attributed_to", "gang"),
+        _link("camp", "security.went_through", "orion", known_on="2020-12"),
+    ]
+    old = _thing("camp", "Big One", "security.campaign")
+    _load(conn, _release([orion, gang, crew, old], first, day=1))
+    new = _thing("camp", "The Big One", "security.campaign", props={"last_seen": "2025-06-01"})
+    second = [_link("camp", "security.attributed_to", "crew")]
+    _load(conn, _release([orion, gang, crew, new], second, day=5), raw="later", allow_loss=True)
+    _show(conn)
+    camp = "object:test:camp"
+
+    def on(day: Any) -> tuple[str, list[str], list[str], Any]:
+        got = exposure.attack(conn, camp, as_of=day, **ADMIN)
+        version = [s["version"] for s in got["sources"]]
+        return got["label"], got["by"], [s["label"] for s in got["struck"]], (version, got["as_of"])
+
+    assert on(None) == ("The Big One", ["Crew"], [], (["v5"], None))
+    assert on(date(2026, 1, 3)) == ("Big One", ["Gang"], ["Sun Orion"], (["v1"], "2026-01-03"))
+    assert on(date(2026, 1, 5))[:2] == ("The Big One", ["Crew"])
+    then = exposure.attack(conn, camp, as_of=date(2026, 1, 3), **ADMIN)
+    assert then["behind"][0]["sources"] == [
+        {"dataset": "Catalogue", "version": "v1", "released_at": "2026-01-01"}
+    ]
+    assert (then["known_on"], then["known_as"]) == ("2020-12", "known since")
+    # Before its first release the catalogue said nothing.
+    with pytest.raises(exposure.NoSuchAttack):
+        exposure.attack(conn, camp, as_of=date(2025, 12, 31), **ADMIN)
+    listed = exposure.attacks(conn, touching=False, as_of=date(2026, 1, 3), **ADMIN)["attacks"]
+    assert [(a["label"], a["struck"]) for a in listed] == [("Big One", ["Sun Orion"])]
+    assert exposure.attacks(conn, touching=False, as_of=date(2025, 12, 31), **ADMIN)["total"] == 0
+    assert [a["label"] for a in exposure.attacks(conn, touching=False, **ADMIN)["attacks"]] == [
+        "The Big One"
+    ]
+
+
+def test_as_of_a_day_only_items_published_by_then_name_what_is_on_the_page(
+    world: Connection,
+) -> None:
+    corpus = Corpus(world)
+    made = insert(entities).values(**entity_row("org:gang", "Gang"))
+    corpus.e["org:gang"] = world.execute(made.returning(entities.c.entity_id)).scalar_one()
+    early, _ = corpus.item("as-early", datetime(2026, 1, 2, tzinfo=timezone.utc))
+    late, _ = corpus.item("as-late", datetime(2026, 3, 1, tzinfo=timezone.utc))
+    corpus.mention(early, "org:gang")
+    corpus.mention(late, "org:gang")
+    camp = "object:test:camp"
+    assert exposure.attack(world, camp, **ADMIN)["mentioned"]["count"] == 2
+    then = exposure.attack(world, camp, as_of=date(2026, 2, 1), **ADMIN)["mentioned"]
+    assert [m["title"] for m in then["items"]] == ["Episode as-early"]

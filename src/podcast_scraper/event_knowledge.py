@@ -23,7 +23,12 @@ from podcast_scraper.knowledge_data import (
     Entity,
     UnreadableDataset,
 )
-from podcast_scraper.knowledge_types import RelationshipType, REFERENCE, EntityType
+from podcast_scraper.knowledge_types import (
+    CompetencyQuestion,
+    EntityType,
+    REFERENCE,
+    RelationshipType,
+)
 
 name = "event"
 #: The version of this module's types. Stored with every release.
@@ -121,6 +126,43 @@ _LINKS = (
         # cannot say (the ontology design, the walk's fifth case): to be remodelled with its
         # vertical. Until then the rule is read as affecting each.
         core="affects",
+    ),
+)
+
+
+#: What this vocabulary must answer on an empty platform from its public sources, with no model.
+#: tests/unit/podcast_scraper/db/test_competency_event.py proves each closed one on a fixture.
+competency_questions = (
+    CompetencyQuestion(
+        1,
+        "Which countries did this disaster strike?",
+        True,
+        test="test_1_which_countries_a_disaster_struck",
+    ),
+    CompetencyQuestion(
+        2,
+        "What is in shortage, and who makes it?",
+        True,
+        test="test_2_what_is_short_and_who_makes_it",
+    ),
+    CompetencyQuestion(
+        3,
+        "What does this trade rule set rules for?",
+        True,
+        test="test_3_what_a_trade_rule_sets_rules_for",
+    ),
+    CompetencyQuestion(
+        4,
+        "Who depends on what was struck, is short, or is under a rule?",
+        False,
+        gap="No public source states who depends on what. It comes from an installation's own "
+        "records, or from a report whose reading is attested.",
+    ),
+    CompetencyQuestion(
+        5,
+        "Which places, finer than a country, did a disaster strike?",
+        False,
+        gap="The sources are read to the country only: areas and sites are not loaded.",
     ),
 )
 
