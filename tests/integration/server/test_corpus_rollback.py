@@ -380,6 +380,68 @@ def test_a_rolled_back_episode_leaves_the_catalog_and_the_index_build_and_comes_
     assert _indexed(tmp_path / "lance-back") == ["ep-gone", "ep-kept"]
 
 
+def test_a_stale_catalog_read_right_after_a_rollback_does_not_list_the_episode(
+    pipeline: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The catalog is served stale while it rebuilds. Built before the rollback it holds the
+    episode, whose audience stays public: no reader lists it from that value (Player's
+    real-rollback test, 2026-12-31). After the undo one read omits it, then the rebuilt catalog
+    lists it again."""
+    import threading
+
+    from podcast_scraper.db.viewer import Viewer
+    from podcast_scraper.server import catalog_cache
+
+    corpus = tmp_path / "corpus"
+    _file_corpus(corpus)
+    _queue_nothing(monkeypatch)
+    _projections_recorded(monkeypatch)
+    client = _client(corpus)
+    release = threading.Event()
+    read_rows = catalog_cache._catalog_rows
+
+    def held_rows(root: Path) -> Any:
+        if threading.current_thread().name == "perf-cache-rebuild":
+            release.wait(timeout=10)
+        return read_rows(root)
+
+    def listed(viewer: Viewer) -> List[str]:
+        rows = catalog_cache.cached_catalog(corpus, viewer=viewer)
+        return sorted(r.episode_id for r in rows if r.episode_id)
+
+    assert _episode_ids(
+        client.get("/api/corpus/episodes", params={"path": str(corpus)}).json()
+    ) == ["ep-gone", "ep-kept"]
+    with corpus_rows_settled():
+        assert listed(Viewer.PUBLIC) == ["ep-gone", "ep-kept"]
+        monkeypatch.setattr(catalog_cache, "_catalog_rows", held_rows)
+        try:
+            gone = _delete(client, "episodes", "ep-gone")
+            assert gone.status_code == 200, gone.text
+            assert listed(Viewer.PUBLIC) == ["ep-kept"]
+            assert listed(Viewer.ADMIN) == ["ep-kept"]
+        finally:
+            release.set()
+            assert perf_cache.wait_for_rebuilds()
+        release.clear()
+        try:
+            undone = client.post(
+                f"/api/corpus/rollbacks/{gone.json()['rollback_id']}/undo",
+                params={"confirm": str(gone.json()["rollback_id"])},
+            )
+            assert undone.status_code == 200, undone.text
+        finally:
+            release.set()
+            assert perf_cache.wait_for_rebuilds()
+        # Accepted (database, 2026-12-31): the first read after the undo is served the stale
+        # catalog without the episode, an omission and not a leak, as after a republish; the
+        # rebuild it queues lists it again.
+        assert listed(Viewer.PUBLIC) == ["ep-kept"]
+        assert perf_cache.wait_for_rebuilds()
+        assert listed(Viewer.PUBLIC) == ["ep-gone", "ep-kept"]
+        assert listed(Viewer.ADMIN) == ["ep-gone", "ep-kept"]
+
+
 # --- the contract --------------------------------------------------------------------------------
 
 

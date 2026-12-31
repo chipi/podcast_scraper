@@ -43,7 +43,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, Optional, Tuple
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from podcast_scraper import perf_cache
 from podcast_scraper.content_types import catalogued_types, PODCAST_EPISODE
@@ -172,11 +172,19 @@ def _catalog_rows(root: Path) -> list[CatalogEpisodeRow]:
 
 
 def _not_public_items() -> frozenset[int]:
-    """The ids of the items whose audience is not public: a show in review's, a few."""
+    """The ids of the items that left what a public reader is shown: a show in review's (audience
+    not public) and every item an operator rolled back, whose audience stays public, so the
+    audience alone let a stale value built before the rollback list it (Player's real-rollback
+    test, 2026-12-31). Not every unserved item: one written unserved at import (about one news
+    item in twelve is withheld) was never in any cached value, so no stale value can name it, and
+    counting it would make the first readers after nearly every nightly build cold. A served item
+    a re-sync later makes unusable stays outside this set."""
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.schema import content_items
 
-    statement = select(content_items.c.item_id).where(content_items.c.audience != "public")
+    statement = select(content_items.c.item_id).where(
+        or_(content_items.c.audience != "public", content_items.c.rolled_back)
+    )
     with read_connection(corpus_ro_engine()) as conn:
         return frozenset(int(i) for i in conn.execute(statement).scalars())
 
@@ -185,10 +193,11 @@ def cached_catalog(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
     """The catalog of the served podcast items ``viewer`` may see, cached by
     :func:`catalog_token`; a fresh list copy per call. ``viewer`` has no default (RFC-138 §3).
 
-    The catalog is served stale while it rebuilds (``stale_ok``), so its rows' audience can be the
-    one before an unpublish. For anyone but an admin, which items are not public is read on the
-    token, never stale (one small statement a token), and those are dropped too: the first read
-    after an unpublish named the show (Player's review-show guard)."""
+    The catalog is served stale while it rebuilds (``stale_ok``), so its rows can be the ones
+    before an unpublish or a rollback. For anyone but an admin, which items are not shown is read
+    on the token, never stale (one small statement a token), and those are dropped too: the first
+    read after an unpublish named the show (Player's review-show guard). ``perf_cache`` serves no
+    stale value from before an item left that set, for any viewer (:func:`hidden_items`)."""
     rows = _shared_rows(root)
     if viewer.sees_review:
         return list(rows)
@@ -265,9 +274,10 @@ def studio_catalog(root: Path, *, viewer: Viewer) -> list[CatalogEpisodeRow]:
 
 
 def not_public_items(root: Path) -> frozenset[int]:
-    """The ids of the items not public, read on :func:`catalog_token` and never stale: what a
-    reader who does not see review drops from anything cached stale (the catalog, the slug index),
-    whose rows' audience can be the one before an unpublish."""
+    """The ids of the items not public or rolled back (:func:`_not_public_items`), read on
+    :func:`catalog_token` and never stale: what a reader who does not see review drops from
+    anything cached stale (the catalog, the slug index), whose rows can be the ones before an
+    unpublish or a rollback."""
     return hidden_items()
 
 
