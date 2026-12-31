@@ -67,6 +67,7 @@ from sqlalchemy import (
     cast,
     exc as sa_exc,
     exists,
+    false,
     func,
     Integer,
     literal,
@@ -82,6 +83,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, distinct_on
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.sql import ColumnElement, Select
 
+from podcast_scraper.db.corpus_rows import served_clause
 from podcast_scraper.db.fk_free import fk_free
 from podcast_scraper.db.schema import (
     cluster_builds,
@@ -559,13 +561,22 @@ def insight_shown_unrolled(i: Any) -> ColumnElement[bool]:
     ``rolled_back`` read as false; its other flags as stored): whether a rollback is the only
     reason the insight is hidden. ``check-corpus`` reads it; no surface does."""
     c = fk_free(content_items).alias()
-    item_served = exists().where(
-        c.c.item_id == i.c.item_id,
-        ~c.c.unusable,
-        ~c.c.withheld,
-        c.c.text_kept,
-    )
+    item_served = exists().where(c.c.item_id == i.c.item_id, served_unrolled(c))
     return and_(_insight_current(i, item_served), i.c.grounded.is_(True), _quoted(i))
+
+
+def served_unrolled(c: Any) -> ColumnElement[bool]:
+    """The served rule over ``content_items`` or an alias with ``rolled_back`` read as false: the
+    one :func:`~podcast_scraper.db.corpus_rows.served_clause`, so it cannot drift from the rule
+    the writers store."""
+    return served_clause(
+        {
+            "unusable": c.c.unusable,
+            "withheld": c.c.withheld,
+            "text_kept": c.c.text_kept,
+            "rolled_back": false(),
+        }
+    )
 
 
 def quote_shown(ev: Any, *, viewer: Viewer) -> ColumnElement[bool]:

@@ -8,9 +8,10 @@ re-sync's new title) is kept, and the undo refuses, naming the item, only when t
 longer rolled back or restoring the flag would not give the ``served`` it had (a flag a re-sync
 changed).
 
-A rollback that covers an item an earlier open rollback took writes a held row for it (``held``,
-before == after): the claim. An undo of the earlier rollback is refused while a later open
-rollback holds one of its items, so rollbacks are undone last-first.
+A rollback that takes a fresh item and also covers one an earlier open rollback took writes a held
+row for the latter (``held``, before == after): the claim. A request whose every item is already
+rolled back writes nothing and names the rollbacks that hold them. An undo of the earlier rollback
+is refused while a later open rollback holds one of its items, so rollbacks are undone last-first.
 
 The run scope finds its items by two sources and takes the union: the run's outcomes
 (``run_item_outcomes`` of the run whose ``ingestion_runs.natural_id`` is ``<run id>:<source>``) and
@@ -131,13 +132,13 @@ class Plan:
 @dataclass(frozen=True)
 class Result:
     """What a rollback or an undo did: ``items`` are the natural ids whose flag it flipped,
-    ``already`` those a rollback only holds a claim on; ``found_by`` and ``found`` are the plan's
-    (see :class:`Plan`)."""
+    ``already`` the items an earlier open rollback took, each with the ids that hold it
+    (:func:`holders`); ``found_by`` and ``found`` are the plan's (see :class:`Plan`)."""
 
     rollback_id: Optional[int]
     natural_id: Optional[str]
     items: list[str]
-    already: list[str]
+    already: list[dict[str, Any]]
     found_by: dict[str, int] = field(default_factory=dict)
     found: dict[str, list[str]] = field(default_factory=dict)
 
@@ -268,6 +269,21 @@ def served_after(conn: Connection, plan: Plan) -> int:
     return served_podcast_items(conn) - leaving
 
 
+def holders(conn: Connection, items: list[Candidate]) -> list[dict[str, Any]]:
+    """Each of ``items`` (already rolled back) by natural id, with the ids of the open rollbacks
+    that took or hold it, oldest first."""
+    if not items:
+        return []
+    held_by: dict[int, list[int]] = {c.item_id: [] for c in items}
+    for item_id, rollback_id in conn.execute(
+        select(item_rollback_items.c.item_id, item_rollback_items.c.rollback_id)
+        .where(item_rollback_items.c.item_id.in_(sorted(held_by)), item_rollback_items.c.open)
+        .order_by(item_rollback_items.c.rollback_id)
+    ).all():
+        held_by[int(item_id)].append(int(rollback_id))
+    return [{"natural_id": c.natural_id, "held_by": held_by[c.item_id]} for c in items]
+
+
 def roll_back(
     conn: Connection,
     plan: Plan,
@@ -280,11 +296,14 @@ def roll_back(
 ) -> Result:
     """Set ``rolled_back`` on the plan's items that are not, and write the receipt; the revision
     is the caller's (:func:`roll_back_under_leases`). An item already rolled back keeps the first
-    rollback's flag flip and is named; this rollback records a held row for it, so the earlier
-    rollback cannot be undone from under it. A plan whose every item is already rolled back writes
-    that receipt and flips nothing."""
-    already = [c.natural_id for c in plan.already]
+    rollback's flag flip and is named with the open rollbacks that hold it (:func:`holders`); when
+    the rollback also takes a fresh item it records a held row for it, so the earlier rollback
+    cannot be undone from under it. A plan whose every item is already rolled back writes nothing:
+    a receipt is only written for a change."""
+    already = holders(conn, plan.already)
     fresh = plan.fresh
+    if not fresh:
+        return Result(None, None, [], already, plan.found_by, plan.found)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     natural_id = ":".join(p for p in (scope, target, feed, stamp) if p)
     rollback_id = conn.execute(

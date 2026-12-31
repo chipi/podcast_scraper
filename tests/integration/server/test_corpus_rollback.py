@@ -425,21 +425,34 @@ def test_deleting_an_episode_sets_the_flag_and_writes_the_receipt(world: Dict[st
     }
 
 
-def test_a_second_delete_names_the_item_as_already_rolled_back_and_writes_nothing(
+def test_a_second_delete_names_the_rollback_that_holds_the_item_and_writes_nothing(
     world: Dict[str, Any],
 ) -> None:
     client = world["client"]
-    assert _delete(client, "episodes", "ep-a1").status_code == 200
+    first = _delete(client, "episodes", "ep-a1")
+    assert first.status_code == 200
+    first_id = first.json()["rollback_id"]
     revision = _revision(world["url"])
+    holds = [{"natural_id": "ep-a1", "held_by": [first_id]}]
 
+    dry = client.request(
+        "DELETE", "/api/corpus/episodes/ep-a1", params={"confirm": "ep-a1", "dry_run": "true"}
+    )
     again = _delete(client, "episodes", "ep-a1")
 
-    assert again.status_code == 200
-    assert (again.json()["withdrawn"], again.json()["already_rolled_back"]) == ([], ["ep-a1"])
-    assert again.json()["index"] is None and _revision(world["url"]) == revision
-    # It flips nothing but records its claim: a held row, so the first rollback is undone after it.
-    assert _count(world["url"], item_rollbacks) == 2
-    assert _rows_of(world["url"], again.json()["rollback_id"]) == [("ep-a1", True, True)]
+    assert dry.status_code == 200, dry.text
+    assert (dry.json()["would_withdraw"], dry.json()["already_rolled_back"]) == ([], holds)
+    assert again.status_code == 200, again.text
+    body = again.json()
+    assert (body["rollback_id"], body["withdrawn"], body["already_rolled_back"]) == (
+        None,
+        [],
+        holds,
+    )
+    assert body["index"] is None and _revision(world["url"]) == revision
+    # A receipt is written only for a change: the first rollback's is the only one.
+    assert _count(world["url"], item_rollbacks) == 1
+    assert _rows_of(world["url"], first_id) == [("ep-a1", True, False)]
 
 
 def test_dry_run_writes_nothing(world: Dict[str, Any]) -> None:
@@ -782,7 +795,10 @@ def test_rollbacks_that_overlap_are_undone_last_first(world: Dict[str, Any]) -> 
     url_, client = world["url"], world["client"]
     first = _delete(client, "episodes", "ep-a1").json()["rollback_id"]
     second = _delete(client, "runs", "R1", feed="a").json()
-    assert (second["withdrawn"], second["already_rolled_back"]) == (["ep-a2"], ["ep-a1"])
+    assert (second["withdrawn"], second["already_rolled_back"]) == (
+        ["ep-a2"],
+        [{"natural_id": "ep-a1", "held_by": [first]}],
+    )
     assert _rows_of(url_, second["rollback_id"]) == [("ep-a1", True, True), ("ep-a2", True, False)]
     revision = _revision(url_)
 

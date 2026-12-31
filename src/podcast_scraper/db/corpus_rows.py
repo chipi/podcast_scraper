@@ -54,6 +54,9 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Optional, Tuple
 from urllib.parse import urlsplit
 
+from sqlalchemy import and_, not_
+from sqlalchemy.sql import ColumnElement
+
 from podcast_scraper.content_types import item_content_type
 from podcast_scraper.db.corpus_keys import (
     external_item_id,
@@ -116,6 +119,15 @@ logger = logging.getLogger(__name__)
 #: of snapshot-prod-20261124: 3,522 and 3,522, none in only one).
 NOT_SERVED = 0
 SERVED = 1
+
+#: The served rule as each flag's value on a served item: :func:`served_from` and
+#: :func:`served_clause` both read it, so the Python and the SQL forms cannot drift.
+SERVED_WHEN: Mapping[str, bool] = {
+    "unusable": False,
+    "withheld": False,
+    "rolled_back": False,
+    "text_kept": True,
+}
 
 _EPISODE_TEXT_ATTRS = ("description", "link", "image_url")
 _CONTENT_TEXT_ATTRS = ("media_url", "media_type", "media_id")
@@ -203,7 +215,19 @@ def served_from(
     """The one rule: an item is served unless it is unusable, withheld, rolled back or its text is
     not kept. ``rolled_back`` is the stored row's (an operator's, never the document's), so a
     writer passes the stored value and a new item has none."""
-    return NOT_SERVED if unusable or withheld or rolled_back or not text_kept else SERVED
+    flags = {
+        "unusable": unusable,
+        "withheld": withheld,
+        "rolled_back": rolled_back,
+        "text_kept": text_kept,
+    }
+    return SERVED if all(bool(flags[k]) is v for k, v in SERVED_WHEN.items()) else NOT_SERVED
+
+
+def served_clause(flags: Mapping[str, Any]) -> ColumnElement[bool]:
+    """:func:`served_from` over one SQL expression per flag of :data:`SERVED_WHEN`, for a reader
+    that cannot read the stored ``served`` (one flag read as other than stored)."""
+    return and_(*(flags[k] if v else not_(flags[k]) for k, v in SERVED_WHEN.items()))
 
 
 def served_for(doc: Mapping[str, Any]) -> int:

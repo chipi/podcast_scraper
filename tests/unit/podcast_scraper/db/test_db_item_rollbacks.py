@@ -4,13 +4,17 @@ served rule; a rolled-back item is not served, whatever else is true of it."""
 
 from __future__ import annotations
 
+from itertools import product
+
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, text
+from sqlalchemy import Boolean, column, create_engine, select, text, values
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
 from podcast_scraper.db import migrate
+from podcast_scraper.db.corpus_rows import SERVED, served_clause, served_from
+from podcast_scraper.db.graph import served_unrolled
 from podcast_scraper.db.settings import normalize_url
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
@@ -181,3 +185,32 @@ def test_a_rollback_is_undone_with_its_actor_or_not_at_all(url: str) -> None:  #
                 c.rollback()
     finally:
         engine.dispose()
+
+
+_FLAGS = ("unusable", "withheld", "text_kept", "rolled_back")
+
+
+def test_the_sql_served_rules_equal_served_from_on_every_flag_combination(
+    url: str,  # noqa: F811
+) -> None:
+    """``served_clause`` and ``graph.served_unrolled`` (the check's rolled-back-cleared rule) give
+    what ``served_from`` gives, on all 16 flag combinations: the SQL forms cannot drift from it."""
+    flags = values(*(column(f, Boolean) for f in _FLAGS), name="flags").data(
+        list(product((False, True), repeat=len(_FLAGS)))
+    )
+    query = select(
+        *(flags.c[f] for f in _FLAGS),
+        served_clause({f: flags.c[f] for f in _FLAGS}),
+        served_unrolled(flags),
+    )
+    engine = create_engine(normalize_url(url))
+    try:
+        with engine.connect() as c:
+            rows = c.execute(query).all()
+    finally:
+        engine.dispose()
+    assert len(rows) == 16
+    for *bits, clause, unrolled in rows:
+        given = dict(zip(_FLAGS, bits))
+        assert clause is (served_from(**given) == SERVED), given
+        assert unrolled is (served_from(**{**given, "rolled_back": False}) == SERVED), given

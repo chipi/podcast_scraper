@@ -146,7 +146,7 @@ def _plan_body(
         "scope": scope,
         "target": target,
         "would_withdraw": [c.natural_id for c in plan.fresh],
-        "already_rolled_back": [c.natural_id for c in plan.already],
+        "already_rolled_back": rollbacks.holders(conn, plan.already),
         "sources": plan.by_source(),
         "found_by": plan.found_by,
         "found": plan.found,
