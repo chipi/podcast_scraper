@@ -74,6 +74,51 @@ def episode_storyline(corpus_root: Path, storyline_id: str) -> Dict[str, Any] | 
     return next((c for c in _clusters()[1] if c["natural_id"] == storyline_id), None)
 
 
+def _id_history() -> Dict[str, str | None]:
+    """The published build's id changes, ``old id -> new id`` (``None`` when gone), from
+    ``intents.cluster_id_history``, cached on the catalog token; none while no installed extension
+    provides groupings."""
+    if not groupings.available():
+        return {}
+    from podcast_scraper.db import intents
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.server import catalog_cache
+
+    def _read() -> Dict[str, str | None]:
+        with read_connection(corpus_ro_engine()) as conn:
+            return {
+                r["old_natural_id"]: r["new_natural_id"] for r in intents.cluster_id_history(conn)
+            }
+
+    found: Dict[str, str | None] = perf_cache.get_or_compute(
+        "groupings_served_history", "rows", catalog_cache.catalog_token(), _read, stale_ok=True
+    )
+    return found
+
+
+def cluster_successor(corpus_root: Path, natural_id: str) -> Dict[str, str] | None:
+    """Where a theme or storyline id that left the build went: ``{kind, id}`` of the live cluster
+    its id history leads to, hop by hop (``kind`` ``theme`` or ``storyline``), so a saved link
+    names the id to go to; ``None`` for a live id, an id gone with no successor, a chain that ends
+    on an id the build does not serve, or a loop."""
+    themes, storylines = _clusters()
+    live = {c["natural_id"]: "theme" for c in themes}
+    live.update({c["natural_id"]: "storyline" for c in storylines})
+    history = _id_history()
+    current, seen = natural_id.strip(), set()
+    if current in live:
+        return None
+    while current not in live:
+        if current in seen:
+            return None
+        seen.add(current)
+        nxt = history.get(current)
+        if nxt is None:
+            return None
+        current = nxt
+    return {"kind": live[current], "id": current}
+
+
 def _storyline_rank(c: Mapping[str, Any], m: Mapping[str, Any]) -> Tuple[Any, ...]:
     """Which storyline a topic in two maps to (Ingestion's rule, CRFC-009 batch 5, as the
     extension's own map ranks them): the active storyline it anchors, else the active one where

@@ -184,3 +184,14 @@ def test_a_topics_builds_storyline_perspectives_are_todays(
         is None
     )
     assert asked == [{"members": ["topic:ai", "topic:ml"], "keep": None}]
+
+
+def test_a_gone_ids_successor_is_read_from_the_published_builds_history(
+    build: Callable[..., Path],
+) -> None:
+    # The imported groupings' history: tc:old-ai went to tc:ai (served), tc:gone went nowhere.
+    from podcast_scraper.search import groupings_served
+
+    root = build("episodes", _EPISODE_STORYLINES)
+    assert groupings_served.cluster_successor(root, "tc:old-ai") == {"kind": "theme", "id": "tc:ai"}
+    assert groupings_served.cluster_successor(root, "tc:gone") is None
