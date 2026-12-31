@@ -1306,19 +1306,23 @@ and others in the output) are not 0085's.
 
    ```bash
    env PYTHONPATH=<checkout>/src:<checkout>/docs/changes/0085_asr_loops_cut \
-     POST_CHECK_URL=<prod's corpus_ro URL, never printed> \
      python <checkout>/docs/changes/0085_asr_loops_cut/post_apply_checks.py \
-       --read-only env:POST_CHECK_URL -
+       --read-only file:/run/ro_url -
    ```
 
-   `<checkout>` is Public at the release commit. The `-` means Common is installed, as in prod's
-   image. The check judges every vector `post_apply_checks.out` lists as 0085's (284): each of
+   It runs inside a container that mounts prod's corpus_ro URL secret file at `/run/ro_url`, read
+   only. The script reads that file itself and checks it holds one postgresql URL; it never prints
+   the URL, and no environment variable holds it (the operator's rule: a tool takes its key file
+   by path). `<checkout>` is Public at the release commit. The `-` means Common is installed, as
+   in prod's image. The check judges every vector `post_apply_checks.out` lists as 0085's (284): each of
    the 259 stale ones must be current against its document, and each of the 25 orphans must be
    gone. The last line is `POST-CHECK: PASS` (exit 0). `POST-CHECK: FAIL` (exit 1) names each
    unresolved vector, and it stops the release.
 
    Tested before the release: `test_post_apply_checks.py`, beside the script, red first (6 tests:
-   the listed ids read from the committed output, and each verdict), then `6 passed`. On
+   the listed ids read from the committed output, and each verdict), then `6 passed`. The
+   `file:` source (2026-12-31) has 8 more, on the SOURCE forms: run against the script before it,
+   they fail at collection; with it, `14 passed`. On
    `rhx_clone_rebuild4`, as corpus_ro, before any apply: `POST-CHECK: FAIL`, with the 25 orphans
    still stored and the 259 stale vectors current, as expected when 0085 isn't applied. In a
    rolled-back apply with no index step: `POST-CHECK: FAIL`, 284 of 284 unresolved (259 still

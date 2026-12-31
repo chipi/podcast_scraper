@@ -20,8 +20,9 @@ Ids and counts only; no text is printed.
 ``--read-only`` is §10's post-check after the index step: no apply, one read-only transaction.
 Every vector ``post_apply_checks.out`` lists as 0085's must be resolved: a stale one current
 against its document, an orphan no longer stored. The last line is ``POST-CHECK: PASS`` (exit 0)
-or ``POST-CHECK: FAIL`` (exit 1). SOURCE is ``rhx`` or ``env:NAME``; COMMON is a Common checkout,
-or ``-`` when Common is installed (prod's image).
+or ``POST-CHECK: FAIL`` (exit 1). SOURCE is ``rhx``, ``env:NAME`` or ``file:/abs/path`` (a file
+holding the URL, read and checked here, never printed); COMMON is a Common checkout, or ``-``
+when Common is installed (prod's image).
 
     env PYTHONPATH=<public wt>/src:<this dir> python post_apply_checks.py --read-only SOURCE COMMON
 """
@@ -159,10 +160,43 @@ def check_listed(docs, stored, listed):
     return {"ok": not failures, "failures": dict(failures)}
 
 
+def database_url(source):
+    """``(url, None)`` for the database ``source`` names, else ``(None, why)``; the URL is never
+    in ``why``. ``rhx``: rhx_clone_rebuild4 as corpus_ro. ``env:NAME``: the URL in that
+    environment variable. ``file:/abs/path``: the URL in that file, read and checked here, so a
+    container that mounts the secret file passes its path and no environment holds the URL (the
+    operator's rule: a tool takes its key file by path)."""
+    if source == "rhx":
+        import ro38
+
+        return ro38.url(), None
+    if source.startswith("env:"):
+        if os.environ.get(source[4:]):
+            return os.environ[source[4:]], None
+        return None, f"no database for {source!r}: {source[4:]} is not set"
+    if source.startswith("file:"):
+        path = Path(source[5:])
+        if not path.is_absolute():
+            return None, f"no database for {source!r}: the path is not absolute"
+        if not path.is_file():
+            return None, f"no database for {source!r}: no such file"
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError) as exc:
+            return None, f"no database for {source!r}: unreadable ({type(exc).__name__})"
+        lines = [line.strip() for line in lines if line.strip()]
+        if len(lines) != 1:
+            return None, f"no database for {source!r}: want one line, found {len(lines)}"
+        if not lines[0].startswith(("postgresql://", "postgresql+psycopg://", "postgres://")):
+            return None, f"no database for {source!r}: its line is not a postgresql URL"
+        return lines[0], None
+    return None, f"no database for {source!r} (rhx, env:NAME, or file:/abs/path)"
+
+
 def read_only_main(source, common, out_path):
     """The §10 post-check: no apply, a read-only transaction on the database ``source`` names
-    (``rhx`` for rhx_clone_rebuild4 as corpus_ro, or ``env:NAME`` for the URL in that environment
-    variable, never printed), with Common loaded from ``common`` (``-`` when it is installed)."""
+    (:func:`database_url`; the URL is never printed), with Common loaded from ``common`` (``-``
+    when it is installed)."""
     if common != "-":
         sys.path.insert(0, str(Path(__file__).parents[1] / "0081_bridge_ids_on_their_rows"))
         from shim import load
@@ -175,14 +209,9 @@ def read_only_main(source, common, out_path):
     from podcast_scraper.search.two_tier_rows import config_build_settings
     from podcast_scraper.upgrade.migrations import m0085_asr_loops_cut as m
 
-    if source == "rhx":
-        import ro38
-
-        url = ro38.url()
-    elif source.startswith("env:") and os.environ.get(source[4:]):
-        url = os.environ[source[4:]]
-    else:
-        print(f"STOP: no database for {source!r} (rhx, or env:NAME with NAME set)")
+    url, refused = database_url(source)
+    if url is None:
+        print(f"STOP: {refused}")
         return 2
     listed = listed_from_out(out_path)
     keys = {k for ks in listed.values() for k in ks}
