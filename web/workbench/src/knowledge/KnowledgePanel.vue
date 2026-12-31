@@ -7,13 +7,15 @@ import { useGraphNavigationStore } from '../stores/graphNavigation'
 import { useKnowledgeStore } from '../stores/knowledge'
 import { useSubjectStore } from '../stores/subject'
 import { StaleGeneration } from '../utils/staleGeneration'
-import { iconOf, LOOKS } from './kinds'
+import { HINTS, iconOf, LOOKS } from './kinds'
 
 const store = useKnowledgeStore()
 const artifacts = useArtifactsStore()
 const subject = useSubjectStore()
 const nav = useGraphNavigationStore()
 const q = ref('')
+/** Only entities of this type are looked for; empty for any. */
+const only = ref('')
 const found = ref<KnowledgeFound[]>([])
 const searched = ref('')
 const failed = ref('')
@@ -23,7 +25,17 @@ let timer: ReturnType<typeof setTimeout> | undefined
 
 onMounted(() => void store.hydrate())
 
-watch(q, (value) => {
+/** The entity types there are entities of, by their name on screen. */
+const types = computed(() =>
+  Object.values(store.kinds)
+    .map((k) => ({ name: k.name, label: k.label }))
+    .sort((a, b) => a.label.localeCompare(b.label)),
+)
+
+/** Whether a line drawn now is a hint and not a stated relationship: the key says what it means. */
+const hinted = computed(() => [...store.edges.values()].some((e) => HINTS.has(e.type)))
+
+watch([q, only], ([value]) => {
   clearTimeout(timer)
   const text = value.trim()
   const seq = gate.bump()
@@ -38,7 +50,7 @@ watch(q, (value) => {
 
 async function search(text: string, seq: number): Promise<void> {
   try {
-    const got = await findKnowledge(text)
+    const got = await findKnowledge(text, 12, only.value)
     if (gate.isStale(seq)) return
     found.value = got.entities
     searched.value = text
@@ -78,6 +90,16 @@ function move(step: number): void {
     class="relative z-20 flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-2 py-1.5 text-xs"
     data-testid="knowledge-panel"
   >
+    <select
+      v-if="types.length"
+      v-model="only"
+      class="h-7 max-w-[11rem] rounded border border-border bg-surface px-1 text-surface-foreground"
+      aria-label="Entity type to find"
+      data-testid="knowledge-type"
+    >
+      <option value="">Any type</option>
+      <option v-for="t in types" :key="t.name" :value="t.name">{{ t.label }}</option>
+    </select>
     <div class="relative w-full max-w-sm">
       <input
         v-model="q"
@@ -149,7 +171,7 @@ function move(step: number): void {
         class="absolute left-0 right-0 top-full mt-1 rounded border border-border bg-elevated px-2 py-1.5 text-muted shadow-lg"
         role="status"
       >
-        Nothing in the reference data is called “{{ searched }}”.
+        Nothing in the reference data is called “{{ searched }}”{{ only ? ', of this type' : '' }}.
       </p>
     </div>
     <template v-if="store.isOpen">
@@ -157,6 +179,11 @@ function move(step: number): void {
         <strong class="font-semibold text-surface-foreground">{{ focus?.label }}</strong>
         · {{ store.nodes.size }} entities, {{ store.edges.size }} relationships · double-click one to open its
         relationships
+      </span>
+      <span class="text-muted" data-testid="knowledge-key">
+        Solid line: a catalogue states it.<template v-if="hinted">
+          Dashed line: possibly the same entity, by name or number; nobody states it.</template
+        >
       </span>
       <label
         v-if="artifacts.parsedList.length"

@@ -129,8 +129,9 @@ export function fetchKnowledgeDatasets() {
   return get<{ datasets: KnowledgeDataset[] }>('/api/knowledge/datasets')
 }
 
-export function findKnowledge(q: string, limit = 12) {
+export function findKnowledge(q: string, limit = 12, entityType = '') {
   const params = new URLSearchParams({ q, limit: String(limit) })
+  if (entityType) params.set('entity_type', entityType)
   return get<{ entities: KnowledgeFound[] }>(`/api/knowledge/entities?${params.toString()}`)
 }
 

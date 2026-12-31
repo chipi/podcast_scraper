@@ -11,7 +11,7 @@ import { useKnowledgeStore } from '../stores/knowledge'
 import type { GraphNeighborRow } from '../utils/graphNeighbors'
 import { cytoscapeNodeLabelColorFromTheme } from '../utils/cyGraphStylesheet'
 import { canonicalArtifactEdgeType } from '../utils/parsing'
-import { CHROME, DERIVED, iconOf, LINK_LAYOUT, LOOKS, STIX_NODES } from './kinds'
+import { CHROME, HINTS, iconOf, LINK_LAYOUT, LOOKS, STIX_NODES } from './kinds'
 import KnowledgePanel from './KnowledgePanel.vue'
 import KnowledgePossibly from './KnowledgePossibly.vue'
 import KnowledgeSection from './KnowledgeSection.vue'
@@ -75,7 +75,7 @@ graphStylesheet.register({
         color: cytoscapeNodeLabelColorFromTheme(),
         opacity: 0.85,
         'text-rotation': 'autorotate',
-        ...(DERIVED.has(type) ? { 'line-style': 'dashed', 'target-arrow-shape': 'none' } : {}),
+        ...(HINTS.has(type) ? { 'line-style': 'dashed', 'target-arrow-shape': 'none' } : {}),
       },
     }))
     return [...nodes, ...stix, ...edges]
