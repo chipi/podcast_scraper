@@ -208,15 +208,15 @@ looked up; the kind of interest in a place; answers that fit a place; places fro
 
 **Packages, so that an SBOM is watched.** The first run showed that an SBOM of packages was almost blind: 150
 of 166 components had no identifier a catalogue lists. A new source, `osv-exploited`, reads the vulnerability
-records of seven package ecosystems (Maven, PyPI, Go, NuGet, RubyGems, crates.io, Packagist) and keeps those
-about a vulnerability CISA lists as exploited: 140 vulnerabilities in 166 packages, 244 statements. A component
+records of eight package ecosystems (Maven, PyPI, Go, NuGet, RubyGems, crates.io, Packagist, npm) and keeps
+those about a vulnerability CISA lists as exploited: 156 vulnerabilities in 232 packages, 313 statements. A component
 is matched by its package identifier (PURL), written the one way its ecosystem compares names.
 
 | Decision | Why |
 | --- | --- |
 | The whole file of each ecosystem is fetched, and nothing is asked about one's own packages | Asking a service "is this package affected" would tell it what one runs. The inventory never leaves the installation |
 | Only the exploited set is kept | The same choice as for the NVD: the first set that matters, and small. All records of these ecosystems are some 64,000 |
-| npm is left out | Its file is some 230 MB at every refresh. It is the largest gap of this source |
+| npm is read, and its notices of malicious packages are passed over unread | npm was left out at first for the size of its file (215 MB), which was a poor reason: it is fetched in seconds, and 226,000 of its 235,000 records are such notices, which are no vulnerabilities. 19 records about exploited vulnerabilities remain, in 66 packages |
 | A version that a record lists one by one is affected, whatever its form | "5.2.19.RELEASE" cannot be put in order by a guess, and the record names it itself |
 | One bound that can be compared decides | "From 2.0-beta9, before 2.3.1": 2.14.1 is not before 2.3.1, whatever beta9 means. Without this, a fixed version could not be named beside such a range |
 | An asset with both identifiers is watched as the product | One vulnerability stated of a product and of its package is one finding, not two |
@@ -277,7 +277,7 @@ first):
 surrounds them. Thirteen small territories have no outline. For a Go module the tools do not agree on how the
 major version is written; both ways that are known are read.
 
-**Cut:** npm; ranges by commits; an area other than a whole country (a region drawn by hand, a distance from a
+**Cut:** notices of malicious packages; ranges by commits; an area other than a whole country (a region drawn by hand, a distance from a
 border); a finer outline; a map projection that keeps areas true; a way from the map to the event's own page.
 
 ## Abstract

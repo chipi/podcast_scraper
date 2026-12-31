@@ -157,8 +157,8 @@ sources:
   - name: osv-exploited
     authority: curator
     asserts: [security.weakness_in]
-    covers: "The vulnerabilities CISA lists as exploited that are in a package of Maven, PyPI, Go, NuGet, RubyGems, crates.io or Packagist: each with the package by its identifier (PURL), the affected ranges, and the versions listed one by one."
-    lacks: "Vulnerabilities that are not listed as exploited; npm; ranges by commits of a repository; packages of operating systems."
+    covers: "The vulnerabilities CISA lists as exploited that are in a package of Maven, PyPI, Go, NuGet, RubyGems, crates.io, Packagist or npm: each with the package by its identifier (PURL), the affected ranges, and the versions listed one by one."
+    lacks: "Vulnerabilities that are not listed as exploited; notices of malicious packages; ranges by commits of a repository; packages of operating systems."
     reader: osv
     provider: osv
     dataset_id: osv-exploited

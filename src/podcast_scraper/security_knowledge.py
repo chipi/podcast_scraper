@@ -948,9 +948,12 @@ def read_nvd(raw: bytes) -> Release:
     return Release(stamp[:10], _time(stamp), tuple(things.values()), tuple(links), skipped)
 
 
-#: The package ecosystems whose vulnerability records are read. npm is left out for now: its
-#: file is some 230 MB at every refresh.
-OSV_ECOSYSTEMS = ("Maven", "PyPI", "Go", "NuGet", "RubyGems", "crates.io", "Packagist")
+#: The package ecosystems whose vulnerability records are read. npm's file is the large one
+#: (some 215 MB in 2026): nearly all of it is notices of malicious packages, which are no
+#: vulnerabilities and are passed over unread.
+OSV_ECOSYSTEMS = ("Maven", "PyPI", "Go", "NuGet", "RubyGems", "crates.io", "Packagist", "npm")
+#: Records that are notices of a malicious package, by the name of their file.
+_OSV_NOT_READ = ("MAL-",)
 #: CISA's list, for the numbers of the vulnerabilities that are known to be exploited.
 _KEV_LIST = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 #: The most versions kept of those a record lists one by one as affected.
@@ -976,6 +979,8 @@ def gather_osv(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
         try:
             with zipfile.ZipFile(io.BytesIO(fetch(f"{spec.url}/{ecosystem}/all.zip"))) as files:
                 for name in files.namelist():
+                    if name.startswith(_OSV_NOT_READ):
+                        continue
                     record = json.loads(files.read(name))
                     said = {
                         record.get("id"),

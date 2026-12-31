@@ -99,9 +99,11 @@ def test_only_the_records_of_exploited_vulnerabilities_are_kept_of_each_ecosyste
             one,
             _record("GHSA-2", "CVE-2026-9999"),
             _record("GHSA-3", "CVE-2026-0002", withdrawn="2026-02-02T00:00:00Z"),
-            _record("MAL-1"),
         ),
         "Maven": _zipped(_record("GHSA-4", upstream=["CVE-2026-0002"])),
+        # A notice of a malicious package is no vulnerability: of npm's 235,000 records 226,000
+        # are such notices. They are passed over unread, even one that names a listed number.
+        "npm": _zipped(_record("MAL-2026-1", "CVE-2026-0001"), _record("GHSA-5", "CVE-2026-0001")),
     }
 
     def fetch(url: str) -> bytes:
@@ -112,7 +114,8 @@ def test_only_the_records_of_exploited_vulnerabilities_are_kept_of_each_ecosyste
 
     raw = sk.gather_osv(fetch, SPEC)
     doc = json.loads(raw)
-    assert [r["id"] for r in doc["records"]] == ["GHSA-1", "GHSA-4"]
+    assert [r["id"] for r in doc["records"]] == ["GHSA-1", "GHSA-4", "GHSA-5"]
+    assert "npm" in sk.OSV_ECOSYSTEMS
     assert doc["exploited"] == ["CVE-2026-0001", "CVE-2026-0002"]
     # What moves by itself, or is not read, is not kept: the same records give the same file.
     assert "published" not in doc["records"][0] and raw == sk.gather_osv(fetch, SPEC)
@@ -197,7 +200,7 @@ def test_only_the_ecosystems_that_are_read_give_packages() -> None:
         return {"package": package, "versions": ["1.0"]}
 
     affected = [
-        entry("npm", "pkg:npm/gate"),
+        entry("SwiftURL", "pkg:swift/gate"),
         entry("PyPI", "pkg:pypi/gate"),
         entry("Maven:central", "pkg:maven/a/gate"),
     ]
