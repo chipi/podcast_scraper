@@ -255,6 +255,58 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
     await expect(page.getByTestId('knowledge-key')).toContainText('Dashed line: possibly the same entity')
   })
 
+  test('an event says which of my assets it concerns, and leads to them', async ({ page }) => {
+    const gate = { id: 'object:test:gate', label: 'Acme Gate', how: 'identifier' }
+    await page.route('**/api/assets/findings', (route) =>
+      json(route, {
+        assets: [
+          { id: 1, name: 'Front gate', version: '3.1', cpe: 'cpe:2.3:a:acme:gate', note: '', matched: gate, not_watched: null },
+          { id: 2, name: 'Back gate', version: '4.0', cpe: 'cpe:2.3:a:acme:gate', note: '', matched: gate, not_watched: null },
+          { id: 3, name: 'Ledger', version: '', cpe: '', note: '', matched: null, not_watched: 'it has no identifier' },
+        ],
+        findings: [
+          {
+            id: `1|${EVENT_ID}`,
+            asset: { id: 1, name: 'Front gate', version: '3.1' },
+            matched: gate,
+            subject: { id: EVENT_ID, label: 'Storm', entity_type: 'security.campaign', number: 'C9001', known_on: '2026-02-01', known_as: 'last seen', action: '', url: null },
+            level: 'affected_by_version',
+            fixed_in: ['3.2'],
+            stated_versions: [{ to_excluding: '3.2' }],
+            more_versions: 0,
+            every_version: false,
+            only_with: [],
+            only_for: [],
+            truncated: false,
+            path: [],
+            status: null,
+          },
+        ],
+        open: 1,
+        outside: [{ asset: { id: 2, name: 'Back gate', version: '4.0' }, subject_id: EVENT_ID }],
+        not_affected_by_version: 1,
+      }),
+    )
+    await page.getByTestId('main-tab-risks').click()
+    await expect(page.getByTestId(`attack-mine-${EVENT_ID}`)).toHaveText('concerns 1 of your assets')
+    const mine = page.getByTestId('attack-assets')
+    await expect(mine.getByTestId('attack-asset-1')).toContainText('Front gate 3.1 · affected by version')
+    await expect(mine.getByTestId('attack-asset-1')).toContainText('First version not affected: 3.2')
+    await expect(mine.getByTestId('attack-assets-outside')).toHaveText('Not reached, by version: Back gate 4.0')
+    await expect(mine.getByTestId('attack-assets-watched')).toContainText('1 of your 3 assets are not watched')
+
+    // Only what concerns my assets: the same event, from the inventory's side.
+    await page.getByTestId('attacks-mine').check()
+    await expect(page.getByTestId('attacks-count')).toHaveText('1 events that concern your assets, latest first')
+    // Beside a past day the inventory is not shown: it is as it is now.
+    await page.getByTestId('attacks-as-of').fill('2026-06-30')
+    await expect(page.getByTestId('attack-as-of')).toBeVisible()
+    await expect(page.getByTestId('attack-assets')).toHaveCount(0)
+    await page.getByTestId('attacks-as-of').fill('')
+    await page.getByTestId('attack-go-assets').click()
+    await expect(page.getByTestId('assets-count')).toHaveText('3 assets, 1 not watched')
+  })
+
   test('my assets: a finding with its path, and an answer that is sent as given', async ({ page }) => {
     const finding = {
       id: '1|object:cve:CVE-2023-46604',
@@ -276,6 +328,8 @@ test.describe('Risks, known things and reference data (mocked API)', () => {
       more_versions: 0,
       every_version: false,
       only_with: [],
+            only_for: [],
+            truncated: false,
       path: [
         { from: 'Broker 5.15.3', relationship: 'is matched to', to: 'Apache Activemq', sources: [{ dataset: 'Your inventory', version: 'by its identifier', released_at: null }] },
         { from: 'Deserialization flaw', relationship: 'is a weakness in', to: 'Apache Activemq', sources: CATALOGUE },

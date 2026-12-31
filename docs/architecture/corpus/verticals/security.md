@@ -111,7 +111,7 @@ Counted on 2026-12-31, on a platform with the default sources loaded and shown.
 | `security.serves` | 1,732 |
 | `security.targets` | 942 |
 | `security.uses` | 23,575 |
-| `security.weakness_in` | 20,676 |
+| `security.weakness_in` | 20,677 |
 | `security.went_through` | 0 |
 
 **Gaps.**

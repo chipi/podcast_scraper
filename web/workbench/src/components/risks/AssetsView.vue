@@ -77,17 +77,31 @@ function said(sources: { dataset: string; version: string; released_at: string |
     .join('; ')
 }
 
-/** A stated range in words: "before 5.15.16", "from 5.16.0, before 5.16.7", "exactly 2020.2". */
+/**
+ * A stated range in words, with the condition it is stated under: "before 5.15.16",
+ * "exactly 2019.4 hotfix5", "every version (only with Microsoft Windows)", "no version stated".
+ */
 function range(r: Record<string, string>): string {
-  if (r.exact) return `exactly ${r.exact}`
-  return [
+  const bounds = [
     r.from && `from ${r.from}`,
     r.from_excluding && `after ${r.from_excluding}`,
     r.to && `up to ${r.to}`,
     r.to_excluding && `before ${r.to_excluding}`,
-  ]
-    .filter(Boolean)
-    .join(', ')
+  ].filter(Boolean)
+  const what = r.any
+    ? 'every version'
+    : r.unstated
+      ? 'no version stated'
+      : r.exact
+        ? `exactly ${[r.exact, r.update].filter(Boolean).join(' ')}`
+        : bounds.join(', ')
+  const only = [r.only_for && `only for ${r.only_for}`, r.only_with && `only with ${r.only_with}`].filter(Boolean)
+  return only.length ? `${what} (${only.join('; ')})` : what
+}
+
+/** What the versions beside it are: the fix for this asset, or only where the stated ranges end. */
+function ends(f: Finding): string {
+  return f.level === 'affected_by_version' ? 'First version not affected:' : 'The stated ranges end before:'
 }
 
 /** The answer in words, with its reason: "Not affected: HTTP/2 is off". */
@@ -98,7 +112,9 @@ function answered(f: Finding): string {
 
 async function load(): Promise<void> {
   try {
-    held.value = await fetchFindings()
+    const got = await fetchFindings()
+    if (!Array.isArray(got?.assets) || !Array.isArray(got.findings)) throw new Error('The inventory could not be read.')
+    held.value = got
     error.value = null
   } catch (e) {
     error.value = message(e)
@@ -123,7 +139,13 @@ async function change(what: () => Promise<unknown>): Promise<boolean> {
 
 async function add(): Promise<void> {
   const asset = { ...draft.value }
-  if (await change(() => addAsset(asset))) draft.value = { name: '', version: '', cpe: '', note: '' }
+  let added = false
+  await change(async () => {
+    await addAsset(asset)
+    added = true
+  })
+  // Added, even when reading the inventory again failed: a second press must not add it twice.
+  if (added) draft.value = { name: '', version: '', cpe: '', note: '' }
 }
 
 async function chosen(event: Event): Promise<void> {
@@ -347,8 +369,7 @@ onMounted(() => void load())
             </p>
             <p class="text-xs text-muted">
               <template v-if="f.subject.known_on">{{ f.subject.known_as }} {{ f.subject.known_on }} · </template>
-              <template v-if="f.every_version">the source states every version</template>
-              <template v-else-if="f.stated_versions.length">
+              <template v-if="f.stated_versions.length">
                 stated as affected: {{ f.stated_versions.map(range).join('; ')
                 }}<template v-if="f.more_versions"> and {{ f.more_versions }} more</template>
               </template>
@@ -357,8 +378,15 @@ onMounted(() => void load())
               <span class="font-medium text-surface-foreground">The source states this only together with:</span>
               {{ f.only_with.join(', ') }}
             </p>
+            <p v-if="f.only_for.length" class="text-xs" data-testid="finding-only-for">
+              <span class="font-medium text-surface-foreground">The source states this only for:</span>
+              {{ f.only_for.join(', ') }}
+            </p>
+            <p v-if="f.truncated" class="text-xs" data-testid="finding-truncated">
+              The source states more ranges than are kept here: compare your version with the source itself.
+            </p>
             <p v-if="f.fixed_in.length" class="text-xs" data-testid="finding-fixed-in">
-              <span class="font-medium text-surface-foreground">First version not affected:</span>
+              <span class="font-medium text-surface-foreground">{{ ends(f) }}</span>
               {{ f.fixed_in.join(', ') }}
             </p>
             <p v-if="f.subject.action" class="text-xs">

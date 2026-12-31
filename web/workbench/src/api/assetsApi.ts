@@ -44,11 +44,20 @@ export interface Finding {
   }
   level: FindingLevel
   fixed_in: string[]
+  /**
+   * The ranges the source states, those that decide the level first. Each is bounds (`from`,
+   * `from_excluding`, `to`, `to_excluding`), or `exact` (with `update`), or `any` (every version),
+   * or `unstated` (no version); with `only_for` and `only_with` where it is stated under a condition.
+   */
   stated_versions: Record<string, string>[]
   more_versions: number
   every_version: boolean
   /** What the source names beside the product, when it states the fault only together with it. */
   only_with: string[]
+  /** The edition or platform the deciding ranges are stated for, when all of them are. */
+  only_for: string[]
+  /** The source states more ranges than are kept: what was cut may hold the version. */
+  truncated: boolean
   path: { from: string; relationship: string; to: string; sources: AssetStated[] }[]
   status: { status: FindingStatus; justification: string; by: string; at: string } | null
 }
@@ -57,6 +66,8 @@ export interface Findings {
   assets: Asset[]
   findings: Finding[]
   open: number
+  /** Assets whose version is outside what a source states of their product, by what it is about. */
+  outside: { asset: { id: number; name: string; version: string }; subject_id: string }[]
   not_affected_by_version: number
 }
 

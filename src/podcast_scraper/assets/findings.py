@@ -29,17 +29,29 @@ _NOT_LISTED = "no catalogue that is loaded and shown lists its identifier"
 _GONE = "the entry picked for it is no longer in a catalogue that is shown"
 
 
-def _level(asset: dict[str, Any], hit: dict[str, Any]) -> Optional[str]:
-    """How the asset's version stands against what the source states, or None when it is outside
-    every stated range."""
-    if not hit["versions"] and not hit["every_version"]:
-        return "versions_not_stated"
-    where = vr.compare(asset["version"], hit["versions"], every_version=hit["every_version"])
-    return {
-        vr.INSIDE: "affected_by_version",
-        vr.UNKNOWN: "version_unknown",
-        vr.CANNOT_COMPARE: "check_by_hand",
-    }.get(where)
+_LEVEL_OF = {
+    vr.INSIDE: "affected_by_version",
+    vr.UNKNOWN: "version_unknown",
+    vr.NOT_STATED: "versions_not_stated",
+    vr.CANNOT_COMPARE: "check_by_hand",
+}
+_BOUNDS = ("from", "from_excluding", "to", "to_excluding", "exact", "update", "only_for")
+
+
+def _level(asset: dict[str, Any], hit: dict[str, Any]) -> tuple[Optional[str], list[Any]]:
+    """How the asset's version stands against what the source states, with the stated ranges
+    that decide it. No level when the version is outside everything the source states."""
+    where, deciding = vr.stand(asset["version"], hit["versions"], truncated=hit["truncated"])
+    return _LEVEL_OF.get(where), deciding
+
+
+def _in_words(stated: dict[str, Any]) -> dict[str, str]:
+    """One stated range for whoever shows it: every value as text."""
+    out = {k: str(stated[k]) for k in _BOUNDS if stated.get(k)}
+    out.update({k: "yes" for k in ("any", "unstated") if stated.get(k)})
+    if stated.get("only_with"):
+        out["only_with"] = ", ".join(str(name) for name in stated["only_with"])
+    return out
 
 
 def _matches(held: list[dict[str, Any]], corpus: Connection) -> dict[int, dict[str, Any]]:
@@ -68,7 +80,11 @@ def _why_not(asset: dict[str, Any]) -> str:
 
 
 def _finding(
-    asset: dict[str, Any], entry: dict[str, Any], hit: dict[str, Any], level: str
+    asset: dict[str, Any],
+    entry: dict[str, Any],
+    hit: dict[str, Any],
+    level: str,
+    deciding: list[Any],
 ) -> dict[str, Any]:
     version = asset["version"]
     fixed = (
@@ -76,6 +92,9 @@ def _finding(
         if level == "affected_by_version"
         else sorted({str(r["to_excluding"]) for r in hit["versions"] if r.get("to_excluding")})
     )
+    only_with, only_for = vr.conditions(deciding)
+    # The ranges that decide come first: they are what the level rests on.
+    stated = deciding + [r for r in hit["versions"] if r not in deciding]
     how = (
         f"picked by {entry['by']}"
         if entry["how"] == PICKED
@@ -97,11 +116,14 @@ def _finding(
         },
         "level": level,
         "fixed_in": fixed[:MAX_SHOWN_RANGES],
-        "stated_versions": hit["versions"][:MAX_SHOWN_RANGES],
-        "more_versions": max(0, len(hit["versions"]) - MAX_SHOWN_RANGES),
-        "every_version": hit["every_version"],
-        # What the source names beside the product, when it states the fault only together.
-        "only_with": hit["only_with"],
+        "stated_versions": [_in_words(r) for r in stated[:MAX_SHOWN_RANGES]],
+        "more_versions": max(0, len(stated) - MAX_SHOWN_RANGES),
+        "every_version": any(r.get("any") for r in deciding),
+        # What the ranges that decide are stated only together with, and only for.
+        "only_with": only_with,
+        "only_for": only_for,
+        # The source's statement was cut when it was read: more ranges than are kept.
+        "truncated": hit["truncated"],
         # From what is yours to what a catalogue states, each step with who says it.
         "path": [
             {
@@ -128,17 +150,19 @@ def findings(app: Connection, corpus: Connection) -> dict[str, Any]:
     matched = _matches(held, corpus)
     bearing = exposure.bearing_on(corpus, {entry["id"] for entry in matched.values()})
     found: list[dict[str, Any]] = []
-    outside = 0
+    # What a source states of an asset's product in versions that are not the asset's.
+    outside: list[dict[str, Any]] = []
     for asset in held:
         entry = matched.get(asset["id"])
         if entry is None:
             continue
         for hit in bearing.get(entry["id"], []):
-            level = _level(asset, hit)
+            level, deciding = _level(asset, hit)
             if level is None:
-                outside += 1
+                mine = {k: asset[k] for k in ("id", "name", "version")}
+                outside.append({"asset": mine, "subject_id": hit["id"]})
             else:
-                found.append(_finding(asset, entry, hit, level))
+                found.append(_finding(asset, entry, hit, level, deciding))
     found.sort(key=lambda f: f["subject"]["label"])
     found.sort(key=lambda f: f["subject"]["known_on"] or "", reverse=True)
     found.sort(key=lambda f: LEVELS.index(f["level"]))
@@ -157,5 +181,6 @@ def findings(app: Connection, corpus: Connection) -> dict[str, Any]:
         ],
         "findings": found,
         "open": sum((f["status"] or {}).get("status") in OPEN for f in found),
-        "not_affected_by_version": outside,
+        "outside": outside,
+        "not_affected_by_version": len(outside),
     }

@@ -4,6 +4,7 @@ database; the catalogue is a cut of the NVD's real records. Every test rolls bac
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
@@ -76,9 +77,9 @@ def test_the_small_company_gets_the_findings_its_versions_call_for(
     assert store.add_all(app, rows, by="ann") == {"read": 12, "added": 0, "there_already": 12}
     found = af.findings(app, corpus)
     assert Counter(f["level"] for f in found["findings"]) == {
-        "affected_by_version": 9,
+        "affected_by_version": 8,
         "version_unknown": 11,
-        "check_by_hand": 5,
+        "check_by_hand": 6,
     }
     assert (found["open"], found["not_affected_by_version"]) == (25, 5)
     # Inside a stated range, with the first version that is not.
@@ -97,9 +98,12 @@ def test_the_small_company_gets_the_findings_its_versions_call_for(
     }
     # The same product in a fixed version, and the fixed version itself: nothing.
     assert _held(found, "Apache Log4j", "2.17.1") == {} and _held(found, "7-Zip", "24.09") == {}
-    # A range that ends with an included version names no fixed one; so does an exact version.
+    # A range that ends with an included version names no fixed one.
     assert _held(found, "nginx", "1.24.0") == {"CVE-2023-44487": []}
-    assert _held(found, "SolarWinds Orion Platform", "2020.2.1") == {"CVE-2020-10148": []}
+    # The record names "2020.2.1 hotfix1": the version alone does not say which update is run.
+    (orion,) = [f for f in found["findings"] if f["asset"]["name"] == "SolarWinds Orion Platform"]
+    assert (orion["level"], orion["subject"]["number"]) == ("check_by_hand", "CVE-2020-10148")
+    assert orion["stated_versions"][0] == {"exact": "2020.2.1", "update": "hotfix1"}
     # No version written down: every vulnerability of the product, marked as such.
     unknown = [f for f in found["findings"] if f["asset"]["name"] == "Roundcube Webmail"]
     assert len(unknown) == 11 and {f["level"] for f in unknown} == {"version_unknown"}
@@ -198,13 +202,41 @@ def test_a_persons_answer_stays_with_the_finding_until_it_is_taken_back(
     assert store.answer(app, asset, subject, "fixed", by="ann") is False
 
 
+def test_an_event_can_be_asked_which_assets_it_concerns_and_which_it_does_not_reach(
+    app: Connection, corpus: Connection
+) -> None:
+    """Read from the event's side: every finding names its event, and an asset whose version is
+    outside what the event's source states is named too, so "you run it, and are not reached"
+    can be said of one event."""
+    old = {"name": "Broker", "version": "5.15.3", "cpe": "cpe:2.3:a:apache:activemq"}
+    new = {"name": "Broker", "version": "6.2.3", "cpe": "cpe:2.3:a:apache:activemq"}
+    first, second = store.add(app, old, by="ann"), store.add(app, new, by="ann")
+    found = af.findings(app, corpus)
+    event = "object:cve:CVE-2026-34197"
+    assert [f["asset"]["id"] for f in found["findings"] if f["subject"]["id"] == event] == [first]
+    assert [o for o in found["outside"] if o["subject_id"] == event] == [
+        {"asset": {"id": second, "name": "Broker", "version": "6.2.3"}, "subject_id": event}
+    ]
+    # Three vulnerabilities of the product are in the cut. The new version is outside all three;
+    # the old one is outside CVE-2016-3088, whose range ends before 5.14.0.
+    assert sorted(
+        (o["asset"]["id"], o["subject_id"].rpartition(":")[2]) for o in found["outside"]
+    ) == sorted(
+        [
+            (first, "CVE-2016-3088"),
+            (second, "CVE-2016-3088"),
+            (second, "CVE-2023-46604"),
+            (second, "CVE-2026-34197"),
+        ]
+    )
+    assert found["not_affected_by_version"] == 4
+
+
 def test_a_finding_claims_no_more_than_its_source_states(
     app: Connection, corpus: Connection
 ) -> None:
     """The NVD's record for CVE-2022-0543 states no version of Redis, and states the fault only
     together with two systems. The finding says both, and does not say "affected by version"."""
-    import json
-
     redis = {"vulnerable": True, "criteria": "cpe:2.3:a:redis:redis:-:*:*:*:*:*:*:*"}
     systems = [
         {"vulnerable": False, "criteria": f"cpe:2.3:o:{name}:20.04:*:*:*:*:*:*:*"}
@@ -213,18 +245,64 @@ def test_a_finding_claims_no_more_than_its_source_states(
     nodes = [{"operator": "OR", "cpeMatch": [redis]}, {"operator": "OR", "cpeMatch": systems}]
     record = {"id": "CVE-2022-0543", "configurations": [{"operator": "AND", "nodes": nodes}]}
     doc = {"timestamp": "2027-01-01T10:00:00.000", "vulnerabilities": [{"cve": record}]}
+
+    # Three more of the same shape, each a way to say too much or too little.
+    def match(rest: str, **bounds: str) -> dict[str, Any]:
+        return {"vulnerable": True, "criteria": f"cpe:2.3:a:acme:{rest}", **bounds}
+
+    def record(cve: str, *matches: dict[str, Any]) -> dict[str, Any]:
+        return {"cve": {"id": cve, "configurations": [{"nodes": [{"cpeMatch": list(matches)}]}]}}
+
+    doc["vulnerabilities"] += [
+        # A range, and beside it the product with no version: 3.0 is not "not reached".
+        record(
+            "CVE-2026-0001",
+            match("gate:*:*:*:*:*:*:*:*", versionEndExcluding="2.0"),
+            match("gate:-:*:*:*:*:*:*:*"),
+        ),
+        # One update of a version: the version alone does not say which update is run.
+        record("CVE-2026-0002", match("gate:3.0:hotfix5:*:*:*:*:*:*")),
+        # More ranges than are kept: what was cut may hold the version.
+        record(
+            "CVE-2026-0003",
+            *(match(f"gate:9.{n}:*:*:*:*:*:*:*") for n in range(sk.MAX_RANGES + 3)),
+        ),
+        # Stated for one edition only.
+        record("CVE-2026-0004", match("gate:*:*:*:*:enterprise:*:*:*", versionEndExcluding="4.0")),
+    ]
     alone = replace(NVD, dataset_id="nvd-one", title="NVD, one record")
     _load(corpus, sk.read_nvd(json.dumps(doc).encode()), spec=alone)
     _show(corpus, spec=alone)
     store.add(app, {"name": "Redis", "version": "7.2.4", "cpe": "cpe:2.3:a:redis:redis"}, by="ann")
-    (one,) = af.findings(app, corpus)["findings"]
-    assert (one["level"], one["every_version"], one["stated_versions"]) == (
-        "versions_not_stated",
-        False,
-        [],
-    )
+    store.add(app, {"name": "Gate", "version": "3.0", "cpe": "cpe:2.3:a:acme:gate"}, by="ann")
+    found = af.findings(app, corpus)
+    by = {f["subject"]["number"]: f for f in found["findings"]}
+    one = by["CVE-2022-0543"]
+    assert (one["level"], one["every_version"]) == ("versions_not_stated", False)
+    on_two = "Canonical Ubuntu Linux, Debian Linux"
+    assert one["stated_versions"] == [{"unstated": "yes", "only_with": on_two}]
+    # The reader keeps a statement below what the store takes: a larger one would be dropped.
+    from podcast_scraper.db import knowledge_store
+
+    assert sk.MAX_STATED_BYTES < knowledge_store.MAX_PROPS_BYTES
     assert one["only_with"] == ["Canonical Ubuntu Linux", "Debian Linux"]
     assert one["fixed_in"] == []
+    assert by["CVE-2026-0001"]["level"] == "versions_not_stated"
+    assert by["CVE-2026-0001"]["stated_versions"] == [{"unstated": "yes"}, {"to_excluding": "2.0"}]
+    assert by["CVE-2026-0002"]["level"] == "check_by_hand"
+    assert by["CVE-2026-0002"]["stated_versions"] == [{"exact": "3.0", "update": "hotfix5"}]
+    assert (by["CVE-2026-0003"]["level"], by["CVE-2026-0003"]["truncated"]) == (
+        "check_by_hand",
+        True,
+    )
+    paid = by["CVE-2026-0004"]
+    assert (paid["level"], paid["only_for"], paid["fixed_in"]) == (
+        "affected_by_version",
+        ["enterprise"],
+        ["4.0"],
+    )
+    # Nothing of the five is counted as not reached.
+    assert found["outside"] == []
 
 
 def test_a_catalogue_that_is_not_shown_says_nothing(app: Connection, corpus: Connection) -> None:
@@ -310,6 +388,12 @@ def test_an_asset_is_stored_as_given_or_refused(app: Connection) -> None:
     # The version is taken from the identifier when the asset gives none.
     assert (held["name"], held["version"], held["created_by"]) == ("Acme Gate", "3.1", "ann")
     assert store.product_identifier(held["cpe"]) == "cpe:2.3:a:acme:gate"
+    # A component that holds components: each of them is an asset too.
+    inner = {"name": "log4j-core", "version": "2.14.1", "cpe": "cpe:2.3:a:apache:log4j"}
+    nested = {"bomFormat": "CycloneDX", "components": [{"name": "shop", "components": [inner]}]}
+    assert [r["name"] for r in store.read_file(json.dumps(nested))] == ["shop", "log4j-core"]
+    with pytest.raises(store.Refused, match="cannot be read"):
+        store.read_file("name,note\nX," + "y" * 200_000)
     table = "name;version\nX;1"
     assert store.read_file("name,version,note\n Acme Gate ,3.1,front door\n,,\n") == [
         {"name": "Acme Gate", "version": "3.1", "cpe": "", "note": "front door"}
@@ -346,6 +430,8 @@ def test_the_routes_take_an_inventory_from_a_file_to_an_answered_finding(
         done = client.post("/api/assets/import", json={"text": small, "apply": True}).json()
         assert (done["added"], done["applied"]) == (12, True)
         held = client.get("/api/assets").json()["assets"]
+        outside = client.get("/api/assets/findings").json()["outside"]
+        assert len(outside) == 5 and set(outside[0]) == {"asset", "subject_id"}
         assert len(held) == 12 and {a["created_by"] for a in held} == {"operator"}
         found = client.get("/api/assets/findings").json()
         assert (len(found["findings"]), found["open"], found["not_affected_by_version"]) == (
@@ -360,7 +446,12 @@ def test_the_routes_take_an_inventory_from_a_file_to_an_answered_finding(
         match = f"/api/assets/{unnamed['id']}/match"
         assert client.put(match, json={"entity_id": "object:cpe:a:none:such"}).status_code == 400
         assert client.put("/api/assets/not-a-number/match", json={}).status_code == 404
+        # An asset means a product: a vulnerability is not something one runs.
+        flaw = {"entity_id": "object:cve:CVE-2023-38831"}
+        assert client.put(match, json=flaw).json() == {"detail": "an asset is matched to a product"}
         assert client.put(match, json={"entity_id": WINRAR}).json() == {"matched": True}
+        # A digit that is not a number of ours names no asset.
+        assert client.put("/api/assets/²/match", json={}).status_code == 404
         found = client.get("/api/assets/findings").json()
         assert len(found["findings"]) == 29
         # An answer, a refused one, and one for an asset that is not there.

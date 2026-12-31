@@ -476,6 +476,20 @@ def attacks(
     return {"total": len(out), "attacks": out[start : start + size]}
 
 
+def _ranges(props: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The ranges a statement gives, each with the names it is stated only together with: a
+    statement keeps those names once, and a range points at them."""
+    together = props.get("only_with") or []
+    out = []
+    for stated in props.get("versions") or []:
+        one = {k: v for k, v in stated.items() if k != "with"}
+        at = stated.get("with")
+        if isinstance(at, int) and 0 <= at < len(together):
+            one["only_with"] = list(together[at])
+        out.append(one)
+    return out
+
+
 def bearing_on(conn: Connection, natural_ids: Iterable[str]) -> dict[str, list[dict[str, Any]]]:
     """For each of the entities ``natural_ids``: every event and condition that a shown dataset
     states now as bearing on it, with what the relationship says (affected versions among it), the
@@ -512,9 +526,8 @@ def bearing_on(conn: Connection, natural_ids: Iterable[str]) -> dict[str, list[d
                 "url": what.props.get("url"),
                 "on": on.label,
                 "relationship": kind.label if kind else said.type,
-                "versions": list(said.props.get("versions") or []),
-                "every_version": bool(said.props.get("every_version")),
-                "only_with": list(said.props.get("only_with") or []),
+                "versions": _ranges(said.props),
+                "truncated": bool(said.props.get("truncated")),
                 "sources": list(said.sources),
             }
         )

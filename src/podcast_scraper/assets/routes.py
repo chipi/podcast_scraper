@@ -134,8 +134,17 @@ class Finding(BaseModel):
     more_versions: int
     every_version: bool
     only_with: list[str]
+    only_for: list[str]
+    truncated: bool
     path: list[Step]
     status: Optional[Answer] = None
+
+
+class Outside(BaseModel):
+    """An asset whose version is outside what a source states of its product."""
+
+    asset: FindingAsset
+    subject_id: str
 
 
 class FindingsOut(BaseModel):
@@ -144,6 +153,7 @@ class FindingsOut(BaseModel):
     assets: list[AssetOut]
     findings: list[Finding]
     open: int
+    outside: list[Outside]
     not_affected_by_version: int
 
 
@@ -174,7 +184,7 @@ def _who(request: Request) -> str:
 
 def _asset(id: str) -> int:
     """The asset a path names. Anything that is not an asset's number names none."""
-    if not id.isdigit() or len(id) > 18:
+    if not (id.isascii() and id.isdigit()) or len(id) > 18:
         raise HTTPException(status_code=404, detail="no such asset")
     return int(id)
 
@@ -247,10 +257,13 @@ def match_asset(id: str, match: EntryChoice, request: Request) -> dict[str, bool
 
     if match.entity_id is not None:
         with read_connection(corpus_ro_engine()) as corpus:
-            if match.entity_id not in knowledge.named(corpus, [match.entity_id]):
-                raise HTTPException(
-                    status_code=400, detail="no catalogue that is shown states this entry"
-                )
+            entry = knowledge.named(corpus, [match.entity_id]).get(match.entity_id)
+        if entry is None:
+            raise HTTPException(
+                status_code=400, detail="no catalogue that is shown states this entry"
+            )
+        if entry["entity_type"] not in store.MATCHED_TYPES:
+            raise HTTPException(status_code=400, detail="an asset is matched to a product")
     with rw_engine().begin() as conn:
         if not store.match(conn, _asset(id), match.entity_id, by=_who(request)):
             raise HTTPException(status_code=404, detail="no such asset")

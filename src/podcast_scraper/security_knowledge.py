@@ -732,6 +732,9 @@ def read_stix(raw: bytes) -> Release:
 _CPE_PARTS = {"a": "application", "o": "operating system", "h": "hardware"}
 #: The most version ranges kept for one product of one vulnerability; the rest is counted.
 MAX_RANGES = 400
+#: The most bytes one statement's ranges may take. The store refuses a larger statement whole,
+#: and a statement that is not there reads as "nothing known": so it is cut here, and says so.
+MAX_STATED_BYTES = 12_000
 #: The most names kept of what a product is affected only together with.
 MAX_ONLY_WITH = 12
 
@@ -761,9 +764,20 @@ def _cpe_words(vendor: str, product: str) -> str:
     return name if maker.lower() in name.lower() else f"{maker} {name}"
 
 
-def _nvd_range(match: Mapping[str, Any], version: str) -> dict[str, str]:
-    """One affected range as the record states it: bounds, each included or excluded, or one
-    exact version. Empty when the record states no range: every version ("*"), or none ("-")."""
+_CPE_FIELD_END = re.compile(r"(?<!\\):")
+_CPE_NO_VALUE = ("*", "-", "")
+
+
+def _cpe_fields(criteria: Any) -> list[str]:
+    """The fields of a CPE name, by position. A colon that is part of a value is escaped."""
+    fields = _CPE_FIELD_END.split(str(criteria))
+    return fields + ["*"] * (13 - len(fields))
+
+
+def _nvd_range(match: Mapping[str, Any], fields: Sequence[str]) -> dict[str, Any]:
+    """One affected range as the record states it: bounds, each included or excluded; one exact
+    version, with its update when the record names one; every version ("*"); or no version at
+    all ("-"). With it, the edition or platform the record states it for."""
     names = {
         "versionStartIncluding": "from",
         "versionStartExcluding": "from_excluding",
@@ -775,9 +789,22 @@ def _nvd_range(match: Mapping[str, Any], version: str) -> dict[str, str]:
         for theirs, ours in names.items()
         if match.get(theirs)
     }
-    if not found and version not in ("*", "-", ""):
-        found = {"exact": version.replace("\\", "")}
-    return found
+    said: dict[str, Any] = dict(found)
+    version, update = fields[5], fields[6]
+    if not said:
+        if version == "*":
+            said = {"any": True}
+        elif version in _CPE_NO_VALUE:
+            said = {"unstated": True}
+        else:
+            said = {"exact": version.replace("\\", "")}
+            if update not in _CPE_NO_VALUE:
+                said["update"] = update.replace("\\", "").replace("_", " ")
+    # Edition, software edition, target software and target hardware, where the record has them.
+    only_for = [fields[i] for i in (7, 9, 10, 11) if fields[i] not in _CPE_NO_VALUE]
+    if only_for:
+        said["only_for"] = ", ".join(f.replace("\\", "").replace("_", " ") for f in only_for)
+    return said
 
 
 def read_nvd(raw: bytes) -> Release:
@@ -785,10 +812,12 @@ def read_nvd(raw: bytes) -> Release:
     products it is in by their identifier (CPE vendor and product), and the versions the record
     states as affected. A range whose end is excluded names the first fixed version.
 
-    Two things a record says are kept as said. A version written "-" states no version, which is
-    not "every version" ("*"). And a product that the record names only together with others
-    (its "AND": a package on certain systems, firmware on certain hardware) carries their names
-    as ``only_with``, unless the record also names it without them."""
+    What a record says beside the bounds stays with the range it says it of: every version
+    ("*") or no version at all ("-"), which are not the same; the update of an exact version;
+    the edition or platform; and what the product is named only together with (the record's
+    "AND": a package on certain systems, firmware on certain hardware; ``with`` on a range is
+    the place of those names in the statement's ``only_with``). Nothing of one range is spread
+    over the others."""
     try:
         doc = json.loads(raw)
         rows = doc["vulnerabilities"]
@@ -829,13 +858,14 @@ def read_nvd(raw: bytes) -> Release:
                 if str(conf.get("operator") or "").upper() == "AND":
                     for other in held:
                         if not other.get("vulnerable"):
-                            maker, made = str(other["criteria"]).split(":")[3:5]
+                            maker, made = _cpe_fields(other["criteria"])[3:5]
                             beside.add(_cpe_words(maker, made))
                 matches += [(m, beside) for m in held if m.get("vulnerable")]
             if not matches:
                 skipped["record that names no product"] += 1
             for match, beside in matches:
-                part, vendor, product, version = str(match["criteria"]).split(":")[2:6]
+                fields = _cpe_fields(match["criteria"])
+                part, vendor, product = fields[2:5]
                 key = f"{part}:{vendor}:{product}"
                 if key not in things:
                     things[key] = Entity(
@@ -852,23 +882,17 @@ def read_nvd(raw: bytes) -> Release:
                     )
                 found = stated.setdefault(
                     f"{cve}|in|{key}",
-                    {
-                        "cve": cve,
-                        "product": key,
-                        "versions": [],
-                        "every": False,
-                        "with": set(),
-                        "alone": False,
-                    },
+                    {"cve": cve, "product": key, "versions": [], "with": []},
                 )
-                found["with"] |= beside
-                found["alone"] = found["alone"] or not beside
-                one = _nvd_range(match, version)
-                if one:
-                    if one not in found["versions"]:
-                        found["versions"].append(one)
-                elif version == "*":
-                    found["every"] = True
+                one = _nvd_range(match, fields)
+                if beside:
+                    # Kept once for the statement: many ranges are named with the same others.
+                    names = sorted(beside)[:MAX_ONLY_WITH]
+                    if names not in found["with"]:
+                        found["with"].append(names)
+                    one["with"] = found["with"].index(names)
+                if one not in found["versions"]:
+                    found["versions"].append(one)
     rows_read.check()
     if not things:
         raise UnreadableDataset("the answer holds no vulnerability")
@@ -881,10 +905,16 @@ def read_nvd(raw: bytes) -> Release:
             )
             ranges = ranges[:MAX_RANGES]
         said: dict[str, Any] = {"versions": ranges}
-        if found["every"]:
-            said["every_version"] = True
-        if found["with"] and not found["alone"]:
-            said["only_with"] = sorted(found["with"])[:MAX_ONLY_WITH]
+        if found["with"]:
+            said["only_with"] = found["with"]
+        # Whoever holds a version against a cut statement must not read "outside" from it.
+        if len(ranges) < len(found["versions"]):
+            said["truncated"] = True
+        while ranges and len(json.dumps(said)) > MAX_STATED_BYTES:
+            kept = len(ranges) * 3 // 4
+            skipped["version ranges cut to fit one statement"] += len(ranges) - kept
+            ranges = said["versions"] = ranges[:kept]
+            said["truncated"] = True
         links.append(
             Relationship(
                 key=key,

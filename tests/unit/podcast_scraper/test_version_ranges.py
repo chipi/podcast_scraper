@@ -63,12 +63,69 @@ def test_bounds_are_included_or_excluded_as_stated(
 
 
 def test_every_version_and_no_range_at_all() -> None:
-    assert vr.compare("3.1", [], every_version=True) == vr.INSIDE
-    assert vr.compare("", [], every_version=True) == vr.INSIDE
+    assert vr.compare("3.1", [{"any": True}]) == vr.INSIDE
+    assert vr.compare("", [{"any": True}]) == vr.INSIDE
     # A source that states no version leaves nothing to hold a version against.
-    assert vr.compare("3.1", []) == vr.UNKNOWN
+    assert vr.compare("3.1", []) == vr.NOT_STATED
     # Inside one range is inside, whatever another range could not say.
     mixed = [{"exact": "r1.2"}, {"to_excluding": "4.0"}]
     assert vr.compare("3.1", mixed) == vr.INSIDE
     assert vr.compare("4.1", mixed) == vr.CANNOT_COMPARE
     assert vr.plain("5.15.0") == (5, 15) and vr.plain("r1.2") is None and vr.plain("0") == (0,)
+
+
+# What a record states beside the bounds of a range is part of the range: a condition it holds
+# under, an update of an exact version, every version, or no version at all.
+WINDOWS = {"any": True, "only_with": ["Microsoft Windows"]}
+BEFORE_2 = {"to_excluding": "2.0"}
+
+
+def test_a_condition_stays_with_the_range_it_was_stated_for() -> None:
+    # Stated for every version on one system, and before 2.0 anywhere.
+    where, deciding = vr.stand("5.0", [BEFORE_2, WINDOWS])
+    assert (where, deciding) == (vr.INSIDE, [WINDOWS])
+    assert vr.conditions(deciding) == (["Microsoft Windows"], [])
+    # Below 2.0 it holds anywhere, and no fixed version is named: on that system none is.
+    where, deciding = vr.stand("1.5", [BEFORE_2, WINDOWS])
+    assert where == vr.INSIDE and vr.conditions(deciding) == ([], [])
+    assert vr.fixed_in("1.5", [BEFORE_2, WINDOWS]) == []
+    assert vr.fixed_in("1.5", [BEFORE_2]) == ["2.0"]
+    # An edition is a condition too.
+    paid = {"to_excluding": "9.0", "only_for": "enterprise"}
+    assert vr.conditions(vr.stand("8.1", [paid])[1]) == ([], ["enterprise"])
+    # Each kind of condition is said only when every deciding range carries it: one range for
+    # an edition and one for every edition, both on the same hardware, is "on that hardware".
+    box = ["Acme Box"]
+    both = [{**paid, "only_with": box}, {"to_excluding": "9.5", "only_with": box}]
+    assert vr.conditions(both) == (box, [])
+    assert vr.conditions([paid, {"to_excluding": "9.5", "only_with": box}]) == ([], [])
+
+
+def test_no_version_stated_beside_a_range_is_not_outside() -> None:
+    unstated = {"unstated": True}
+    assert vr.stand("3.0", [BEFORE_2, unstated]) == (vr.NOT_STATED, [unstated])
+    assert vr.stand("1.0", [BEFORE_2, unstated]) == (vr.INSIDE, [BEFORE_2])
+    assert vr.stand("3.0", [BEFORE_2])[0] == vr.OUTSIDE
+    # No version recorded: a range could have told; a record that states none could not.
+    assert vr.stand("", [BEFORE_2, unstated])[0] == vr.UNKNOWN
+    assert vr.stand("", [unstated])[0] == vr.NOT_STATED
+    assert vr.stand("", [])[0] == vr.NOT_STATED and vr.stand("3.1", [])[0] == vr.NOT_STATED
+    assert vr.stand("", [{"any": True}])[0] == vr.INSIDE
+
+
+def test_an_update_of_a_version_is_not_the_version() -> None:
+    patched = {"exact": "2019.4", "update": "hotfix5"}
+    # The record names one update of 2019.4: which update is installed is not in a version.
+    assert vr.stand("2019.4", [patched]) == (vr.CANNOT_COMPARE, [patched])
+    assert vr.stand("2020.1", [patched])[0] == vr.OUTSIDE
+    assert vr.stand("2019.4", [{"exact": "2019.4"}])[0] == vr.INSIDE
+
+
+def test_a_statement_that_was_cut_short_is_never_read_as_outside() -> None:
+    assert vr.stand("430.0", [{"exact": "1.0"}], truncated=True)[0] == vr.CANNOT_COMPARE
+    assert vr.stand("1.0", [{"exact": "1.0"}], truncated=True)[0] == vr.INSIDE
+
+
+def test_a_fixed_version_that_another_range_states_as_affected_is_not_named() -> None:
+    assert vr.fixed_in("1.0", [BEFORE_2, {"to": "3.0"}]) == []
+    assert vr.fixed_in("1.0", [BEFORE_2, {"from": "2.5", "to": "3.0"}]) == ["2.0"]

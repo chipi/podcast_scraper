@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+from collections.abc import Iterator
 from typing import Any, Mapping, Optional, Sequence
 
 from sqlalchemy import delete, insert, select, update
@@ -19,6 +20,10 @@ from podcast_scraper.assets.tables import assets, BY_IDENTIFIER, PICKED, statuse
 #: The most assets one file may bring, and the most one inventory holds.
 MAX_FILE_ROWS = 5000
 MAX_TEXT = 300
+#: How deep components held by components are read in a CycloneDX document.
+_MAX_NESTING = 20
+#: The entity types an asset of software can mean.
+MATCHED_TYPES = ("product",)
 
 
 class Refused(ValueError):
@@ -184,23 +189,34 @@ def read_file(text: str) -> list[dict[str, str]]:
         parts = doc.get("components") if isinstance(doc, dict) else None
         if doc.get("bomFormat") != "CycloneDX" or not isinstance(parts, list):
             raise Refused("the JSON file is not a CycloneDX document with components")
-        return [
-            {
+        return list(_components(parts))
+    try:
+        table = csv.DictReader(io.StringIO(body))
+        names = [str(n or "").strip().lower() for n in table.fieldnames or []]
+        if "name" not in names:
+            raise Refused("the table's first row names its columns, and one of them is 'name'")
+        out = []
+        for row in table:
+            one = {str(k or "").strip().lower(): str(v or "").strip() for k, v in row.items()}
+            if one.get("name"):
+                out.append({k: one.get(k, "") for k in ("name", "version", "cpe", "note")})
+    except csv.Error as exc:
+        raise Refused(f"the table cannot be read: {exc}") from exc
+    return out
+
+
+def _components(parts: list[Any], depth: int = 0) -> Iterator[dict[str, str]]:
+    """The components of a CycloneDX document, with those that a component holds in turn."""
+    for c in parts:
+        if not isinstance(c, dict):
+            continue
+        if c.get("name"):
+            yield {
                 "name": str(c.get("name") or ""),
                 "version": str(c.get("version") or ""),
                 "cpe": str(c.get("cpe") or ""),
                 "note": str(c.get("group") or ""),
             }
-            for c in parts
-            if isinstance(c, dict) and c.get("name")
-        ]
-    table = csv.DictReader(io.StringIO(body))
-    names = [str(n or "").strip().lower() for n in table.fieldnames or []]
-    if "name" not in names:
-        raise Refused("the table's first row names its columns, and one of them is 'name'")
-    out = []
-    for row in table:
-        one = {str(k or "").strip().lower(): str(v or "").strip() for k, v in row.items()}
-        if one.get("name"):
-            out.append({k: one.get(k, "") for k in ("name", "version", "cpe", "note")})
-    return out
+        held = c.get("components")
+        if isinstance(held, list) and depth < _MAX_NESTING:
+            yield from _components(held, depth + 1)

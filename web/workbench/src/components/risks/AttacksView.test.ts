@@ -12,6 +12,7 @@ import {
   type AtRisk,
   type AttackRow,
 } from '../../api/attacksApi'
+import { fetchFindings, type Finding, type Findings } from '../../api/assetsApi'
 import { fetchKnowledgeDatasets, fetchKnowledgeTypes } from '../../api/knowledgeApi'
 import { useKnowledgeStore } from '../../stores/knowledge'
 
@@ -24,7 +25,49 @@ vi.mock('../../api/knowledgeApi', () => ({
   fetchKnowledgeThing: vi.fn(),
   fetchKnowledgeTypes: vi.fn(),
 }))
+vi.mock('../../api/assetsApi', () => ({ fetchFindings: vi.fn() }))
 vi.mock('../facts/FactsView.vue', () => ({ default: { template: '<p data-testid="facts" />' } }))
+vi.mock('./AssetsView.vue', () => ({ default: { template: '<p data-testid="assets" />' } }))
+
+/** A finding of one of my assets about the event ``subject``. */
+const mine = (asset: number, subject: string, over: Partial<Finding> = {}): Finding => ({
+  id: `${asset}|${subject}`,
+  asset: { id: asset, name: 'Broker', version: `5.${asset}` },
+  matched: { id: 'object:test:orion', label: 'Sun Orion', how: 'identifier' },
+  subject: {
+    id: subject,
+    label: `Attack ${subject}`,
+    entity_type: 'security.weakness',
+    number: `N-${subject}`,
+    known_on: '2024-01-01',
+    known_as: 'listed on',
+    action: '',
+    url: null,
+  },
+  level: 'affected_by_version',
+  fixed_in: ['5.19.4'],
+  stated_versions: [],
+  more_versions: 0,
+  every_version: false,
+  only_with: [],
+  only_for: [],
+  truncated: false,
+  path: [],
+  status: null,
+  ...over,
+})
+const held = (over: Partial<Findings> = {}): Findings => ({
+  assets: [
+    { id: 1, name: 'Broker', version: '5.1', cpe: '', note: '', matched: null, not_watched: null },
+    { id: 2, name: 'Broker', version: '5.2', cpe: '', note: '', matched: null, not_watched: null },
+    { id: 3, name: 'Ledger', version: '', cpe: '', note: '', matched: null, not_watched: 'it has no identifier' },
+  ],
+  findings: [mine(1, 'a')],
+  open: 1,
+  outside: [{ asset: { id: 2, name: 'Broker', version: '6.2.3' }, subject_id: 'a' }],
+  not_affected_by_version: 1,
+  ...over,
+})
 
 const row = (id: string, over: Partial<AttackRow> = {}): AttackRow => ({
   id,
@@ -130,6 +173,7 @@ const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
 
 const list = vi.mocked(fetchAttacks)
 const one = vi.mocked(fetchAttack)
+const inventory = vi.mocked(fetchFindings)
 
 async function open() {
   const view = mount(AttacksView)
@@ -145,6 +189,8 @@ describe('AttacksView', () => {
     vi.mocked(fetchKnowledgeTypes).mockResolvedValue({ entity_types: [], relationship_types: [] })
     vi.mocked(fetchKnowledgeDatasets).mockResolvedValue({ datasets: [] })
     one.mockImplementation(async (id) => detail(id))
+    // No inventory unless a test gives one: the page then says what it always said.
+    inventory.mockRejectedValue(new Error('HTTP 404'))
   })
 
   it('opens on the latest attack that touches someone', async () => {
@@ -315,6 +361,171 @@ describe('AttacksView', () => {
     expect(store.focusId).toBe('a')
   })
 
+  it('says which of my assets an event concerns, which it does not reach, and what is not watched', async () => {
+    inventory.mockResolvedValue(
+      held({ findings: [mine(1, 'a', { only_with: ['Debian Linux'], status: { status: 'fixed', justification: '', by: 'ann', at: 'now' } })] }),
+    )
+    const view = await open()
+    const assets = view.get('[data-testid="attack-assets"]')
+    const first = assets.get('[data-testid="attack-asset-1"]').text()
+    expect(first).toContain('Broker 5.1 · affected by version')
+    expect(first).toContain('First version not affected: 5.19.4')
+    expect(first).toContain('The source states this only together with: Debian Linux')
+    expect(first).toContain('Watched as Sun Orion (by its identifier) · your answer: fixed')
+    expect(assets.get('[data-testid="attack-assets-outside"]').text()).toBe('Not reached, by version: Broker 6.2.3')
+    expect(assets.get('[data-testid="attack-assets-watched"]').text()).toContain(
+      '1 of your 3 assets are not watched: this says nothing of them.',
+    )
+    expect(view.get('[data-testid="attack-mine-a"]').text()).toBe('concerns 1 of your assets')
+    expect(view.find('[data-testid="attack-mine-b"]').exists()).toBe(false)
+    // Another event: nothing of mine is matched to it, and the page says so.
+    await view.get('[data-testid="attack-b"]').trigger('click')
+    await flushPromises()
+    expect(view.get('[data-testid="attack-assets-none"]').text()).toContain('None of the assets you recorded')
+    await view.get('[data-testid="attack-go-assets"]').trigger('click')
+    expect(view.emitted('go-assets')).toHaveLength(1)
+  })
+
+  it('reaches my assets through what an event bears on, and names the step between', async () => {
+    // A campaign that goes through a vulnerability: the finding is about the vulnerability.
+    inventory.mockResolvedValue(held({ findings: [mine(1, 'object:test:orion')], outside: [] }))
+    const view = await open()
+    expect(view.get('[data-testid="attack-asset-1"]').text()).toContain(
+      'Broker 5.1 · affected by version (N-object:test:orion)',
+    )
+  })
+
+  it('names an asset as not reached only when nothing of the event reaches it, and once', async () => {
+    // An event through two vulnerabilities: asset 1 is inside one and outside the other, asset 2
+    // is outside both.
+    const other = 'object:test:other'
+    one.mockImplementation(async (id) =>
+      detail(id, { struck: [...detail(id).struck, { ...detail(id).struck[0], id: other }] }),
+    )
+    const out = (asset: number, subject: string) => ({
+      asset: { id: asset, name: 'Broker', version: `v${asset}` },
+      subject_id: subject,
+    })
+    inventory.mockResolvedValue(
+      held({
+        findings: [mine(1, 'object:test:orion', { only_for: ['enterprise'] })],
+        outside: [out(1, other), out(2, other), out(2, 'object:test:orion')],
+      }),
+    )
+    const view = await open()
+    expect(view.get('[data-testid="attack-assets-outside"]').text()).toBe('Not reached, by version: Broker v2')
+    expect(view.get('[data-testid="attack-asset-1"]').text()).toContain('The source states this only for: enterprise')
+  })
+
+  it('keeps my own list as it is when the catalogue is asked again, and leaves it when nothing of mine is left', async () => {
+    inventory.mockResolvedValue(held({ findings: [mine(1, 'mine')] }))
+    const view = await open()
+    await view.get('[data-testid="attacks-mine"]').setValue(true)
+    await flushPromises()
+    expect(one).toHaveBeenLastCalledWith('mine', '')
+    // The catalogue's list is read again, and is empty: the open event of my list stays.
+    list.mockResolvedValue({ total: 0, attacks: [] })
+    await view.get('[data-testid="attacks-touching"]').setValue(false)
+    await flushPromises()
+    expect(view.get('[data-testid="attack-detail"]').text()).toContain('Attack mine')
+    expect(one).toHaveBeenLastCalledWith('mine', '')
+  })
+
+  it('goes back to the list of the catalogue when I return and nothing of mine is left', async () => {
+    inventory.mockResolvedValue(held({ findings: [mine(1, 'mine')] }))
+    const kept = mount({
+      components: { AttacksView },
+      template: '<keep-alive><AttacksView v-if="on" /></keep-alive>',
+      data: () => ({ on: true }),
+    })
+    await flushPromises()
+    await kept.get('[data-testid="attacks-mine"]').setValue(true)
+    await flushPromises()
+    expect(kept.get('[data-testid="attacks-count"]').text()).toContain('1 events that concern your assets')
+    // Every asset is removed on another page, and I come back: the switch would be hidden, so
+    // the list must not stay narrowed to nothing.
+    inventory.mockResolvedValue(held({ assets: [], findings: [], outside: [] }))
+    await kept.setData({ on: false })
+    await kept.setData({ on: true })
+    await flushPromises()
+    expect(kept.find('[data-testid="attacks-mine"]').exists()).toBe(false)
+    expect(kept.get('[data-testid="attacks-count"]').text()).toBe('2 events, latest first')
+  })
+
+  it('lists only the events that concern my assets, the latest first, without asking the catalogue', async () => {
+    inventory.mockResolvedValue(
+      held({
+        findings: [
+          mine(1, 'old', { subject: { ...mine(1, 'old').subject, known_on: '2021-05-05' } }),
+          mine(1, 'new'),
+          mine(2, 'new'),
+        ],
+      }),
+    )
+    const view = await open()
+    const asked = list.mock.calls.length
+    await view.get('[data-testid="attacks-mine"]').setValue(true)
+    await flushPromises()
+    expect(view.get('[data-testid="attacks-count"]').text()).toBe('2 events that concern your assets, latest first')
+    expect(view.findAll('li > button[data-testid^="attack-"]').map((b) => b.attributes('data-testid'))).toEqual([
+      'attack-new',
+      'attack-old',
+    ])
+    expect(view.get('[data-testid="attack-mine-new"]').text()).toBe('concerns 2 of your assets')
+    // The first of them is opened, since the open event was not one of them.
+    expect(one).toHaveBeenLastCalledWith('new', '')
+    await view.get('[data-testid="attacks-search"]').setValue('n-old')
+    expect(view.findAll('li > button[data-testid^="attack-"]')).toHaveLength(1)
+    expect(list.mock.calls.length).toBe(asked)
+    // Beside a past day the inventory, which is as it is now, is not offered.
+    await view.get('[data-testid="attacks-as-of"]').setValue('2024-06-01')
+    await flushPromises()
+    expect(view.find('[data-testid="attacks-mine"]').exists()).toBe(false)
+    expect(list.mock.calls.length).toBe(asked + 1)
+  })
+
+  it('opens on what concerns my assets when no source names anybody at risk', async () => {
+    list.mockResolvedValue({ total: 0, attacks: [] })
+    inventory.mockResolvedValue(held())
+    const view = await open()
+    expect((view.get('[data-testid="attacks-mine"]').element as HTMLInputElement).checked).toBe(true)
+    expect(view.get('[data-testid="attacks-count"]').text()).toContain('1 events that concern your assets')
+    expect(one).toHaveBeenLastCalledWith('a', '')
+    expect(view.get('[data-testid="attack-asset-1"]').text()).toContain('Broker 5.1')
+    // With somebody named at risk the list stays as it was.
+    list.mockResolvedValue({ total: 2, attacks: [row('a'), row('b')] })
+    const usual = await open()
+    expect((usual.get('[data-testid="attacks-mine"]').element as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('takes an answer that is not an inventory for no inventory, and still shows the event', async () => {
+    inventory.mockResolvedValue({} as Findings)
+    const view = await open()
+    expect(view.get('[data-testid="attack-detail"]').text()).toContain('Attack a')
+    expect(view.find('[data-testid="attack-assets"]').exists()).toBe(false)
+    expect(view.find('[data-testid="attacks-mine"]').exists()).toBe(false)
+    // An answer from before "outside" was part of it is read with none.
+    inventory.mockResolvedValue({ ...held(), outside: undefined } as unknown as Findings)
+    const older = await open()
+    expect(older.get('[data-testid="attack-asset-1"]').text()).toContain('Broker 5.1')
+    expect(older.find('[data-testid="attack-assets-outside"]').exists()).toBe(false)
+  })
+
+  it('says nothing of my assets when there is no inventory, and says so when it is empty', async () => {
+    const without = await open()
+    expect(without.find('[data-testid="attack-assets"]').exists()).toBe(false)
+    expect(without.find('[data-testid="attacks-mine"]').exists()).toBe(false)
+    inventory.mockResolvedValue(held({ assets: [], findings: [], outside: [] }))
+    const empty = await open()
+    expect(empty.get('[data-testid="attack-assets-empty"]').text()).toContain('You have recorded no assets')
+    expect(empty.find('[data-testid="attacks-mine"]').exists()).toBe(false)
+    // As of a day: the event is read as it stood then, and the inventory is not set beside it.
+    inventory.mockResolvedValue(held())
+    one.mockImplementation(async (id) => detail(id, { as_of: '2024-06-01' }))
+    const past = await open()
+    expect(past.find('[data-testid="attack-assets"]').exists()).toBe(false)
+  })
+
   it('leaves nothing on screen when nothing is found', async () => {
     const view = await open()
     list.mockResolvedValue({ total: 0, attacks: [] })
@@ -331,5 +542,14 @@ describe('AttacksView', () => {
     expect(view.find('[data-testid="facts"]').exists()).toBe(false)
     await view.get('[data-testid="risks-facts"]').trigger('click')
     expect(view.find('[data-testid="facts"]').exists()).toBe(true)
+  })
+
+  it('goes from an event to my assets', async () => {
+    inventory.mockResolvedValue(held())
+    const view = mount(RisksView)
+    await flushPromises()
+    await view.get('[data-testid="attack-go-assets"]').trigger('click')
+    expect(view.find('[data-testid="assets"]').exists()).toBe(true)
+    expect(view.find('[data-testid="attacks-view"]').exists()).toBe(false)
   })
 })

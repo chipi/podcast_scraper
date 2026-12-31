@@ -48,6 +48,8 @@ const finding = (over: Partial<Finding> = {}): Finding => ({
   more_versions: 2,
   every_version: false,
   only_with: [],
+  only_for: [],
+  truncated: false,
   path: [
     {
       from: 'Broker 5.15.3',
@@ -69,7 +71,21 @@ const state = (over: Partial<Findings> = {}): Findings => ({
   assets: [asset(1, 'Broker'), asset(2, 'Ledger', { matched: null, not_watched: 'it has no identifier' })],
   findings: [
     finding(),
-    finding({ id: '1|x', level: 'check_by_hand', fixed_in: [], only_with: ['Debian Linux', 'Canonical Ubuntu Linux'] }),
+    finding({
+      id: '1|x',
+      level: 'check_by_hand',
+      fixed_in: ['9.0'],
+      only_with: ['Debian Linux', 'Canonical Ubuntu Linux'],
+      only_for: ['enterprise'],
+      truncated: true,
+      stated_versions: [
+        { exact: '2019.4', update: 'hotfix5' },
+        { any: 'yes', only_with: 'Microsoft Windows' },
+        { unstated: 'yes' },
+        { to_excluding: '9.0', only_for: 'enterprise' },
+      ],
+      more_versions: 0,
+    }),
   ],
   open: 2,
   not_affected_by_version: 3,
@@ -106,6 +122,17 @@ describe('AssetsView', () => {
     expect(path).toContain('(Your inventory, by its identifier, cpe:2.3:a:apache:activemq)')
     expect(path).toContain('2. Deserialization flaw is a weakness in Apache Activemq (NVD, 2026-12-31 (2026-12-31))')
     expect(view.get('[data-testid="findings-check_by_hand"]').text()).toContain('Check by hand (1)')
+    // Each stated range is worded with what the source states beside it.
+    const odd = view.get('[data-testid="findings-check_by_hand"]')
+    expect(odd.text()).toContain(
+      'stated as affected: exactly 2019.4 hotfix5; every version (only with Microsoft Windows); no version stated; before 9.0 (only for enterprise)',
+    )
+    expect(odd.get('[data-testid="finding-only-for"]').text()).toBe('The source states this only for: enterprise')
+    // Where the version could not be compared, the ends of the ranges are not called its fix.
+    expect(odd.get('[data-testid="finding-fixed-in"]').text()).toBe('The stated ranges end before: 9.0')
+    expect(one.get('[data-testid="finding-fixed-in"]').text()).toBe('First version not affected: 5.15.16')
+    expect(odd.get('[data-testid="finding-truncated"]').text()).toContain('more ranges than are kept')
+    expect(one.find('[data-testid="finding-truncated"]').exists()).toBe(false)
     // A condition the source states is shown where there is one, and only there.
     expect(one.find('[data-testid="finding-only-with"]').exists()).toBe(false)
     expect(view.get('[data-testid="findings-check_by_hand"] [data-testid="finding-only-with"]').text()).toBe(
@@ -123,6 +150,14 @@ describe('AssetsView', () => {
     await view.get('[data-testid="asset-form"]').trigger('submit')
     await flushPromises()
     expect(api.addAsset).toHaveBeenCalledWith({ name: 'nginx', version: '1.24.0', cpe: '', note: '' })
+    expect((view.get('[data-testid="asset-name"]').element as HTMLInputElement).value).toBe('')
+    // Added, and reading the inventory again fails: the form is cleared all the same, so a
+    // second press cannot add the asset twice.
+    await view.get('[data-testid="asset-name"]').setValue('redis')
+    api.fetchFindings.mockRejectedValueOnce(new Error('HTTP 503'))
+    await view.get('[data-testid="asset-form"]').trigger('submit')
+    await flushPromises()
+    expect(view.get('[role="alert"]').text()).toBe('HTTP 503')
     expect((view.get('[data-testid="asset-name"]').element as HTMLInputElement).value).toBe('')
     // A file is read first, and added only when the person says so.
     api.importAssets.mockResolvedValue({ read: 12, added: 10, there_already: 2, applied: false })
@@ -181,6 +216,13 @@ describe('AssetsView', () => {
     await view.get('[data-testid="finding-clear"]').trigger('click')
     await flushPromises()
     expect(view.get('[role="alert"]').text()).toBe("'not affected' says why")
+  })
+
+  it('says that the inventory could not be read when the answer is not one', async () => {
+    api.fetchFindings.mockResolvedValue({})
+    const view = await open()
+    expect(view.get('[role="alert"]').text()).toBe('The inventory could not be read.')
+    expect(view.find('[data-testid="assets-count"]').exists()).toBe(false)
   })
 
   it('says so when nothing is stated of what is watched', async () => {

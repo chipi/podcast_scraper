@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /** Something happens, an attack or a shortage: who is at risk by it, in their own words, and what could it do to them. */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onActivated, onMounted, ref } from 'vue'
+
+import { fetchFindings, type Finding, type FindingLevel, type Findings } from '../../api/assetsApi'
 
 import {
   fetchAttack,
@@ -13,7 +15,7 @@ import { useKnowledgeStore } from '../../stores/knowledge'
 import { StaleGeneration } from '../../utils/staleGeneration'
 import { web } from '../../utils/webLink'
 
-const emit = defineEmits<{ 'go-graph': [id: string] }>()
+const emit = defineEmits<{ 'go-graph': [id: string]; 'go-assets': [] }>()
 
 const PAGE = 50
 const knowledge = useKnowledgeStore()
@@ -36,11 +38,109 @@ const details = new StaleGeneration()
 
 /** Another day: the list is read again, and the event that is open when the list still has it. */
 function onDay(): void {
+  // The inventory is as it is now, so its own list is not offered beside a past day.
+  mineOnly.value = false
   void load(false, true)
 }
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
+}
+
+/** The asset inventory held against the catalogues, as it is now; null when it cannot be read. */
+const inventory = ref<Findings | null>(null)
+/** Show only the events that concern an asset of the inventory. */
+const mineOnly = ref(false)
+
+const LEVEL: Record<FindingLevel, string> = {
+  affected_by_version: 'affected by version',
+  version_unknown: 'no version recorded, so it may be affected',
+  versions_not_stated: 'the source states no versions',
+  check_by_hand: 'compare the version by hand',
+}
+const ANSWER: Record<string, string> = {
+  affected: 'affected',
+  under_investigation: 'looking into it',
+  fixed: 'fixed',
+  not_affected: 'not affected',
+}
+
+async function readInventory(): Promise<void> {
+  try {
+    const got = await fetchFindings()
+    // Read only when it is an inventory: anything else must not take the event page down.
+    const whole = Array.isArray(got?.assets) && Array.isArray(got.findings)
+    inventory.value = whole ? { ...got, outside: got.outside ?? [] } : null
+  } catch {
+    // The inventory is a feature of its own: without it this page says what it always said.
+    inventory.value = null
+  }
+  if (mineOnly.value && !inventory.value?.assets.length) {
+    // Nothing of mine is left to show events for: back to the catalogue's list, whose switch
+    // would otherwise be hidden with the list still narrowed.
+    mineOnly.value = false
+    void load()
+  }
+}
+
+/** The findings of my assets, by the event or condition each is about. */
+const mineBy = computed(() => {
+  const by = new Map<string, Finding[]>()
+  for (const f of inventory.value?.findings ?? []) by.set(f.subject.id, [...(by.get(f.subject.id) ?? []), f])
+  return by
+})
+
+/** The events that concern my assets, the latest first, in the shape of the list's rows. */
+const mineRows = computed<AttackRow[]>(() => {
+  const wanted = q.value.trim().toLowerCase()
+  return [...mineBy.value.values()]
+    .map((found) => ({
+      id: found[0].subject.id,
+      label: found[0].subject.label,
+      entity_type: found[0].subject.entity_type,
+      number: found[0].subject.number,
+      known_on: found[0].subject.known_on,
+      struck: [...new Set(found.map((f) => f.matched.label))],
+      at_risk: 0,
+      maybe: 0,
+    }))
+    .filter((r) => !wanted || `${r.label} ${r.number ?? ''} ${r.struck.join(' ')}`.toLowerCase().includes(wanted))
+    .sort((a, b) => b.known_on.localeCompare(a.known_on) || a.label.localeCompare(b.label))
+})
+const shown = computed(() => (mineOnly.value ? mineRows.value : rows.value))
+
+/** What of the inventory the open event concerns: by itself, or through what it bears on. */
+const concerned = computed(() => {
+  const of = attack.value
+  const mine = inventory.value
+  // The inventory is as it is now: beside a past day it would mix two times.
+  if (!of || !mine || of.as_of) return null
+  const ids = new Set([of.id, ...of.struck.map((s) => s.id)])
+  const findings = mine.findings.filter((f) => ids.has(f.subject.id))
+  // An asset is "not reached" only when nothing of this event reaches it, and is named once.
+  const reached = new Set(findings.map((f) => f.asset.id))
+  const outside = mine.outside.filter((o) => {
+    if (!ids.has(o.subject_id) || reached.has(o.asset.id)) return false
+    reached.add(o.asset.id)
+    return true
+  })
+  return {
+    findings,
+    outside,
+    assets: mine.assets.length,
+    notWatched: mine.assets.filter((a) => a.not_watched).length,
+  }
+})
+
+function find(): void {
+  // My own events are filtered as the words are typed: only the catalogue's list is asked for.
+  if (!mineOnly.value) void load()
+}
+
+function onMine(): void {
+  if (!mineOnly.value) return void load()
+  const first = mineRows.value[0]
+  if (first && !mineRows.value.some((r) => r.id === chosen.value)) void open(first.id)
 }
 
 async function load(more = false, again = false): Promise<void> {
@@ -58,6 +158,8 @@ async function load(more = false, again = false): Promise<void> {
     if (lists.isStale(seq)) return
     rows.value = more ? [...rows.value, ...got.attacks] : got.attacks
     total.value = got.total
+    // While my own events are listed, the catalogue's list does not decide which one is open.
+    if (mineOnly.value) return
     if (!more && !rows.value.some((r) => r.id === chosen.value)) {
       const first = rows.value[0]
       if (first) void open(first.id)
@@ -212,8 +314,22 @@ function brief(list: string[], most = 8): string {
   return list.slice(0, most).join(', ') + (rest > 0 ? ` and ${rest} more` : '')
 }
 
+let mounted = false
+onActivated(() => {
+  // Back on this page after the inventory may have changed on another.
+  if (mounted) void readInventory()
+  mounted = true
+})
+
 onMounted(() => {
-  void load()
+  void Promise.all([load(), readInventory()]).then(() => {
+    // No source names anybody at risk, and events concern my own assets: open on those,
+    // not on an empty list.
+    if (!rows.value.length && mineRows.value.length && !asOf.value) {
+      mineOnly.value = true
+      onMine()
+    }
+  })
   // The names of the kinds come with the declared types.
   if (!Object.keys(knowledge.kinds).length) void knowledge.hydrate()
 })
@@ -222,7 +338,7 @@ onMounted(() => {
 <template>
   <div class="flex min-h-0 flex-1 gap-4" data-testid="attacks-view">
     <div class="flex w-80 shrink-0 flex-col gap-2 overflow-y-auto pr-1">
-      <form class="flex gap-1 text-xs" role="search" @submit.prevent="load()">
+      <form class="flex gap-1 text-xs" role="search" @submit.prevent="find()">
         <input
           v-model="q"
           type="search"
@@ -237,6 +353,10 @@ onMounted(() => {
         <input v-model="touching" type="checkbox" data-testid="attacks-touching" @change="load()">
         Only where someone may be at risk
       </label>
+      <label v-if="inventory?.assets.length && !asOf" class="flex items-center gap-2 text-xs text-muted">
+        <input v-model="mineOnly" type="checkbox" data-testid="attacks-mine" @change="onMine()">
+        Only what concerns my assets
+      </label>
       <label class="flex items-center gap-2 text-xs text-muted">
         As the catalogues stood on
         <input
@@ -249,10 +369,11 @@ onMounted(() => {
         >
       </label>
       <p class="text-xs text-muted" aria-live="polite" data-testid="attacks-count">
-        {{ loading ? 'Loading…' : `${total} events, latest first` }}
+        <template v-if="mineOnly">{{ shown.length }} events that concern your assets, latest first</template>
+        <template v-else>{{ loading ? 'Loading…' : `${total} events, latest first` }}</template>
       </p>
       <ul class="flex flex-col gap-1">
-        <li v-for="r in rows" :key="r.id">
+        <li v-for="r in shown" :key="r.id">
           <button
             type="button"
             class="w-full rounded border px-3 py-2 text-left hover:bg-overlay"
@@ -264,11 +385,17 @@ onMounted(() => {
             <span class="block text-sm font-medium text-surface-foreground">{{ r.label }}</span>
             <span class="block text-xs text-muted">{{ [knowledge.kindLabel(r.entity_type), r.known_on, r.number].filter(Boolean).join(' · ') }}</span>
             <span class="block text-xs" :class="r.at_risk ? 'text-danger' : 'text-muted'">{{ count(r) }}</span>
+            <span
+              v-if="mineBy.get(r.id)"
+              class="block text-xs font-medium text-danger"
+              :data-testid="`attack-mine-${r.id}`"
+              >concerns {{ new Set(mineBy.get(r.id)?.map((f) => f.asset.id)).size }} of your assets</span
+            >
           </button>
         </li>
       </ul>
       <button
-        v-if="rows.length < total"
+        v-if="!mineOnly && rows.length < total"
         type="button"
         class="rounded border border-border px-3 py-1 text-xs hover:bg-overlay"
         :disabled="loading"
@@ -320,6 +447,69 @@ onMounted(() => {
             </span>
           </p>
         </header>
+
+        <section v-if="concerned" aria-labelledby="risk-mine" data-testid="attack-assets">
+          <h3 id="risk-mine" class="font-semibold text-surface-foreground">Your assets</h3>
+          <p v-if="!concerned.assets" class="text-muted" data-testid="attack-assets-empty">
+            You have recorded no assets, so nothing can be said of them.
+            <button type="button" class="text-primary underline" @click="emit('go-assets')">Record them</button>
+          </p>
+          <template v-else>
+            <ul
+              v-if="concerned.findings.length"
+              class="mt-1 divide-y divide-border rounded border border-border bg-surface"
+            >
+              <li v-for="f in concerned.findings" :key="f.id" class="px-3 py-2" :data-testid="`attack-asset-${f.asset.id}`">
+                <p>
+                  <strong class="text-surface-foreground">{{ f.asset.name }} {{ f.asset.version }}</strong>
+                  <span class="text-muted"> · </span>{{ LEVEL[f.level]
+                  }}<template v-if="f.subject.id !== attack.id"> ({{ f.subject.number || f.subject.label }})</template>
+                </p>
+                <p v-if="f.fixed_in.length" class="text-xs">
+                  <span class="font-medium text-surface-foreground">{{
+                    f.level === 'affected_by_version' ? 'First version not affected:' : 'The stated ranges end before:'
+                  }}</span>
+                  {{ f.fixed_in.join(', ') }}
+                </p>
+                <p v-if="f.only_with.length" class="text-xs text-muted">
+                  The source states this only together with: {{ f.only_with.join(', ') }}
+                </p>
+                <p v-if="f.only_for.length" class="text-xs text-muted">
+                  The source states this only for: {{ f.only_for.join(', ') }}
+                </p>
+                <p class="text-xs text-muted">
+                  Watched as {{ f.matched.label }} ({{ f.matched.how === 'picked' ? 'picked' : 'by its identifier'
+                  }})<template v-if="f.status"> · your answer: {{ ANSWER[f.status.status] }}</template>
+                </p>
+              </li>
+            </ul>
+            <p v-if="concerned.outside.length" class="mt-1" data-testid="attack-assets-outside">
+              <span class="font-medium text-surface-foreground">Not reached, by version:</span>
+              {{ concerned.outside.map((o) => `${o.asset.name} ${o.asset.version}`.trim()).join(', ') }}
+            </p>
+            <p
+              v-if="!concerned.findings.length && !concerned.outside.length"
+              class="text-muted"
+              data-testid="attack-assets-none"
+            >
+              None of the assets you recorded is matched to what this event bears on.
+            </p>
+            <p class="mt-1 text-xs text-muted" data-testid="attack-assets-watched">
+              <template v-if="concerned.notWatched">
+                {{ concerned.notWatched }} of your {{ concerned.assets }} assets are not watched: this says nothing
+                of them.
+              </template>
+              <button
+                type="button"
+                class="text-primary underline"
+                data-testid="attack-go-assets"
+                @click="emit('go-assets')"
+              >
+                Open My assets
+              </button>
+            </p>
+          </template>
+        </section>
 
         <section v-if="attack.struck.length" aria-labelledby="risk-on" data-testid="attack-struck">
           <h3 id="risk-on" class="font-semibold text-surface-foreground">

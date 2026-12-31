@@ -32,7 +32,7 @@ const VIEWS = [
       </button>
     </div>
     <keep-alive>
-      <AttacksView v-if="view === 'attacks'" @go-graph="emit('go-graph', $event)" />
+      <AttacksView v-if="view === 'attacks'" @go-graph="emit('go-graph', $event)" @go-assets="view = 'assets'" />
     </keep-alive>
     <AssetsView v-if="view === 'assets'" />
     <div v-if="view === 'facts'" class="min-h-0 flex-1 overflow-y-auto">

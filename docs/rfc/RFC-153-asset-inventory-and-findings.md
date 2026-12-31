@@ -22,8 +22,8 @@ the entry for the asset that carries no identifier; answers are stored with who 
 
 | This RFC | In the MVP |
 | --- | --- |
-| the NVD source, with identifiers and version ranges | built (`nvd-exploited`; 1,883 vulnerabilities, 3,807 products, 11,942 statements), and it keeps two things this RFC did not name: "no version stated" and "only together with" |
-| version comparison: plain dotted numbers, else "check by hand" | built as written |
+| the NVD source, with identifiers and version ranges | built (`nvd-exploited`; 1,883 vulnerabilities, 3,807 products, 11,942 statements), and each stated range keeps what the record says beside its bounds, which this RFC did not name (see below) |
+| version comparison: plain dotted numbers, else "check by hand" | built as written, and "not reached" is said only when every stated range could be compared |
 | five tables with history, imports, restore | **two tables**: assets (with the picked match on the row) and statuses. No history, no restore: an asset that is removed is gone, an answer that is replaced is gone |
 | a match by identifier is stored | **not stored**: it is worked out at every read, so it follows the catalogues. Only a person's pick is stored |
 | import with a preview | built: a table with a `name` column, or CycloneDX |
@@ -42,20 +42,58 @@ the entry for the asset that carries no identifier; answers are stored with who 
 | 5 | Where in Studio | A part of the Risks tab | It sits beside the events it is held against |
 | 6 | ADR-191's four questions | Not answered here | They do not touch this feature. They are to be answered before the work goes to main |
 
+**From an event to my assets.** The use case starts from the event, so the event's own page answers for the
+inventory too, and the list of events can show only those that concern an asset. This needed no new route: the
+page joins the findings it already has with the event it shows, by the id of the event or of what the event
+bears on (a campaign that goes through a vulnerability reaches an asset through that vulnerability). Beside a
+past day the inventory is not shown: it is as it is now.
+
+**The walk, on real data (2026-12-31, both example inventories loaded, 178 assets):**
+
+| Step | What the screen says |
+| --- | --- |
+| Open Risks | "29 events that concern your assets, latest first". No source names anybody at risk, so the list opens on these |
+| The second row | "Apache ActiveMQ Improper Input Validation Vulnerability · Weakness · 2026-04-16 · CVE-2026-34197 · concerns 2 of your assets" |
+| Its page, "What has it" | Four products, each with its source: CISA's list, CISA's advisories on industrial equipment, the NVD |
+| Its page, "Your assets" | "Apache ActiveMQ 5.15.3 · affected by version · first version not affected: 5.19.4"; the same for 5.18.2; "Not reached, by version: Apache ActiveMQ 6.2.3"; "156 of your 178 assets are not watched: this says nothing of them" |
+| "Open My assets" | The finding with its two steps (the match by identifier, and the NVD's statement with its release), the ranges as the NVD states them, CISA's required action, and the person's answer |
+
+Other events, to see the edges: CVE-2022-0543 says of Redis 7.2.4 "the source states no versions" and
+"only together with: Canonical Ubuntu Linux, Debian Linux"; CVE-2020-10148 says of SolarWinds Orion 2020.2.1
+"compare the version by hand", because the record names "2020.2.1 hotfix1", and of Orion 2023.4 "not reached";
+CVE-2024-3400 (PAN-OS) says "None of the assets you recorded is matched to what this event bears on".
+
+Not walked on real data: an event that reaches an asset through another entity (a campaign through a
+vulnerability). The three campaigns that name a vulnerability name ones in products the examples do not hold;
+a component test covers the join.
+
 **What the MVP showed that the RFC did not say:**
 
 - An inventory of software packages (an SBOM) is almost wholly unwatched without a catalogue keyed by package
   name. Question 3 is therefore the next source to look at, before places and accounts.
 - "Check by hand" is real: Citrix firmware versions (`13.0-47.24`) meet ranges written the same way. Five of the
   small example's 25 findings are of this kind.
-- The first run in a browser on the real data caught a fault in the reader that no test on the cut had: a
-  Redis vulnerability shown as "affected by version" that is a fault of one system's package. The NVD writes a
-  version as `-` when it states none, which is not "every version" (`*`), and it names some products only
-  together with others (a package on certain systems, firmware on certain hardware). The reader had taken
-  4,947 of the 11,942 statements (41%) for "every version"; the NVD says that of 110. It states no version for
-  4,541, and 4,723 hold only together with something else. Both are now kept as said: a finding with no stated
-  version is "versions not stated", and a finding says "the source states this only together with: …".
-  Of the 1,883 vulnerabilities, 1,540 (82%) give a range or an exact version for every product they name.
+- **A record's conditions belong to each range, not to the product.** The first run in a browser on the real
+  data showed a Redis vulnerability as "affected by version" that is a fault of one system's package: the reader
+  had taken a version written `-` (none stated) for "every version" (`*`), for 41% of all statements. An
+  independent review then found four more of the same kind, each a way to say more or less than the record:
+  a condition of one range spread over the others, or dropped; "no version stated" lost beside a real range,
+  which read as "not reached"; the update of a version dropped ("2019.4 hotfix5" read as "2019.4"); the edition
+  dropped ("for the enterprise edition"); and a statement cut at 400 ranges read as "not reached" for a version
+  in the part that was cut. The cause was one: what the record says beside the bounds was flattened onto the
+  product. Now every stated range keeps its own: every version, no version, the update, the edition or
+  platform, and what the product is named only together with. Measured on the 11,942 statements (34,051
+  ranges): 110 state every version; 4,838 state no version for some range, 296 of them beside a real range;
+  4,723 hold only together with something else, and 17 more for some ranges only; 774 name an update of a
+  version; 1,296 name an edition or platform; 4 are cut short and say so.
+- **"Outside" is the last answer, never a default.** A wrong "not reached" hides a finding. A version is "not
+  reached" only when every stated range could be compared and none holds it. Anything else is a finding: "check
+  by hand" (a form that is not ordered by a guess, an update the version does not tell, a statement that was
+  cut) or "versions not stated".
+- **The store refuses a statement over 16,384 bytes whole.** With a condition on every range, 11 statements
+  grew past that and were dropped at the load, which reads as "nothing known". The names a product is stated
+  together with are now kept once per statement, and a statement that is still too large is cut and marked,
+  never dropped.
 - The fixed version is named only where a range ends with an excluded version. A range that ends with an
   included one, and an exact version, name none: the page then shows the range and the source's required action.
 
