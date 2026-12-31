@@ -11,7 +11,7 @@ size is its member rows.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Sequence, Tuple
 
 from podcast_scraper import perf_cache
 from podcast_scraper.db.viewer import Viewer
@@ -46,18 +46,51 @@ def _clusters() -> _Clusters:
     return found
 
 
+def _storyline_rank(c: Mapping[str, Any], m: Mapping[str, Any]) -> Tuple[Any, ...]:
+    """Which storyline a topic in two maps to (Ingestion's rule, CRFC-009 batch 5, as the
+    extension's own map ranks them): the active storyline it anchors, else the active one where
+    most of its episodes carry the topic, then the newer ``last_active_at``, then the smaller id;
+    quiet storylines after active ones, in the same order."""
+    episodes = len(c.get("episode_ids") or [])
+    share = len(m.get("episode_ids") or []) / episodes if episodes else 0.0
+    last = c.get("last_active_at")
+    return (
+        c.get("state") != "active",
+        not m.get("is_anchor"),
+        -share,
+        last is None,
+        -last.timestamp() if last is not None else 0.0,
+        c["natural_id"],
+    )
+
+
+#: How the cluster a topic maps to is chosen, by the map's id key; a key not here keeps the last.
+_RANKS: Dict[str, Callable[[Mapping[str, Any], Mapping[str, Any]], Tuple[Any, ...]]] = {
+    "storyline_id": _storyline_rank,
+}
+
+
 def _by_topic(
     clusters: Sequence[Mapping[str, Any]], id_key: str, label_key: str, size_key: str
 ) -> Dict[str, Dict[str, Any]]:
-    out: Dict[str, Dict[str, Any]] = {}
+    """``topic_id -> {id_key, label_key, size_key}`` of a cluster it is a member of: the one
+    :data:`_RANKS` ranks first for ``id_key``, else the last."""
+    rank = _RANKS.get(id_key)
+    chosen: Dict[str, Tuple[Tuple[Any, ...], Mapping[str, Any]]] = {}
     for c in clusters:
         for m in c["members"]:
-            out[m["topic_id"]] = {
-                id_key: c["natural_id"],
-                label_key: c["label"],
-                size_key: len(c["members"]),
-            }
-    return out
+            key = rank(c, m) if rank is not None else ()
+            held = chosen.get(m["topic_id"])
+            if held is None or rank is None or key < held[0]:
+                chosen[m["topic_id"]] = (key, c)
+    return {
+        topic: {id_key: c["natural_id"], label_key: c["label"], size_key: len(c["members"])}
+        for topic, (_key, c) in chosen.items()
+    }
+
+
+def _storylines_by_topic(clusters: Sequence[Mapping[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    return _by_topic(clusters, "storyline_id", "storyline_label", "storyline_size")
 
 
 def _siblings(clusters: Sequence[Mapping[str, Any]], topic_id: str) -> List[Dict[str, str]]:
