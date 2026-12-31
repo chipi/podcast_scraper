@@ -183,3 +183,24 @@ def test_every_known_dataset_names_its_licence_and_credit() -> None:
 
     for name, (_, spec) in known().items():
         assert spec.licence and spec.credit_text and spec.url.startswith("https://"), name
+
+
+def test_the_registry_is_built_again_when_the_modules_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Held by the modules themselves: a freed module's address is given to the next one."""
+    from podcast_scraper import knowledge_types as kt
+
+    built: list[int] = []
+    real = kt.build
+    monkeypatch.setattr(kt, "build", lambda found: built.append(len(found)) or real(found))
+    first = kt.modules()
+    monkeypatch.setattr(kt, "modules", lambda: list(first))
+    monkeypatch.setattr(kt, "_built", None)
+    assert kt.registry() is kt.registry() and built == [len(first)]
+    monkeypatch.setattr(kt, "modules", lambda: list(first[:-1]))
+    assert kt.registry() is kt.registry() and built == [len(first), len(first) - 1]
+    swapped = [*first[:-2], first[-1]]
+    monkeypatch.setattr(kt, "modules", lambda: list(swapped))
+    kt.registry()
+    assert built == [len(first), len(first) - 1, len(first) - 1]

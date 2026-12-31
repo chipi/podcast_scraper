@@ -102,7 +102,8 @@ class Source(BaseModel):
 
     @property
     def reserve(self) -> str:
-        """Why agreeing to all sources at once does not cover this one; empty when it does."""
+        """Why agreeing to all sources at once does not cover this one; empty when it does. One
+        whose terms on commercial use are unclear is covered: only a stated no holds it back."""
         if self.terms is None:
             return "nobody wrote down its terms"
         if self.terms.show != "yes":

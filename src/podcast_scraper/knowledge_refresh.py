@@ -6,7 +6,8 @@ refused, older or much smaller than the one held, is reported and leaves the one
 What is loaded is shown only when an operator says so: for one dataset (``knowledge show``), or once
 for the sources that are kept up to date, by setting ``PODCAST_KNOWLEDGE_SHOW`` to who agreed to
 them and when. That covers the sources whose terms, as written down in the list, allow showing and
-commercial use. One whose terms are unclear or do not allow commercial use is shown only when it is
+do not forbid commercial use. One of which nobody could say whether it may be shown, or whose terms
+forbid commercial use, is shown only when it is
 named too, in ``PODCAST_KNOWLEDGE_SHOW_ALSO`` (names with commas between), by somebody who read its
 terms. What somebody decided on a dataset stands: one set to ``no`` stays hidden.
 

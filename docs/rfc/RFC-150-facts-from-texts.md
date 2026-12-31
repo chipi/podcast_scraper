@@ -92,7 +92,12 @@ summaries (`summary_provider: vllm`, its address and its model), read from the f
 names. Other providers are not asked yet.
 
 **A method that proposes** (`proposes: true`) stores what its checker kept with the verdict `unsure`. The page lists
-those with what nobody has decided, and only a person's "right" shows one.
+those with what nobody has decided, and only a person's "right" shows one. That word is on the words the person saw:
+when the item is read again and other words are proposed for the same two names, they are new again. A "wrong" holds
+over every reading, as every word on a checked fact does.
+
+What such a method read is stored under its name and the model's (`local-1@<model>`), so another model under the same
+settings reads the items again. An item whose answers cannot be read is not marked as read and is tried at every run.
 
 ### 2. The job
 

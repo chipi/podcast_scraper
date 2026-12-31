@@ -166,12 +166,19 @@ def _standing() -> Any:
     return fk_free(fact_decisions).alias("w")
 
 
-def _state(kind: Any, verdict: Any, state: str) -> ColumnElement[bool]:
+def _state(w: Any, f: Any, r: Any, state: str) -> ColumnElement[bool]:
+    """A person's ``right`` on what a method only proposed is a word on the words of that reading:
+    it does not carry to other words that a later reading proposes for the same two names. Such a
+    fact is new again. A ``wrong`` holds over every reading, and so does a word on a checked fact.
+    """
+    kind, verdict = w.c.kind, f.c.verdict
+    seen = or_(verdict != "unsure", w.c.decided_at >= r.c.read_at)
+    said_right = and_(kind == "right", seen)
     conditions: dict[str, ColumnElement[bool]] = {
-        "shown": func.coalesce(kind, verdict) == "right",
+        "shown": or_(said_right, and_(kind.is_(None), verdict == "right")),
         # What nobody decided yet: kept by a checker, or only proposed by a method that proposes.
-        "new": and_(kind.is_(None), verdict.in_(("right", "unsure"))),
-        "right": kind == "right",
+        "new": and_(or_(kind.is_(None), and_(kind == "right", ~seen)), verdict != "wrong"),
+        "right": said_right,
         "wrong": kind == "wrong",
         "refused": and_(kind.is_(None), verdict == "wrong"),
     }
@@ -306,7 +313,7 @@ def _listed(viewer: Viewer, state: str) -> tuple[Any, Any, Any, Any, Any, Any, l
         ~select(newer.c.document_id)
         .where(newer.c.item_id == f.c.item_id, newer.c.supersedes_id == f.c.document_id)
         .exists(),
-        _state(w.c.kind, f.c.verdict, state),
+        _state(w, f, r, state),
     ]
     return f, c, s, r, w, joined, where
 

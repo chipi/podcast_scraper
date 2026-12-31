@@ -59,9 +59,14 @@ the declared attributes of section 1, and inferred links.
 **Differs from the text below:**
 
 - The first release can be undone. The dataset is then left with none, nothing of it is read, and a load starts it
-  again: a reader's fault at the first load must have a way back.
-- A thing or link whose `props` are over the limit is left out and counted, and the rest of the release is loaded. So
-  is a row that is not in its file's form; a file of which most rows are not is refused.
+  again: a reader's fault at the first load must have a way back. Until then the dataset is not in the list of
+  datasets, and what an operator said of showing it stands, so the corrected load is shown at once. Another
+  dataset's links to its things are closed at that dataset's next load, which the loss guard may refuse, and come
+  back when both are loaded again.
+- A thing whose `props` are over the limit loses its longest texts until it fits, counted; one held before does not
+  vanish because it grew. A link over the limit, a thing without a label and a row that is not in its file's form are
+  left out and counted, and the rest of the release is loaded. A file of which most rows are not in its form is
+  refused.
 - A load is refused for an id that a row no dataset states holds **and an item names**. One that only another
   dataset's link holds, as after an undo, is taken up again.
 - What drops out of a feed of the latest takes its public numbers and its links along.

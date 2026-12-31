@@ -15,7 +15,9 @@ podcast_scraper knowledge refresh
 It fetches every default source and loads it. Nothing is asked of a model, and no key is needed.
 
 **That one line does not cover every source.** It shows those whose terms, as the list records them, allow showing
-and commercial use. Four are held back and stay hidden until you name them, having read their terms yourself:
+and do not forbid commercial use. For five of those (CISA's advisories and its industrial ones, the earthquakes
+and the storms) nobody could say whether commercial use is allowed: read their terms if yours is one. Four are held
+back and stay hidden until you name them, having read their terms yourself:
 
 | Source | Why it is held back |
 | --- | --- |
@@ -75,8 +77,9 @@ A worker whose schedule does not name the job does not have it. What a run does:
   that is held back by naming it in `PODCAST_KNOWLEDGE_SHOW_ALSO`, for your own by `show: true`, or for one by
   `podcast_scraper knowledge show <name> yes --by <who>`. One set to `no` stays hidden. A source of your own without
   `terms` is held back too.
-- One row that is not in its file's form, or one thing too large to store, is left out and counted in the load's
-  report (`skipped`); the rest is loaded. A file of which most rows cannot be read is refused.
+- One row that is not in its file's form is left out and counted in the load's report (`skipped`), and the rest is
+  loaded. A thing too large to store loses its longest texts until it fits, counted too. A file of which most rows
+  cannot be read is refused.
 - A key in `headers` is sent to the source's own host only.
 - A load that went wrong is taken back with `podcast_scraper knowledge undo <name>`, the first one too.
 

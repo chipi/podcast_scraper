@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, func, insert, select, update
+from sqlalchemy import create_engine, func, insert, select, text, update
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
@@ -226,6 +226,20 @@ def test_what_a_method_only_proposes_is_shown_when_a_person_says_so(
     assert _names(conn) == [("The mill", "the river")]
     assert [w.to_text for w in facts.shown_words(conn, Viewer.ADMIN)] == ["the river"]
     assert _names(conn, "new") == [("bakery", "the mill")]
+    # A later reading proposes the same two names from other words. Nobody saw those: the earlier
+    # "right" does not show them. A "wrong" still holds.
+    facts.decide(conn, _id(conn, "new", "the mill"), "wrong", by="ann", **ADMIN)
+    other = _fact("the mill", "The River", "needs the mill, and sleeps")
+    again = _fact("Bakery", "the  mill", "Bread is nice. The bakery")
+    facts.write_reading(conn, body, "local-2", _reading(other, again).proposed())
+    conn.execute(update(item_readings).values(read_at=func.now() + text("interval '1 minute'")))
+    assert _names(conn) == [] and facts.shown_words(conn, Viewer.ADMIN) == []
+    assert _names(conn, "right") == [] and _names(conn, "new") == [("the mill", "The River")]
+    assert _names(conn, "wrong") == [("Bakery", "the  mill")]
+    facts.decide(conn, _id(conn, "new", "The River"), "right", by="bob", **ADMIN)
+    assert _names(conn) == []  # the test's clock: the word and the reading are of one moment
+    conn.execute(update(item_readings).values(read_at=func.now() - text("interval '1 minute'")))
+    assert _names(conn) == [("the mill", "The River")]
 
 
 def test_a_word_is_changed_and_taken_back_and_each_is_kept(

@@ -99,6 +99,9 @@ def run(
         for spec in (method.finder, method.checker)
     )
     report = RunReport()
+    if method.asks_configured:
+        # Another model under the same settings is another method: what it read is its own.
+        name = f"{name}@{finder.model}"
     for item_id in _items(engine, shows, method.language):
         if report.items["read"] >= max_items:
             report.stopped = f"{max_items} items read"

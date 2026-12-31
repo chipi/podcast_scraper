@@ -571,34 +571,37 @@ def read_stix(raw: bytes) -> Release:
     goals = {
         str(o.get("x_mitre_shortname")): o["id"] for o in objects if o["type"] == "x-mitre-tactic"
     }
+    rows_read = Rows(skipped)
     for obj in objects:
-        if obj["type"] == "relationship":
-            word = str(obj.get("relationship_type") or "")
-            props: dict[str, Any] = {}
-            if _text(obj.get("description")):
-                props["description"] = _text(obj["description"])
-            if obj.get("revoked") or obj.get("x_mitre_deprecated"):
-                skipped["link its publisher retired"] += 1
+        with rows_read.one():
+            if obj["type"] == "relationship":
+                word = str(obj.get("relationship_type") or "")
+                props: dict[str, Any] = {}
+                if _text(obj.get("description")):
+                    props["description"] = _text(obj["description"])
+                if obj.get("revoked") or obj.get("x_mitre_deprecated"):
+                    skipped["link its publisher retired"] += 1
+                    continue
+                if word not in STIX_LINKS:
+                    props["word"] = word
+                add(
+                    obj["id"],
+                    STIX_LINKS.get(word, "security.related_to"),
+                    str(obj.get("source_ref")),
+                    str(obj.get("target_ref")),
+                    props,
+                )
                 continue
-            if word not in STIX_LINKS:
-                props["word"] = word
-            add(
-                obj["id"],
-                STIX_LINKS.get(word, "security.related_to"),
-                str(obj.get("source_ref")),
-                str(obj.get("target_ref")),
-                props,
-            )
-            continue
-        if obj["id"] not in things:
-            continue
-        for field, kind in STIX_REFS.items():
-            for target in _refs(obj, field):
-                add(f"{obj['id']}|{field}|{target}", kind, obj["id"], target, {})
-        for phase in obj.get("kill_chain_phases") or []:
-            goal = goals.get(str(phase.get("phase_name")))
-            if goal:
-                add(f"{obj['id']}|serves|{goal}", "security.serves", obj["id"], goal, {})
+            if obj["id"] not in things:
+                continue
+            for field, kind in STIX_REFS.items():
+                for target in _refs(obj, field):
+                    add(f"{obj['id']}|{field}|{target}", kind, obj["id"], target, {})
+            for phase in obj.get("kill_chain_phases") or []:
+                goal = goals.get(str(phase.get("phase_name")))
+                if goal:
+                    add(f"{obj['id']}|serves|{goal}", "security.serves", obj["id"], goal, {})
+    rows_read.check()
     collection = next((o for o in objects if o["type"] == "x-mitre-collection"), None)
     times = [t for t in (_time(o.get("modified")) for o in objects) if t]
     released = _time(collection.get("modified")) if collection else (max(times) if times else None)

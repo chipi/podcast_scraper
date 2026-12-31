@@ -295,7 +295,7 @@ def modules() -> list[Any]:
     return [importlib.import_module(name) for name in VOCABULARIES] + list(load_extensions())
 
 
-_built: Optional[tuple[tuple[int, ...], Registry]] = None
+_built: Optional[tuple[list[Any], Registry]] = None
 
 
 def registry() -> Registry:
@@ -303,7 +303,9 @@ def registry() -> Registry:
     change, as when a test installs an extension."""
     global _built
     found = modules()
-    key = tuple(id(m) for m in found)
-    if _built is None or _built[0] != key:
-        _built = (key, build(found))
+    # The modules themselves are held, not their addresses: a freed one's address is used again.
+    held = _built[0] if _built is not None else None
+    if held is None or len(held) != len(found) or any(a is not b for a, b in zip(held, found)):
+        _built = (found, build(found))
+    assert _built is not None
     return _built[1]

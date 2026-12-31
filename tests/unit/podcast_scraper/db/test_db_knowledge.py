@@ -353,6 +353,8 @@ def test_a_bad_first_release_is_undone_and_the_dataset_starts_again(conn: Connec
     assert _count(conn, reference_things) == 0 and _count(conn, link_releases) == 0
     assert _count(conn, entities) == before - len(FIRST.things)
     assert knowledge.find(conn, "a") == []
+    with pytest.raises(store.ReleaseRefused, match="no release to take back"):
+        store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
     assert _load(conn, FIRST, raw="read again").ordinal == 1
     assert _links_now(conn) == {k.key for k in FIRST.links}
 
@@ -368,20 +370,29 @@ def test_an_undone_thing_that_another_dataset_links_to_is_taken_up_again(
     assert _load(conn, _release([o], [held]), spec=OTHER).links["added"] == 1
     store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
     assert store.held_by_others(conn, _release([A, x], day=2)) == {}
-    again = _load(conn, _release([A, x], day=2), raw="read again")
+    again = _load(conn, _release([A, replace(x, label="Its name")], day=2), raw="read again")
     assert again.things["added"] == 1 and again.ordinal == 2
+    named = select(entities.c.label).where(entities.c.natural_id == x.natural_id)
+    assert conn.execute(named).scalar_one() == "Its name"
 
 
 def test_one_thing_too_large_is_left_out_and_the_rest_is_loaded(conn: Connection) -> None:
     big = _thing("big", props={"description": "é" * 9_000})
     wide = replace(_uses("a", "b"), props={"proof": "x" * 20_000})
-    done = _load(conn, _release([A, B, big], [_uses("a", "big"), _uses("b", "a"), wide]))
-    assert done.things["held"] == 2 and done.links["held"] == 1
+    big = replace(big, props={**big.props, "url": "https://x.test/big"})
+    blank = _thing("blank", label=" ")
+    links = [_uses("a", "big"), _uses("b", "a"), _uses("a", "blank"), wide]
+    done = _load(conn, _release([A, B, big, blank], links))
+    # The large one stays, without its longest text: one held before must not vanish as it grows.
+    assert done.things["held"] == 3 and done.links["held"] == 2
     assert done.skipped == {
-        "thing that carries more than 16384 bytes": 1,
+        "longest text of a thing that carries more than 16384 bytes": 1,
         "link that carries more than 16384 bytes": 1,
-        "link to a thing that carries more than 16384 bytes": 1,
+        "thing without a label": 1,
+        "link to a thing without a label": 1,
     }
+    kept = select(reference_things.c.props).where(reference_things.c.external_key == "big")
+    assert conn.execute(kept).scalar_one() == {"url": "https://x.test/big"}
 
 
 def test_a_tuple_a_reader_wrote_is_no_change_at_the_next_load(conn: Connection) -> None:
@@ -389,8 +400,9 @@ def test_a_tuple_a_reader_wrote_is_no_change_at_the_next_load(conn: Connection) 
     place = _thing("t", props={"where": (1.5, 2.5)})
     assert _load(conn, _release([place]), spec=spec).ordinal == 1
     assert _load(conn, _release([place]), raw="other bytes", spec=spec).unchanged
-    with pytest.raises(store.ReleaseRefused, match="not JSON"):
-        _load(conn, _release([_thing("u", props={"when": datetime(2026, 1, 1)})]))
+    for bad in (datetime(2026, 1, 1), float("nan")):
+        with pytest.raises(store.ReleaseRefused, match="not JSON"):
+            _load(conn, _release([_thing("u", props={"when": bad})]))
 
 
 def test_what_drops_out_of_a_feed_of_the_latest_takes_its_number_and_links_along(
@@ -412,6 +424,9 @@ def test_what_drops_out_of_a_feed_of_the_latest_takes_its_number_and_links_along
     # A place that dropped out is no event and stays, and so does the link to it.
     _load(conn, _release([new], []), raw="later still", spec=spec)
     assert _links_now(conn) == {"e2>p"}
+    # A thing stated again without its number gives the number up.
+    _load(conn, _release([replace(new, identifiers=())], []), raw="no number", spec=spec)
+    assert set(conn.execute(current).scalars()) == set()
 
 
 def test_a_dataset_nobody_cleared_serves_nothing(conn: Connection) -> None:

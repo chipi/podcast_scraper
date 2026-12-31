@@ -209,3 +209,27 @@ def test_a_rule_strikes_the_goods_of_its_title_and_the_countries_it_names() -> N
 )
 def test_a_country_is_named_by_its_whole_name(text: str, codes: list[str]) -> None:
     assert named_in(text) == codes
+
+
+def test_one_earthquake_or_storm_that_cannot_be_read_is_left_out_and_counted() -> None:
+    from podcast_scraper.knowledge_data import BAD_ROW
+
+    def quake(n: int, **more: object) -> dict[str, object]:
+        row = {"id": f"q{n}", "time": 1_767_000_000_000, "place": "10 km N of Tokyo, Japan"}
+        return {
+            **row,
+            "mag": 6.1,
+            "alert": "",
+            "tsunami": 0,
+            "url": "https://u.test",
+            "where": [1, 2],
+            **more,
+        }
+
+    got = ek.read_usgs(json.dumps([quake(1), quake(2, time=None), quake(3)]).encode())
+    assert {t.key for t in got.things if t.kind == "event.disaster"} == {"q1", "q3"}
+    assert got.skipped[BAD_ROW] == 1
+    storm = {"id": "al01", "name": "Ana", "lastUpdate": "2026-08-01T00:00:00Z"}
+    storms = {"activeStorms": [storm, {"id": "al02", "name": "Bo"}, {**storm, "id": "al03"}]}
+    got = ek.read_nhc(json.dumps(storms).encode())
+    assert {t.key for t in got.things} == {"al01", "al03"} and got.skipped[BAD_ROW] == 1

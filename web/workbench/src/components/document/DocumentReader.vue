@@ -187,6 +187,34 @@ watch(
               {{ k }}
             </button>
           </div>
+          <div v-if="doc.source_terms || doc.catalogued_as" class="mb-2" data-testid="document-source">
+            <p
+              v-if="doc.source_terms"
+              class="text-xs text-muted"
+              data-testid="document-terms"
+            >
+              From {{ doc.source_terms.name }}. {{ doc.source_terms.licence }}
+              <a
+                v-if="web(doc.source_terms.url)"
+                :href="web(doc.source_terms.url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="ml-1 text-primary hover:underline"
+                >Its terms</a
+              >
+            </p>
+            <p
+              v-if="doc.catalogued_as"
+              class="mt-1 text-xs text-muted"
+              data-testid="document-catalogued"
+            >
+              Listed in {{ doc.catalogued_as.dataset }} as “{{ doc.catalogued_as.label }}”.
+              <template v-if="doc.catalogued_as.licence">
+                Licence of the list: {{ doc.catalogued_as.licence }}.
+              </template>
+              <template v-if="doc.catalogued_as.credit">{{ doc.catalogued_as.credit }}</template>
+            </p>
+          </div>
           <p v-if="!doc.text_shown" class="text-sm text-muted" data-testid="document-no-text">
             {{
               doc.text_reason === 'no_document'
@@ -202,32 +230,6 @@ watch(
               data-testid="document-link"
               >Read it where it was published</a
             >
-          </p>
-          <p
-            v-if="doc.source_terms"
-            class="mt-2 text-xs text-muted"
-            data-testid="document-terms"
-          >
-            From {{ doc.source_terms.name }}. {{ doc.source_terms.licence }}
-            <a
-              v-if="web(doc.source_terms.url)"
-              :href="web(doc.source_terms.url)"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="ml-1 text-primary hover:underline"
-              >Its terms</a
-            >
-          </p>
-          <p
-            v-if="doc.catalogued_as"
-            class="mt-1 text-xs text-muted"
-            data-testid="document-catalogued"
-          >
-            Listed in {{ doc.catalogued_as.dataset }} as “{{ doc.catalogued_as.label }}”.
-            <template v-if="doc.catalogued_as.licence">
-              Licence of the list: {{ doc.catalogued_as.licence }}.
-            </template>
-            <template v-if="doc.catalogued_as.credit">{{ doc.catalogued_as.credit }}</template>
           </p>
           <template v-else>
             <p class="mb-2 text-[11px] text-muted" data-testid="document-range">

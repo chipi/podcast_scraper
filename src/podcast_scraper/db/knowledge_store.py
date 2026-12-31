@@ -247,31 +247,39 @@ def _plain(key: str, props: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
     """``props`` as the database gives them back, and their size: a tuple is a list there, and a
     reader that wrote one would otherwise state a change at every load."""
     try:
-        text = json.dumps(dict(props), ensure_ascii=False, sort_keys=True)
+        text = json.dumps(dict(props), ensure_ascii=False, sort_keys=True, allow_nan=False)
     except (TypeError, ValueError) as exc:
         raise ReleaseRefused(f"{key!r} carries a value that is not JSON: {exc}") from exc
     return json.loads(text), len(text.encode())
 
 
 def _fitted(release: Release) -> tuple[Release, Counter[str]]:
-    """The release with plain ``props``, without what carries more than a row may: one such thing
-    is left out and counted, with the links that name it, and the rest of the file is loaded."""
+    """The release with plain ``props`` and without what a row may not hold, each counted, so that
+    the rest of the file is loaded: a thing loses its longest texts until it fits, a link that
+    carries too much is left out, and so is a thing without a label with the links that name it."""
     left = Counter[str]()
     things, out = [], set()
     for thing in release.things:
         props, size = _plain(thing.key, thing.props)
-        if size > MAX_PROPS_BYTES:
+        if not thing.label.strip():
             out.add(thing.key)
-            left[f"thing that {TOO_LARGE}"] += 1
-        else:
-            things.append(replace(thing, props=props))
+            left["thing without a label"] += 1
+            continue
+        if size > MAX_PROPS_BYTES:
+            # Its longest texts go first: a thing held before must not vanish because it grew.
+            for name in sorted(props, key=lambda k: -len(json.dumps(props[k]))):
+                props = {k: v for k, v in props.items() if k != name}
+                left[f"longest text of a thing that {TOO_LARGE}"] += 1
+                if _plain(thing.key, props)[1] <= MAX_PROPS_BYTES:
+                    break
+        things.append(replace(thing, props=props))
     links = []
     for link in release.links:
         props, size = _plain(link.key, link.props)
         if size > MAX_PROPS_BYTES:
             left[f"link that {TOO_LARGE}"] += 1
         elif link.from_key in out or link.to_key in out:
-            left[f"link to a thing that {TOO_LARGE}"] += 1
+            left["link to a thing without a label"] += 1
         else:
             links.append(replace(link, props=props))
     return replace(release, things=tuple(things), links=tuple(links)), left
@@ -446,7 +454,11 @@ def load_release(
         gone_links = {k for k in gone_links if dropped & {held_links[k][1], held_links[k][2]}}
         # The numbers of what dropped out go with it; the others are kept, as their things are.
         stated = {number for thing in release.things for number in thing.identifiers}
-        held_numbers = {n: who for n, who in held_numbers.items() if who in dropped or n in stated}
+        again = set(_entity_ids(conn, (t.natural_id for t in release.things)).values())
+        # Of a thing that is stated again, the numbers are what it states now.
+        held_numbers = {
+            n: who for n, who in held_numbers.items() if who in dropped | again or n in stated
+        }
     if not spec.keeps:
         _guard("things", len(held_things), len(gone_things), allow_loss)
         _guard("links", len(held_links), len(gone_links), allow_loss)
@@ -470,6 +482,14 @@ def load_release(
             .on_conflict_do_nothing(index_elements=["natural_id"])
         )
     conn.execute(select(func.set_config("podcast.reference_load", "", True)))
+    # A row taken up again, as after an undo, was left under its written id: it gets its name back.
+    for row in rows:
+        if row["natural_id"] in set(taken.values()):
+            conn.execute(
+                update(entities)
+                .where(entities.c.natural_id == row["natural_id"])
+                .values(label=row["label"], normalized_label=row["normalized_label"])
+            )
     ids = _entity_ids(conn, (t.natural_id for t in release.things))
     id_of = {t.key: ids[t.natural_id] for t in release.things}
     id_of |= {end: entity_id for end, (entity_id, _kind) in others.items()}
@@ -744,7 +764,9 @@ def undo_release(conn: Connection, provider: str, dataset_id: str) -> int:
         select(dataset_releases.c.ordinal).where(
             dataset_releases.c.dataset_pk == pk, dataset_releases.c.state == "current"
         )
-    ).scalar_one()
+    ).scalar_one_or_none()
+    if ordinal is None:
+        raise ReleaseRefused(f"{provider}/{dataset_id} has no release to take back")
 
     def opened(table: Any, column: Any) -> list[int]:
         rows = select(column).where(table.c.dataset_pk == pk, table.c.first_ordinal == ordinal)

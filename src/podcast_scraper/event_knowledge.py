@@ -178,14 +178,17 @@ def read_fda(raw: bytes) -> Release:
         raise UnreadableDataset(f"{len(rows)} of {doc['total']} rows: not the whole list")
     by_drug: dict[str, list[Mapping[str, Any]]] = {}
     skipped: Counter[str] = Counter()
+    rows_read = Rows(skipped)
     for row in rows:
-        drug = _text(row.get("generic_name"))
-        if row.get("status") != "Current":
-            skipped["row that is not a current shortage"] += 1
-        elif not drug:
-            skipped["row without a medicine"] += 1
-        else:
-            by_drug.setdefault(drug.casefold(), []).append(row)
+        with rows_read.one():
+            drug = _text(row.get("generic_name"))
+            if row.get("status") != "Current":
+                skipped["row that is not a current shortage"] += 1
+            elif not drug:
+                skipped["row without a medicine"] += 1
+            else:
+                by_drug.setdefault(drug.casefold(), []).append(row)
+    rows_read.check()
     if not by_drug:
         raise UnreadableDataset("the list holds no current shortage")
     things: list[Thing] = []
@@ -324,23 +327,31 @@ def read_usgs(raw: bytes) -> Release:
     """Strong or harmful earthquakes, each with the country its place names. One in the open sea
     names none."""
     events, latest = [], ""
-    for row in json.loads(raw):
-        day = datetime.fromtimestamp(row["time"] / 1000, timezone.utc).date().isoformat()
-        latest = max(latest, day)
-        place = _text(row["place"])
-        codes = named_in(place) or (["USA"] if place.endswith(_US_STATES) else [])
-        props = {
-            "description": f"Magnitude {row['mag']}. "
-            + (f"Expected damage: {row['alert']}. " if row["alert"] else "")
-            + ("A tsunami was possible." if row["tsunami"] else ""),
-            "known_on": day,
-            "url": row["url"],
-            "where": row["where"],
-        }
-        label = f"M {row['mag']} earthquake, {place or 'place unknown'}"
-        event = Thing(row["id"], "usgs", "event.disaster", label, _kept(props))
-        events.append((event, "event.hit", [_country(c) for c in codes]))
-    return _release(latest, events, Counter())
+    skipped: Counter[str] = Counter()
+    try:
+        rows = list(json.loads(raw))
+    except (ValueError, TypeError) as exc:
+        raise UnreadableDataset(f"not USGS's list of earthquakes: {exc!r}") from exc
+    rows_read = Rows(skipped)
+    for row in rows:
+        with rows_read.one():
+            day = datetime.fromtimestamp(row["time"] / 1000, timezone.utc).date().isoformat()
+            latest = max(latest, day)
+            place = _text(row["place"])
+            codes = named_in(place) or (["USA"] if place.endswith(_US_STATES) else [])
+            props = {
+                "description": f"Magnitude {row['mag']}. "
+                + (f"Expected damage: {row['alert']}. " if row["alert"] else "")
+                + ("A tsunami was possible." if row["tsunami"] else ""),
+                "known_on": day,
+                "url": row["url"],
+                "where": row["where"],
+            }
+            label = f"M {row['mag']} earthquake, {place or 'place unknown'}"
+            event = Thing(row["id"], "usgs", "event.disaster", label, _kept(props))
+            events.append((event, "event.hit", [_country(c) for c in codes]))
+    rows_read.check()
+    return _release(latest, events, skipped)
 
 
 _GDACS = {
@@ -366,40 +377,43 @@ def read_gdacs(raw: bytes) -> Release:
         found = re.search(rf"<gdacs:{tag}\b[^>]*>(.*?)</gdacs:{tag}>", item, re.DOTALL)
         return _text(html.unescape(found[1])) if found else ""
 
+    rows_read = Rows(skipped)
     for item in items:
-        level, number = field(item, "alertlevel"), field(item, "eventid")
-        if level not in ("Orange", "Red"):
-            skipped["event rated green"] += 1
-            continue
-        what = _GDACS.get(field(item, "eventtype"))
-        if what is None or not number:
-            skipped["event of an unknown type"] += 1
-            continue
-        start, end = _rfc_day(field(item, "fromdate")), _rfc_day(field(item, "todate"))
-        latest = max(latest, end or start)
-        countries = field(item, "country")
-        codes = named_in(countries)
-        code = field(item, "iso3")
-        if code in NAMES and code not in codes:
-            codes.append(code)
-        name = field(item, "eventname") or ", ".join(NAMES[c] for c in codes[:3]) or countries
-        props = {
-            "description": f"{field(item, 'severity')}. Rated {level.lower()}."
-            + (
-                f" People near it: {field(item, 'population')}."
-                if field(item, "population")
-                else ""
-            ),
-            "known_on": start,
-            "ended_on": end if field(item, "iscurrent") == "false" else "",
-            "seen_until": end,
-            "number": field(item, "glide"),
-            "url": f"https://www.gdacs.org/report.aspx?eventid={number}"
-            f"&eventtype={field(item, 'eventtype')}",
-        }
-        key = f"{field(item, 'eventtype')}{number}"
-        event = Thing(key, "gdacs", "event.disaster", f"{what}, {name}", _kept(props))
-        events.append((event, "event.hit", [_country(c) for c in codes]))
+        with rows_read.one():
+            level, number = field(item, "alertlevel"), field(item, "eventid")
+            if level not in ("Orange", "Red"):
+                skipped["event rated green"] += 1
+                continue
+            what = _GDACS.get(field(item, "eventtype"))
+            if what is None or not number:
+                skipped["event of an unknown type"] += 1
+                continue
+            start, end = _rfc_day(field(item, "fromdate")), _rfc_day(field(item, "todate"))
+            latest = max(latest, end or start)
+            countries = field(item, "country")
+            codes = named_in(countries)
+            code = field(item, "iso3")
+            if code in NAMES and code not in codes:
+                codes.append(code)
+            name = field(item, "eventname") or ", ".join(NAMES[c] for c in codes[:3]) or countries
+            props = {
+                "description": f"{field(item, 'severity')}. Rated {level.lower()}."
+                + (
+                    f" People near it: {field(item, 'population')}."
+                    if field(item, "population")
+                    else ""
+                ),
+                "known_on": start,
+                "ended_on": end if field(item, "iscurrent") == "false" else "",
+                "seen_until": end,
+                "number": field(item, "glide"),
+                "url": f"https://www.gdacs.org/report.aspx?eventid={number}"
+                f"&eventtype={field(item, 'eventtype')}",
+            }
+            key = f"{field(item, 'eventtype')}{number}"
+            event = Thing(key, "gdacs", "event.disaster", f"{what}, {name}", _kept(props))
+            events.append((event, "event.hit", [_country(c) for c in codes]))
+    rows_read.check()
     return _release(latest, events, skipped)
 
 
@@ -417,22 +431,26 @@ def read_nhc(raw: bytes) -> Release:
         storms = json.loads(raw)["activeStorms"]
         events: list[tuple[Thing, str, Sequence[Thing]]] = []
         latest = ""
+        skipped: Counter[str] = Counter()
+        rows_read = Rows(skipped)
         for row in storms:
-            day = str(row["lastUpdate"])[:10]
-            latest = max(latest, day)
-            props = {
-                "description": f"{_text(row.get('classification'))} with winds of "
-                f"{_text(row.get('intensity'))} knots, last seen at {_text(row.get('latitude'))} "
-                f"{_text(row.get('longitude'))}.",
-                "known_on": day,
-                "url": _text((row.get("publicAdvisory") or {}).get("url")),
-            }
-            label = f"Tropical storm {_text(row['name'])}, {day[:4]}"
-            event = Thing(str(row["id"]), "nhc", "event.disaster", label, _kept(props))
-            events.append((event, "event.hit", []))
+            with rows_read.one():
+                day = str(row["lastUpdate"])[:10]
+                latest = max(latest, day)
+                props = {
+                    "description": f"{_text(row.get('classification'))} with winds of "
+                    f"{_text(row.get('intensity'))} knots, last seen at "
+                    f"{_text(row.get('latitude'))} {_text(row.get('longitude'))}.",
+                    "known_on": day,
+                    "url": _text((row.get("publicAdvisory") or {}).get("url")),
+                }
+                label = f"Tropical storm {_text(row['name'])}, {day[:4]}"
+                event = Thing(str(row["id"]), "nhc", "event.disaster", label, _kept(props))
+                events.append((event, "event.hit", []))
+        rows_read.check()
     except (ValueError, KeyError, TypeError) as exc:
         raise UnreadableDataset(f"not the hurricane center's list: {exc!r}") from exc
-    return _release(latest, events, Counter())
+    return _release(latest, events, skipped)
 
 
 #: Goods that rules name in their titles, with the words for them there and in other texts. A

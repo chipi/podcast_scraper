@@ -78,6 +78,19 @@ def test_after_a_long_pause_no_report_is_passed_over(monkeypatch: pytest.MonkeyP
         seen += [i.item_id for i in items]
         assert len(items) <= orkl.KEEP and (not items or cursor == items[-1].cursor)
     assert seen == [f"h{n}" for n in range(101, 1501)]
+    # Many that entered at one moment are never cut in two.
+    same = [_row(n, created_at="2026-12-02T00:00:00Z") for n in range(2000, 2150)]
+    _library(monkeypatch, [*same, *(_row(n) for n in range(1500, 1350, -1))])
+    seen, cursor = [], _row(1350)["created_at"]
+    for _ in range(3):
+        items, cursor = orkl.list_items(SOURCE, cursor)
+        seen += [i.item_id for i in items]
+    assert sorted(seen) == sorted(f"h{n}" for n in [*range(1351, 1501), *range(2000, 2150)])
+    assert len(seen) == len(set(seen))
+    _library(monkeypatch, [_row(n, created_at="2026-12-02T00:00:00Z") for n in range(300)])
+    with pytest.raises(orkl.NotAnswered, match="of one moment"):
+        orkl.list_items(SOURCE, _row(1)["created_at"])
+    _library(monkeypatch, [_row(n) for n in range(1500, 0, -1)])
     monkeypatch.setattr(orkl, "ALL_PAGES", 3)
     with pytest.raises(orkl.NotAnswered, match="more than 150 reports as new"):
         orkl.list_items(SOURCE, _row(100)["created_at"])

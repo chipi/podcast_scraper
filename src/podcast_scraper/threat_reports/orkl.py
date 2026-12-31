@@ -100,7 +100,13 @@ def list_items(source: Any, cursor: Optional[str]) -> Tuple[List[SourceItem], Op
                 found.setdefault(item.item_id, item)
         if cursor is not None and len(found) > KEEP:
             # Pages come newest first: what is held beyond the limit is the newest, for next time.
-            kept = sorted(found.values(), key=lambda i: str(i.cursor))[:KEEP]
+            ordered = sorted(found.values(), key=lambda i: str(i.cursor))
+            # Cut between two moments, never inside one: the next run asks for what came after
+            # the cursor, and would not see the rest of a moment that was cut in two.
+            first_left = str(ordered[KEEP].cursor)
+            kept = [i for i in ordered[:KEEP] if str(i.cursor) < first_left]
+            if not kept:
+                raise NotAnswered(f"{url} lists more than {KEEP} reports of one moment")
             found, left_for_later = {i.item_id: i for i in kept}, True
         # The first run needs no more than it takes.
         if len(fresh) < PAGE or (cursor is None and len(found) >= MAX_ITEMS):
