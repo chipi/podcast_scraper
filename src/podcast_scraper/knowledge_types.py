@@ -10,7 +10,6 @@ declares.
 
 from __future__ import annotations
 
-import importlib
 import re
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Optional, Tuple
@@ -409,24 +408,22 @@ def build(extensions: Iterable[Any]) -> Registry:
                 raise TypeRegistryError(f"link type {link.name!r} is declared twice")
             links[link.name] = link
     versions = [f"core/{CORE_VERSION}"]
-    versions += sorted(f"{e.name}/{getattr(e, 'version', '0')}" for e in extensions)
+    versions += sorted(
+        f"{e.name}/{getattr(e, 'vocabulary_version', '0')}"
+        for e in extensions
+        if e.entity_types() or e.relationship_types()
+    )
     return Registry(things, links, " ".join(versions))
 
 
 #: The vocabularies this package ships beside its own types: modules with ``name``,
 #: ``entity_types()``, ``relationship_types()`` and ``dataset_readers``, as an extension has.
-VOCABULARIES: Tuple[str, ...] = (
-    "podcast_scraper.security_knowledge",
-    "podcast_scraper.event_knowledge",
-    "podcast_scraper.report_knowledge",
-)
-
-
 def modules() -> list[Any]:
-    """Whatever declares types: the shipped vocabularies, then the installed extensions."""
+    """Whatever declares types: the extensions, the vocabularies that ship in this tree among
+    them. In the order of their names, so that it does not depend on what is installed how."""
     from podcast_scraper.extensions import load_extensions
 
-    return [importlib.import_module(name) for name in VOCABULARIES] + list(load_extensions())
+    return sorted(load_extensions(), key=lambda e: e.name)
 
 
 _built: Optional[tuple[list[Any], Registry]] = None

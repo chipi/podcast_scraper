@@ -38,7 +38,8 @@ watch(
     timer = setTimeout(async () => {
       try {
         const got = await findKnowledge(text, MOST)
-        if (!gate.isStale(seq)) found.value = got.entities
+        // A server without reference data may answer with no list at all.
+        if (!gate.isStale(seq)) found.value = got.entities ?? []
       } catch {
         // The corpus search beside it goes on: this is an extra, and a server without it is no fault.
         if (!gate.isStale(seq)) found.value = []

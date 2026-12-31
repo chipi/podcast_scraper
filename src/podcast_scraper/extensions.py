@@ -9,8 +9,9 @@ An extension module must import with the platform's core dependencies only: the 
 has no web stack, and enrichment loads extensions too. So routers are a callable the server invokes,
 and hooks import what they need inside their own bodies.
 
-Extensions that live in this tree are listed in ``_IN_TREE`` — none since the private packages
-left it (ADR-170), but the slot stays. Each is optional: a module that is not there is skipped. An
+Extensions that live in this tree are listed in ``_IN_TREE``: the vocabularies of reference
+knowledge that ship with the platform. The private packages left it (ADR-170). Each is optional: a
+module that is not there is skipped. An
 extension found both in-tree and through an entry point is loaded once, by name, and the installed
 package wins (ADR-168 decision 6).
 """
@@ -150,9 +151,14 @@ class DataJob:
 #: listeners did with each entity per week (saves, plays, opens, follows). Trending blends it in.
 EngagementSeries = Callable[[Path, "str | None", "dict[str, int] | None"], dict[str, Any]]
 
-#: In-tree extension modules, each exposing ``EXTENSION``. Empty: the ones that lived here are
-#: installed packages now (ADR-170).
-_IN_TREE: tuple[str, ...] = ()
+#: In-tree extension modules, each exposing ``EXTENSION``. The ones that lived here before are
+#: installed packages now (ADR-170); these three are the vocabularies of reference knowledge that
+#: ship with the platform, registered through the interface as an installed one would be.
+_IN_TREE: tuple[str, ...] = (
+    "podcast_scraper.security_knowledge",
+    "podcast_scraper.event_knowledge",
+    "podcast_scraper.report_knowledge",
+)
 
 
 @dataclass(frozen=True)
@@ -356,6 +362,13 @@ class Extension:
     #: Dataset readers by name (``podcast_scraper.knowledge_data.Reader``): what
     #: ``podcast_scraper knowledge load`` turns a dataset's file into a release with.
     dataset_readers: Mapping[str, Any] = field(default_factory=dict)
+    #: The version of the types above, stored with every release that is read under them. Raise it
+    #: when a type's meaning changes.
+    vocabulary_version: str = "0"
+    #: The questions the extension's types must answer
+    #: (``podcast_scraper.knowledge_types.CompetencyQuestion``), each proven by a test or open
+    #: with what is missing.
+    competency_questions: Sequence[Any] = ()
 
 
 def extension_config_models() -> list[tuple[str, type]]:

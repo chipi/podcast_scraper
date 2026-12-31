@@ -74,13 +74,14 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   async function hydrate(): Promise<void> {
     try {
       const [types, held] = await Promise.all([fetchKnowledgeTypes(), fetchKnowledgeDatasets()])
-      kinds.value = Object.fromEntries(types.entity_types.map((k) => [k.name, k]))
-      linkTypes.value = Object.fromEntries(types.relationship_types.map((l) => [l.name, l]))
-      for (const l of types.relationship_types) {
+      kinds.value = Object.fromEntries((types.entity_types ?? []).map((k) => [k.name, k]))
+      linkTypes.value = Object.fromEntries((types.relationship_types ?? []).map((l) => [l.name, l]))
+      for (const l of types.relationship_types ?? []) {
         LINK_LAYOUT[canonicalArtifactEdgeType(l.name)] = { length: 170, elasticity: 60 }
       }
-      learnKinds(types.entity_types)
-      datasets.value = held.datasets
+      learnKinds(types.entity_types ?? [])
+      // A server that answers without the lists has nothing loaded.
+      datasets.value = held.datasets ?? []
     } catch {
       datasets.value = []
     }

@@ -14,13 +14,14 @@ from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Mapping, Sequence
 
 from podcast_scraper.countries import named_in, NAMES
+from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
-    Relationship,
+    Entity,
     Reader,
+    Relationship,
     Release,
     Rows,
-    Entity,
     UnreadableDataset,
 )
 from podcast_scraper.knowledge_types import (
@@ -574,3 +575,13 @@ dataset_readers: Mapping[str, Reader] = {
     "nhc-storms": Reader(read=read_nhc),
     "us-export-rules": Reader(read=read_bis),
 }
+
+
+EXTENSION = Extension(
+    name=name,
+    entity_types=entity_types,
+    relationship_types=relationship_types,
+    dataset_readers=dataset_readers,
+    vocabulary_version=version,
+    competency_questions=competency_questions,
+)

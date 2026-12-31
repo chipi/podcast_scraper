@@ -12,16 +12,17 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 
+from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
-    Relationship,
+    Entity,
     Reader,
+    Relationship,
     Release,
     Rows,
-    Entity,
     UnreadableDataset,
 )
-from podcast_scraper.knowledge_types import RelationshipType, EntityType
+from podcast_scraper.knowledge_types import EntityType, RelationshipType
 
 name = "report"
 #: The version of this module's types. Stored with every release.
@@ -274,3 +275,12 @@ dataset_readers: Mapping[str, Reader] = {
     "malpedia": Reader(read=read_malpedia, gather=gather_malpedia),
     "orkl": Reader(read=read_orkl, gather=gather_orkl),
 }
+
+
+EXTENSION = Extension(
+    name=name,
+    entity_types=entity_types,
+    relationship_types=relationship_types,
+    dataset_readers=dataset_readers,
+    vocabulary_version=version,
+)

@@ -1,7 +1,8 @@
 /**
  * Extension points: places where a build of this viewer can add features without editing the
- * components that host them. This build registers nothing, so every list is empty and the viewer
- * renders its own features only.
+ * components that host them. This build registers one feature of its own through them, reference
+ * knowledge over the graph (`knowledge/register`, imported by `main.ts`); every other list is
+ * empty.
  *
  * A downstream build registers its entries in a module that runs before `main.ts` (imported ahead
  * of it from its own entry), the same way installed backend extensions add routes to the server.

@@ -87,8 +87,8 @@ def inventory(conn: Connection, module: str) -> dict[str, Any]:
 def describe(module: str, counted: Optional[Mapping[str, Any]] = None) -> str:
     """The page of the module ``module`` as Markdown. ``counted`` is an :func:`inventory` with
     the day it was ``measured_on``; without one the page says that nothing was counted."""
-    found = {m.name: m for m in modules()}
-    if module not in found or not hasattr(found[module], "entity_types"):
+    found = {m.name: m for m in modules() if m.entity_types() or m.relationship_types()}
+    if module not in found:
         raise NoSuchVertical(f"no module {module!r}: one of {', '.join(sorted(found))}")
     types = registry()
     mine = [t for t in types.entity_types.values() if t.name.startswith(f"{module}.")]

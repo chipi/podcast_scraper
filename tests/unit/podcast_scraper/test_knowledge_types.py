@@ -303,3 +303,24 @@ def test_the_core_is_asked_for_every_relationship_and_not_only_where_ends_are_de
     assert not types.accepts("needs", "company", "security.weakness")
     # One with no core parent is read by no core rule, and asked nothing.
     assert types.accepts("connected_to", "security.campaign", "country")
+
+
+def test_the_shipped_vocabularies_are_extensions_of_this_tree() -> None:
+    """They register through the extension interface, as an installed one does: nothing loads
+    them by a module's name."""
+    from podcast_scraper import extensions
+
+    shipped = {e.name: e for e in extensions.load_extensions()}
+    assert {"security", "event", "report"} <= set(shipped)
+    assert all(f"podcast_scraper.{n}_knowledge" in extensions._IN_TREE for n in shipped)
+    assert shipped["security"].vocabulary_version == "1"
+    assert len(shipped["security"].competency_questions) == 6
+    assert "cisa-kev" in shipped["security"].dataset_readers
+    assert "security.technique" in kt.registry().entity_types
+    assert kt.registry().version == "core/1 event/1 security/1"
+    # With none installed, only the platform's own types are there.
+    with extensions.use_extensions([]):
+        bare = kt.registry()
+        assert set(bare.entity_types) == {"product", "company", "country"}
+        assert bare.version == "core/1" and kt.competency_questions() == {}
+    assert "security.technique" in kt.registry().entity_types

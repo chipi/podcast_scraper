@@ -272,6 +272,10 @@ Five tabs. Each answers a different question about the same corpus.
 
 **Tab order:** Digest · Library · **Search** · Graph · Dashboard (left to right)
 
+**Admin tabs.** After these, for an admin (or with sign-in off): **Risks**, then Dashboard, Ops and Admin. Risks
+answers "what happened, what does it affect, and who is said to depend on that?" from the reference data that is
+loaded (public catalogues), never from a reading of talk: see [Ontology design](../architecture/corpus/ontology-design.md).
+
 **Default on first load:** Digest (per-user override lands in a future USERPREFS-1 pref — RFC-107 OQ1).
 
 > **Search v3 (RFC-107, in flight).** The Search tab is the operator's first-class query surface — a full-width **Query Workspace** ([UXS-016](UXS-016-query-workspace.md)). The former left-column **Explore** mode is retired; its filters (topic contains / speaker contains / limit / min confidence / grounded only / presets) fold into the Workspace filter chip bar. The LeftPanel Search column is retained as a **compact launcher** on non-Search tabs (see UXS-005). A shell-wide **Cmd-K** command palette is summonable from any tab.
@@ -294,6 +298,16 @@ The graph is another perspective on the same entities that Library
 and Digest surface — not a separate information domain. See UXS-004.
 
 **Chrome (where controls live):** A **stats** strip at the top of the graph card (episode / node / component counts, plus **Gestures** when a full merged graph is loaded), optional **search-highlight** chip row, then a compact **Types** row and **⚙** filters popover. A **collapsible bottom bar** under the canvas holds minimap / re-layout / layout cycle, the **graph time lens** (when applicable), **Fit** / zoom / **PNG**, and **Gestures** only when the stats strip is absent. Details: [UXS-004 — Graph chrome](UXS-004-graph-exploration.md#graph-chrome-toolbar-bottom-bar-filters-popover).
+
+### Risks
+
+Events and conditions that public catalogues state (an exploited vulnerability, a campaign, a disaster, a
+shortage, a trade rule), the latest first. One event shows what it affects, who is said to be behind it, what
+counters it, where it is documented, which items we hold name its entities, and, where a source states who
+depends on what, who may be affected, with the path and the source of each step. A date field reads the
+catalogues as they stood on a past day. "See it as a graph" opens the event over the Graph tab, where reference
+data has its own search (by name and entity type) and a key for the lines: stated, possibly the same, derived.
+A second part lists the stated facts that carry their evidence. Admin only.
 
 ### Dashboard
 

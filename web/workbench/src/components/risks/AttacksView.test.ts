@@ -137,7 +137,7 @@ async function open() {
   return view
 }
 
-describe('AttacksView (RFC-151)', () => {
+describe('AttacksView', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     setActivePinia(createPinia())

@@ -53,7 +53,7 @@ async function search(text: string, seq: number): Promise<void> {
   try {
     const got = await findKnowledge(text, 12, only.value)
     if (gate.isStale(seq)) return
-    found.value = got.entities
+    found.value = got.entities ?? []
     searched.value = text
     active.value = 0
   } catch (e) {

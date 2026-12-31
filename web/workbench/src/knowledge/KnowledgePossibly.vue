@@ -35,7 +35,7 @@ watch(
     if (!now || !loaded) return
     try {
       const got = await fetchKnowledgePossibly(now)
-      if (asked.value === now) found.value = got.entities
+      if (asked.value === now) found.value = got.entities ?? []
     } catch {
       // A server without reference data says nothing of it.
     }

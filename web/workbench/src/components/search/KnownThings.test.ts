@@ -63,6 +63,14 @@ describe('KnownThings', () => {
     expect(view.emitted('open-known')).toEqual([['object:t:Japan']])
   })
 
+  it('shows nothing, and does not break, when the server answers without a list', async () => {
+    // A server without reference data, or a mocked one, may answer `{}`.
+    find.mockResolvedValueOnce({} as never)
+    const view = mount(KnownThings)
+    await type('japan')
+    expect(view.find('[data-testid="known-things"]').exists()).toBe(false)
+  })
+
   it('says so when it only guesses', async () => {
     find.mockResolvedValueOnce({ entities: [{ ...thing('Kimsuky'), guess: true }] })
     const view = mount(KnownThings)
