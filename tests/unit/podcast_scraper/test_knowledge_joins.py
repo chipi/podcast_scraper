@@ -15,7 +15,7 @@ pytestmark = pytest.mark.unit
 
 GROUP, MALWARE, TOOL = "security.group", "security.malware", "security.tool"
 #: What the shipped kinds declare: groups and software join by name, phones set software apart.
-KINDS = kj.Kinds.of(registry().things.values())
+KINDS = kj.Kinds.of(registry().entity_types.values())
 
 
 def plan(members: Any, **more: Any) -> kj.Plan:

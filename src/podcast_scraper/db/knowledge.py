@@ -107,9 +107,9 @@ def _like(q: str) -> str:
 
 
 def _documents() -> list[str]:
-    """The kinds that are pages about things (``ThingType.document``): the things themselves come
+    """The kinds that are pages about things (``EntityType.document``): the things themselves come
     before them in a search."""
-    return sorted(n for n, t in registry().things.items() if t.document)
+    return sorted(n for n, t in registry().entity_types.items() if t.document)
 
 
 #: How alike a name must be to a word that finds nothing, for a slip of the keys (``pg_trgm``).

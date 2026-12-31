@@ -19,14 +19,14 @@ from urllib.parse import quote
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
     gunzip,
-    Link,
+    Relationship,
     Reader,
     Release,
     Rows,
-    Thing,
+    Entity,
     UnreadableDataset,
 )
-from podcast_scraper.knowledge_types import LinkType, REFERENCE, ThingType
+from podcast_scraper.knowledge_types import RelationshipType, REFERENCE, EntityType
 
 name = "security"
 
@@ -51,8 +51,8 @@ def _kind(
     *examples: str,
     but: str,
     **says: Any,
-) -> ThingType:
-    return ThingType(
+) -> EntityType:
+    return EntityType(
         name=f"security.{short}",
         label=label,
         plural=plural,
@@ -228,8 +228,8 @@ _THINGS = (
 
 def _link(
     short: str, label: str, inverse: str, definition: str, is_not: str, **says: Any
-) -> LinkType:
-    return LinkType(
+) -> RelationshipType:
+    return RelationshipType(
         name=f"security.{short}",
         label=label,
         inverse_label=inverse,
@@ -326,7 +326,7 @@ _LINKS = (
         "A weakness that nobody is said to have used.",
         strikes=True,
     ),
-    LinkType(
+    RelationshipType(
         name="security.weakness_in",
         label="is a weakness in",
         inverse_label="has the weakness",
@@ -341,12 +341,12 @@ _LINKS = (
 )
 
 
-def thing_types() -> Sequence[ThingType]:
+def entity_types() -> Sequence[EntityType]:
     """The kinds of things that the security datasets state."""
     return _THINGS
 
 
-def link_types() -> Sequence[LinkType]:
+def relationship_types() -> Sequence[RelationshipType]:
     """The links that the security datasets state."""
     return _LINKS
 
@@ -476,7 +476,7 @@ def _label(obj: Mapping[str, Any]) -> str:
     return f"{obj['type'].replace('-', ' ')} {obj['id'].partition('--')[2][:8]}"
 
 
-def _thing(obj: Mapping[str, Any]) -> Thing:
+def _thing(obj: Mapping[str, Any]) -> Entity:
     numbers = _numbers(obj)
     retired = bool(obj.get("revoked") or obj.get("x_mitre_deprecated"))
     props: dict[str, Any] = {"stix_type": obj["type"]}
@@ -510,7 +510,7 @@ def _thing(obj: Mapping[str, Any]) -> Thing:
             props[key] = [_text(v) for v in value if _text(v)][:50]
         elif _text(value):
             props[key] = _text(value)
-    return Thing(
+    return Entity(
         key=obj["id"],
         scheme="stix",
         kind=STIX_KINDS[obj["type"]],
@@ -542,7 +542,7 @@ def read_stix(raw: bytes) -> Release:
     if not objects:
         raise UnreadableDataset("the bundle holds no object")
     skipped: Counter[str] = Counter()
-    things: dict[str, Thing] = {}
+    things: dict[str, Entity] = {}
     rows_read = Rows(skipped)
     for obj in objects:
         with rows_read.one():
@@ -553,7 +553,7 @@ def read_stix(raw: bytes) -> Release:
             else:
                 things[obj["id"]] = _thing(obj)
     rows_read.check()
-    links: dict[str, Link] = {}
+    links: dict[str, Relationship] = {}
 
     relationships = {o["id"] for o in objects if o["type"] == "relationship"}
 
@@ -566,7 +566,7 @@ def read_stix(raw: bytes) -> Release:
         elif a == b:
             skipped["link from a thing to itself"] += 1
         else:
-            links[key] = Link(key=key, type=kind, from_key=a, to_key=b, props=props)
+            links[key] = Relationship(key=key, type=kind, from_key=a, to_key=b, props=props)
 
     goals = {
         str(o.get("x_mitre_shortname")): o["id"] for o in objects if o["type"] == "x-mitre-tactic"
@@ -623,8 +623,8 @@ def read_kev(raw: bytes) -> Release:
         version = str(doc["catalogVersion"])
     except (ValueError, KeyError, TypeError) as exc:
         raise UnreadableDataset(f"not CISA's exploited list: {exc!r}") from exc
-    things: dict[str, Thing] = {}
-    links: dict[str, Link] = {}
+    things: dict[str, Entity] = {}
+    links: dict[str, Relationship] = {}
     skipped: Counter[str] = Counter()
     rows_read = Rows(skipped)
     for row in rows:
@@ -638,7 +638,7 @@ def read_kev(raw: bytes) -> Release:
             key = f"{vendor}|{product}".lower()
             things.setdefault(
                 key,
-                Thing(
+                Entity(
                     key=key,
                     scheme="cisa-kev",
                     kind="product",
@@ -654,7 +654,7 @@ def read_kev(raw: bytes) -> Release:
                 "used_by_ransomware": str(row.get("knownRansomwareCampaignUse") or ""),
                 "action": _text(row.get("requiredAction")),
             }
-            things[cve] = Thing(
+            things[cve] = Entity(
                 key=cve,
                 scheme="cisa-kev",
                 kind="security.weakness",
@@ -663,7 +663,9 @@ def read_kev(raw: bytes) -> Release:
                 identifiers=(("cve", cve),),
             )
             link = f"{cve}|in|{key}"
-            links[link] = Link(key=link, type="security.weakness_in", from_key=cve, to_key=key)
+            links[link] = Relationship(
+                key=link, type="security.weakness_in", from_key=cve, to_key=key
+            )
     rows_read.check()
     if not things:
         raise UnreadableDataset("the list holds no weakness")
@@ -765,12 +767,12 @@ def read_misp_actors(raw: bytes) -> Release:
                     for n in kept.get("aliases", ())
                     if re.fullmatch(r"G\d{4}", n)
                 )
-                things.append(Thing(key, "misp", "security.group", label, kept, numbers))
+                things.append(Entity(key, "misp", "security.group", label, kept, numbers))
                 for other in {
                     r["dest-uuid"] for r in row.get("related") or () if r["type"] == "similar"
                 }:
                     links.append(
-                        Link(
+                        Relationship(
                             key=f"{key}|like|{other}",
                             type="security.related_to",
                             from_key=key,
@@ -824,8 +826,8 @@ def _likely(chance: float) -> str:
 
 def read_ics(raw: bytes) -> Release:
     """Weaknesses in industrial and medical equipment, each in the products its advisory names."""
-    things: dict[str, Thing] = {}
-    links: dict[str, Link] = {}
+    things: dict[str, Entity] = {}
+    links: dict[str, Relationship] = {}
     skipped: Counter[str] = Counter()
     latest = ""
     try:
@@ -867,7 +869,7 @@ def read_ics(raw: bytes) -> Release:
                     label = f"{title}: {kind or 'weakness'} ({cve})"
                     held = {k: v for k, v in props.items() if v}
                     things.setdefault(
-                        cve, Thing(cve, "cve", "security.weakness", label, held, (("cve", cve),))
+                        cve, Entity(cve, "cve", "security.weakness", label, held, (("cve", cve),))
                     )
                     for vendor, product in sorted(hit):
                         key = f"{vendor}|{product}".lower()
@@ -875,9 +877,9 @@ def read_ics(raw: bytes) -> Release:
                             product if vendor.lower() in product.lower() else f"{vendor} {product}"
                         )
                         names = {"vendor": vendor, "product": product}
-                        things.setdefault(key, Thing(key, "cisa-ics", "product", name, names))
+                        things.setdefault(key, Entity(key, "cisa-ics", "product", name, names))
                         link = f"{cve}|in|{key}"
-                        links[link] = Link(link, "security.weakness_in", cve, key)
+                        links[link] = Relationship(link, "security.weakness_in", cve, key)
         rows_read.check()
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise UnreadableDataset(f"not CISA's industrial advisories: {exc!r}") from exc
@@ -929,8 +931,8 @@ def _technique(fields: Mapping[str, Any]) -> str:
 
 def read_flows(raw: bytes) -> Release:
     """Attacks that analysts took apart step by step, each with the techniques of ATT&CK it used."""
-    things: list[Thing] = []
-    links: dict[str, Link] = {}
+    things: list[Entity] = []
+    links: dict[str, Relationship] = {}
     skipped: Counter[str] = Counter()
     latest = ""
     try:
@@ -959,11 +961,13 @@ def read_flows(raw: bytes) -> Release:
                 }
                 kept = {k: v for k, v in props.items() if v}
                 things.append(
-                    Thing(key, "attack-flow", "security.campaign", f"{label} (flow)", kept)
+                    Entity(key, "attack-flow", "security.campaign", f"{label} (flow)", kept)
                 )
                 for number in {_technique(s) for s in steps} - {""}:
                     link = f"{key}|uses|{number}"
-                    links[link] = Link(link, "security.uses", key, f"number:mitre-attack:{number}")
+                    links[link] = Relationship(
+                        link, "security.uses", key, f"number:mitre-attack:{number}"
+                    )
         rows_read.check()
     except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         raise UnreadableDataset(f"not the corpus of attack flows: {exc!r}") from exc

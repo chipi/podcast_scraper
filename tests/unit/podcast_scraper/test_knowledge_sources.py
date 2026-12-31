@@ -134,7 +134,7 @@ def test_a_taxii_collection_is_read_to_its_end_with_the_latest_of_each_object() 
     reader, _ = kr.known()["example-apt1"]
     taxii = sk.dataset_readers["taxii"]
     raw = kr.fetched(taxii, SPEC, fetching)
-    assert {t.label for t in reader.read(raw).things} == {"New", "Other"}
+    assert {t.label for t in reader.read(raw).entities} == {"New", "Other"}
     assert asked[0][0] == "https://t.test/api/collections/1/objects/?limit=1000"
     accept = "application/taxii+json;version=2.1"
     assert [h for _url, h in asked] == [{"K": "v", "Accept": accept}] * 2

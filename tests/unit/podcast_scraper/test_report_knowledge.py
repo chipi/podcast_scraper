@@ -63,13 +63,13 @@ def _malpedia(**families: Any) -> bytes:
 
 def test_a_report_leads_to_its_malware_and_its_group() -> None:
     got = rk.read_malpedia(_malpedia())
-    named = {t.key: t for t in got.things}
+    named = {t.key: t for t in got.entities}
     assert set(named) == {"aix.fastcash", "a:20260102:fast:1", "b:2026:group:2"}
     assert named["aix.fastcash"].props["platforms"] == ["AIX"]
     report = named["a:20260102:fast:1"]
     assert (report.label, report.props["publisher"]) == ("Fast {Cash} returns", "Lab")
     assert report.identifiers == (("url", "lab.test/fast"),)
-    assert {(k.type, k.from_key, k.to_key) for k in got.links} == {
+    assert {(k.type, k.from_key, k.to_key) for k in got.relationships} == {
         ("security.uses", "id:object:misp:u-1", "aix.fastcash"),
         ("security.covers", "a:20260102:fast:1", "aix.fastcash"),
         ("security.covers", "b:2026:group:2", "id:object:misp:u-1"),
@@ -127,12 +127,12 @@ def test_a_report_is_on_a_group_only_when_its_title_names_it() -> None:
     )
     assert b"never kept" not in raw
     got = rk.read_orkl(raw)
-    assert [(k.from_key, k.to_key) for k in got.links] == [("1", "id:object:misp:u-1")]
+    assert [(k.from_key, k.to_key) for k in got.relationships] == [("1", "id:object:misp:u-1")]
     assert dict(got.skipped) == {
         "report without a title": 1,
         "report whose title names none of the groups found in its text": 2,
     }
-    first = next(t for t in got.things if t.key == "1")
+    first = next(t for t in got.entities if t.key == "1")
     assert first.identifiers == (("url", "lab.test/1"),)
     assert first.props["file"] == "https://files.test/1.pdf" and got.version == day
 

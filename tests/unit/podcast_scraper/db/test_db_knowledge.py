@@ -38,7 +38,7 @@ from podcast_scraper.db.schema import (
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.knowledge_cli import parse_knowledge_argv, run_knowledge_cli
-from podcast_scraper.knowledge_data import DatasetSpec, Link, Release, Thing
+from podcast_scraper.knowledge_data import DatasetSpec, Relationship, Release, Entity
 from podcast_scraper.knowledge_types import NAME_PATTERN, registry
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_graph import Corpus
@@ -61,12 +61,12 @@ def conn(url: str) -> Iterator[Connection]:  # noqa: F811
     engine.dispose()
 
 
-def _thing(key: str, label: str = "", kind: str = "security.technique", **fields: Any) -> Thing:
-    return Thing(key=key, scheme="test", kind=kind, label=label or key, **fields)
+def _thing(key: str, label: str = "", kind: str = "security.technique", **fields: Any) -> Entity:
+    return Entity(key=key, scheme="test", kind=kind, label=label or key, **fields)
 
 
-def _uses(a: str, b: str, **fields: Any) -> Link:
-    return Link(key=f"{a}>{b}", type="security.uses", from_key=a, to_key=b, **fields)
+def _uses(a: str, b: str, **fields: Any) -> Relationship:
+    return Relationship(key=f"{a}>{b}", type="security.uses", from_key=a, to_key=b, **fields)
 
 
 A, B, C, D = (_thing(k) for k in ("a", "b", "c", "d"))
@@ -139,9 +139,11 @@ def test_a_better_reader_makes_a_new_release_of_the_same_file(conn: Connection) 
     better = _release([replace(A, props={"more": "said"}), B], [_uses("a", "b")])
     report = _load(conn, better, raw="the file")
     assert (report.unchanged, report.ordinal) == (False, 2)
-    assert (report.things["changed"], report.links["added"]) == (1, 1)
+    assert (report.entities["changed"], report.relationships["added"]) == (1, 1)
     assert _load(conn, better, raw="the file").unchanged
-    numbered = replace(better, things=(replace(better.things[0], identifiers=(("cve", "C"),)), B))
+    numbered = replace(
+        better, entities=(replace(better.entities[0], identifiers=(("cve", "C"),)), B)
+    )
     assert not _load(conn, numbered, raw="the file").unchanged
     assert _load(conn, numbered, raw="the file").unchanged
 
@@ -153,10 +155,10 @@ def test_a_feed_keeps_an_event_for_as_long_as_it_is_told(conn: Connection) -> No
         for k, day in (("old", "2025-12-01"), ("new", "2026-01-20"))
     )
     land = _thing("land", kind="country")
-    hit = [Link(key=e, type="event.hit", from_key=e, to_key="land") for e in ("old", "new")]
+    hit = [Relationship(key=e, type="event.hit", from_key=e, to_key="land") for e in ("old", "new")]
     _load(conn, _release([old, new, land], hit), spec=feed)
     report = _load(conn, _release([B], day=2), spec=feed)
-    assert (report.things["gone"], report.links["gone"]) == (1, 1)
+    assert (report.entities["gone"], report.relationships["gone"]) == (1, 1)
     now = select(dataset_entities.c.external_key).where(dataset_entities.c.until_ordinal.is_(None))
     assert set(conn.execute(now).scalars()) == {"new", "land", "b"} and _links_now(conn) == {"new"}
 
@@ -231,8 +233,10 @@ def test_a_search_finds_what_a_person_types(conn: Connection) -> None:
 
 
 def test_a_link_reaches_a_thing_of_another_dataset_once_that_is_stored(conn: Connection) -> None:
-    by_id = Link(key="k1", type="security.uses", from_key="a", to_key="id:object:test:far")
-    by_number = Link(key="k2", type="security.uses", from_key="a", to_key="number:cve:CVE-1")
+    by_id = Relationship(key="k1", type="security.uses", from_key="a", to_key="id:object:test:far")
+    by_number = Relationship(
+        key="k2", type="security.uses", from_key="a", to_key="number:cve:CVE-1"
+    )
     mine = _release([A], [by_id, by_number])
     first = _load(conn, mine)
     assert first.skipped == {store.NOT_YET: 2} and _links_now(conn) == set()
@@ -245,7 +249,9 @@ def test_a_link_reaches_a_thing_of_another_dataset_once_that_is_stored(conn: Con
 
 def test_a_link_to_a_thing_of_the_wrong_kind_is_left_out_and_counted(conn: Connection) -> None:
     _load(conn, _release([_thing("far")]), spec=OTHER)
-    link = Link(key="k", type="security.weakness_in", from_key="w", to_key="id:object:test:far")
+    link = Relationship(
+        key="k", type="security.weakness_in", from_key="w", to_key="id:object:test:far"
+    )
     report = _load(conn, _release([_thing("w", kind="security.weakness")], [link]))
     assert report.skipped == {
         "security.weakness_in from security.weakness to security.technique": 1
@@ -257,7 +263,7 @@ def test_a_feed_of_the_latest_keeps_what_is_no_longer_in_it(conn: Connection) ->
     one = _thing("a", identifiers=(("cve", "CVE-1"),))
     _load(conn, _release([one, B], [_uses("a", "b")]), spec=feed)
     report = _load(conn, _release([B, C], [_uses("b", "c")], day=2), spec=feed)
-    assert (report.things["gone"], report.links["gone"]) == (0, 0)
+    assert (report.entities["gone"], report.relationships["gone"]) == (0, 0)
     assert _links_now(conn) == {"a>b", "b>c"}
     now = select(dataset_entities.c.external_key).where(dataset_entities.c.until_ordinal.is_(None))
     assert set(conn.execute(now).scalars()) == {"a", "b", "c"}
@@ -267,8 +273,8 @@ def test_a_feed_of_the_latest_keeps_what_is_no_longer_in_it(conn: Connection) ->
 
 def test_a_gone_link_is_closed_not_deleted(conn: Connection) -> None:
     _load(conn, FIRST)
-    report = _load(conn, _release([A, B, C, D], [*FIRST.links[:3], _uses("d", "b")], day=2))
-    assert report.links == {"held": 4, "added": 1, "changed": 0, "gone": 1}
+    report = _load(conn, _release([A, B, C, D], [*FIRST.relationships[:3], _uses("d", "b")], day=2))
+    assert report.relationships == {"held": 4, "added": 1, "changed": 0, "gone": 1}
     assert _links_now(conn) == {"a>b", "a>c", "a>d", "d>b"}
     gone = conn.execute(
         select(assertions.c.first_ordinal, assertions.c.until_ordinal).where(
@@ -281,8 +287,8 @@ def test_a_gone_link_is_closed_not_deleted(conn: Connection) -> None:
 def test_a_changed_thing_keeps_what_was_said_before(conn: Connection) -> None:
     _load(conn, FIRST)
     renamed = replace(A, label="renamed", props={"description": "new"})
-    report = _load(conn, _release([renamed, B, C, D], FIRST.links, day=2))
-    assert report.things["changed"] == 1
+    report = _load(conn, _release([renamed, B, C, D], FIRST.relationships, day=2))
+    assert report.entities["changed"] == 1
     said = conn.execute(
         select(dataset_entities.c.label, dataset_entities.c.until_ordinal)
         .where(dataset_entities.c.external_key == "a")
@@ -297,12 +303,12 @@ def test_a_truncated_release_is_refused_unless_confirmed(conn: Connection) -> No
     with pytest.raises(store.ReleaseRefused, match="2 of 4 current things"):
         _load(conn, short)
     assert len(_links_now(conn)) == 4
-    assert _load(conn, short, allow_loss=True).links["gone"] == 3
+    assert _load(conn, short, allow_loss=True).relationships["gone"] == 3
 
 
 def test_an_older_release_is_refused_unless_asked_for(conn: Connection) -> None:
-    _load(conn, _release(FIRST.things, FIRST.links, day=5))
-    older = _release(FIRST.things, FIRST.links[:3], day=2)
+    _load(conn, _release(FIRST.entities, FIRST.relationships, day=5))
+    older = _release(FIRST.entities, FIRST.relationships[:3], day=2)
     with pytest.raises(store.ReleaseRefused, match="older than the current one"):
         _load(conn, older)
     assert _load(conn, older, allow_older=True).ordinal == 2
@@ -336,7 +342,7 @@ def test_undo_restores_the_previous_release(conn: Connection) -> None:
         allow_loss=True,
     )
     assert store.undo_release(conn, SPEC.provider, SPEC.dataset_id) == 1
-    assert _links_now(conn) == {k.key for k in FIRST.links}
+    assert _links_now(conn) == {k.key for k in FIRST.relationships}
     label = select(dataset_entities.c.label).where(
         dataset_entities.c.external_key == "a", dataset_entities.c.until_ordinal.is_(None)
     )
@@ -349,12 +355,12 @@ def test_a_bad_first_release_is_undone_and_the_dataset_starts_again(conn: Connec
     before = _count(conn, entities)
     assert store.undo_release(conn, SPEC.provider, SPEC.dataset_id) == 0
     assert _count(conn, dataset_entities) == 0 and _count(conn, assertions) == 0
-    assert _count(conn, entities) == before - len(FIRST.things)
+    assert _count(conn, entities) == before - len(FIRST.entities)
     assert knowledge.find(conn, "a") == []
     with pytest.raises(store.ReleaseRefused, match="no release to take back"):
         store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
     assert _load(conn, FIRST, raw="read again").ordinal == 1
-    assert _links_now(conn) == {k.key for k in FIRST.links}
+    assert _links_now(conn) == {k.key for k in FIRST.relationships}
 
 
 def test_an_undone_thing_that_another_dataset_links_to_is_taken_up_again(
@@ -364,12 +370,12 @@ def test_an_undone_thing_that_another_dataset_links_to_is_taken_up_again(
     _load(conn, _release([A], day=1))
     _load(conn, _release([A, x], day=2))
     o = replace(_thing("o"), scheme="other")
-    held = Link(key="o>x", type="security.uses", from_key="o", to_key=f"id:{x.natural_id}")
-    assert _load(conn, _release([o], [held]), spec=OTHER).links["added"] == 1
+    held = Relationship(key="o>x", type="security.uses", from_key="o", to_key=f"id:{x.natural_id}")
+    assert _load(conn, _release([o], [held]), spec=OTHER).relationships["added"] == 1
     store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
     assert store.held_by_others(conn, _release([A, x], day=2)) == {}
     again = _load(conn, _release([A, replace(x, label="Its name")], day=2), raw="read again")
-    assert again.things["added"] == 1 and again.ordinal == 2
+    assert again.entities["added"] == 1 and again.ordinal == 2
     named = select(entities.c.label).where(entities.c.natural_id == x.natural_id)
     assert conn.execute(named).scalar_one() == "Its name"
 
@@ -382,7 +388,7 @@ def test_one_thing_too_large_is_left_out_and_the_rest_is_loaded(conn: Connection
     links = [_uses("a", "big"), _uses("b", "a"), _uses("a", "blank"), wide]
     done = _load(conn, _release([A, B, big, blank], links))
     # The large one stays, without its longest text: one held before must not vanish as it grows.
-    assert done.things["held"] == 3 and done.links["held"] == 2
+    assert done.entities["held"] == 3 and done.relationships["held"] == 2
     assert done.skipped == {
         "longest text of a thing that carries more than 16384 bytes": 1,
         "link that carries more than 16384 bytes": 1,
@@ -412,7 +418,9 @@ def test_what_drops_out_of_a_feed_of_the_latest_takes_its_number_and_links_along
     new = _thing("e2", kind="event.disaster", props={"known_on": "2026-01-30"})
     new = replace(new, identifiers=(("glide", "G2"),))
     place = _thing("p", kind="country")
-    strikes = [Link(key=f"{e}>p", type="event.hit", from_key=e, to_key="p") for e in ("e1", "e2")]
+    strikes = [
+        Relationship(key=f"{e}>p", type="event.hit", from_key=e, to_key="p") for e in ("e1", "e2")
+    ]
     _load(conn, _release([old, new, place], strikes), spec=spec)
     _load(conn, _release([new, place], strikes[1:]), raw="later", spec=spec)
     ri = dataset_identifiers
@@ -526,7 +534,7 @@ def test_the_log_takes_no_row_but_its_triggers(conn: Connection) -> None:
         conn.execute(text(f"{forged} VALUES ('test', 'catalogue', '{{}}', 'someone')"))
 
 
-def _named_by_an_item(conn: Connection, thing: Thing, label: str) -> Corpus:
+def _named_by_an_item(conn: Connection, thing: Entity, label: str) -> Corpus:
     """A corpus whose first item, served, names ``thing`` by the id a dataset gives it."""
     corpus = Corpus(conn)
     item = corpus.items["1"][0]
@@ -548,7 +556,7 @@ def _named_by_an_item(conn: Connection, thing: Thing, label: str) -> Corpus:
     return corpus
 
 
-def _served_as(conn: Connection, corpus: Corpus, thing: Thing) -> set[str]:
+def _served_as(conn: Connection, corpus: Corpus, thing: Entity) -> set[str]:
     """The readers that give ``thing`` out because an item names it."""
     item, entity, written = corpus.items["1"][0], corpus.e[thing.natural_id], thing.natural_id
     found = {
@@ -607,7 +615,12 @@ def _planned(conn: Connection, table: str) -> int:
 def test_a_load_and_an_undo_leave_the_planner_the_size_of_the_tables(conn: Connection) -> None:
     for things, change in (
         (4, lambda: _load(conn, FIRST)),
-        (5, lambda: _load(conn, _release([*FIRST.things, _thing("e")], FIRST.links, day=2))),
+        (
+            5,
+            lambda: _load(
+                conn, _release([*FIRST.entities, _thing("e")], FIRST.relationships, day=2)
+            ),
+        ),
         (4, lambda: store.undo_release(conn, SPEC.provider, SPEC.dataset_id)),
     ):
         change()
@@ -617,7 +630,7 @@ def test_a_load_and_an_undo_leave_the_planner_the_size_of_the_tables(conn: Conne
 @pytest.mark.parametrize(
     "change",
     [
-        lambda c: _load(c, _release(FIRST.things, FIRST.links, day=2)),
+        lambda c: _load(c, _release(FIRST.entities, FIRST.relationships, day=2)),
         lambda c: store.undo_release(c, SPEC.provider, SPEC.dataset_id),
     ],
 )
@@ -642,7 +655,7 @@ def test_a_load_is_refused_while_an_item_points_at_a_datasets_thing(conn: Connec
     ).scalar_one()
     corpus.mention(corpus.items["1"][0], A.natural_id)
     with pytest.raises(store.ReleaseRefused, match="object:test:a item_entities.entity_id"):
-        _load(conn, _release(FIRST.things, FIRST.links, day=2))
+        _load(conn, _release(FIRST.entities, FIRST.relationships, day=2))
 
 
 def test_the_command_lists_what_holds_an_id(
@@ -684,7 +697,7 @@ def test_a_change_of_show_leaves_the_callers_wait_as_it_was(conn: Connection) ->
 def test_undo_gives_a_thing_an_item_names_the_items_label(conn: Connection) -> None:
     _load(conn, FIRST)
     new = _thing("new", label="The dataset's words")
-    _load(conn, _release([*FIRST.things, new], FIRST.links, day=2))
+    _load(conn, _release([*FIRST.entities, new], FIRST.relationships, day=2))
     corpus = _named_by_an_item(conn, new, "The item's words")
     store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
     assert intents.shown_label(conn, [corpus.e[new.natural_id]]) == {
@@ -696,7 +709,7 @@ def test_undo_gives_a_thing_an_item_names_the_items_label(conn: Connection) -> N
 def test_undo_leaves_the_written_id_where_no_item_wrote_a_label(conn: Connection) -> None:
     _load(conn, FIRST)
     new = _thing("new", label="The dataset's words")
-    _load(conn, _release([*FIRST.things, new], FIRST.links, day=2))
+    _load(conn, _release([*FIRST.entities, new], FIRST.relationships, day=2))
     corpus = _named_by_an_item(conn, new, "x")
     conn.execute(update(item_nodes).values(props={}))
     store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
@@ -717,7 +730,7 @@ def two(url: str) -> Iterator[tuple[Connection, Connection]]:  # noqa: F811
         with engine.begin() as c:
             _load(c, FIRST)
             _load(c, FIRST, spec=OTHER)
-            _load(c, _release(FIRST.things, day=2), spec=OTHER, allow_loss=True)
+            _load(c, _release(FIRST.entities, day=2), spec=OTHER, allow_loss=True)
         with engine.connect() as one, engine.connect() as other:
             yield one, other
             one.rollback()
@@ -739,9 +752,9 @@ def two(url: str) -> Iterator[tuple[Connection, Connection]]:  # noqa: F811
 
 def test_a_load_and_an_undo_wait_for_each_other(two: tuple[Connection, Connection]) -> None:
     one, other = two
-    _load(one, _release(FIRST.things, day=3), allow_loss=True)
+    _load(one, _release(FIRST.entities, day=3), allow_loss=True)
     for write in (
-        lambda: _load(other, _release(FIRST.things, day=4), spec=OTHER),
+        lambda: _load(other, _release(FIRST.entities, day=4), spec=OTHER),
         lambda: store.undo_release(other, OTHER.provider, OTHER.dataset_id),
     ):
         other.execute(text("SET LOCAL lock_timeout = '100ms'"))
@@ -766,7 +779,7 @@ def test_a_dataset_is_hidden_at_once_while_another_loads(
         _show(other, "no")
 
 
-def _kind(conn: Connection, thing: Thing) -> Optional[str]:
+def _kind(conn: Connection, thing: Entity) -> Optional[str]:
     return conn.execute(
         select(entities.c.kind).where(entities.c.natural_id == thing.natural_id)
     ).scalar_one()
@@ -775,7 +788,7 @@ def _kind(conn: Connection, thing: Thing) -> Optional[str]:
 def test_a_kind_follows_what_is_stated_now(conn: Connection) -> None:
     _load(conn, FIRST)
     assert _kind(conn, D) == "security.technique"
-    _load(conn, _release([A, B, C], FIRST.links[:2], day=2), allow_loss=True)
+    _load(conn, _release([A, B, C], FIRST.relationships[:2], day=2), allow_loss=True)
     assert _kind(conn, D) is None
     assert intents.entities_by_natural_ids(conn, [D.natural_id]) == []
     store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
@@ -798,7 +811,10 @@ def test_undo_takes_only_what_its_release_introduced(conn: Connection) -> None:
     # A link no dataset states, as a later writer or a person's decision may leave one.
     conn.execute(insert(claims).values(from_id=a, type="security.targets", to_id=b))
     new, named = _thing("new"), _thing("named")
-    _load(conn, _release([*FIRST.things, new, named], [*FIRST.links, _uses("a", "new")], day=2))
+    _load(
+        conn,
+        _release([*FIRST.entities, new, named], [*FIRST.relationships, _uses("a", "new")], day=2),
+    )
     _load(conn, _release([named]), spec=OTHER)
     store.undo_release(conn, SPEC.provider, SPEC.dataset_id)
     kept = set(conn.execute(select(entities.c.natural_id)).scalars())

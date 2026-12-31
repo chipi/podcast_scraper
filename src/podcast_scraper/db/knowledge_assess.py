@@ -132,7 +132,7 @@ def _shared(conn: Connection, pk: int, things: Any) -> dict[str, Any]:
 
 def _touching(conn: Connection, things: Any) -> dict[str, Any]:
     """How many of its events somebody's own words lead to, and how surely."""
-    kinds = {n for n, kind in registry().things.items() if kind.event}
+    kinds = {n for n, kind in registry().entity_types.items() if kind.event}
     mine = {x.label for x in things if x.kind in kinds}
     if not mine:
         return {"count": 0}

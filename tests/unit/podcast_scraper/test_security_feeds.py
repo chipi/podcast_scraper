@@ -29,10 +29,10 @@ def test_an_actor_has_its_other_names_and_its_likeness_to_a_group_of_attack() ->
         {"uuid": "u-9", "value": " "},
     ]
     got = sk.read_misp_actors(json.dumps({"version": 7, "values": rows}).encode())
-    (actor,) = got.things
+    (actor,) = got.entities
     assert actor.identifiers == (("mitre-attack", "G0006"),)
     assert actor.props["aliases"] == ["G0006", "Two"] and actor.props["url"] == "https://a.test"
-    (link,) = got.links
+    (link,) = got.relationships
     assert (link.type, link.to_key) == (
         "security.related_to",
         "id:object:stix:intrusion-set--u-2",
@@ -85,13 +85,15 @@ def test_the_newest_advisories_are_read_with_how_likely_an_attack_is() -> None:
         return json.dumps(files[url.removeprefix(sk._ICS_RAW)]).encode()
 
     got = sk.read_ics(sk.gather_ics(fetch, SPEC))
-    fault = next(t for t in got.things if t.key == "CVE-2026-1000")
+    fault = next(t for t in got.entities if t.key == "CVE-2026-1000")
     assert fault.label == "Acme PLC One: Missing Authentication (CVE-2026-1000)"
     assert fault.props["likely_to_be_attacked"] == "raised"
     assert fault.props["action"] == "Update it." and fault.identifiers == (("cve", fault.key),)
-    product = next(t for t in got.things if t.kind == "product")
+    product = next(t for t in got.entities if t.kind == "product")
     assert (product.label, product.props["vendor"]) == ("Acme PLC One", "Acme")
-    assert len(got.links) == 2 and dict(got.skipped) == {"weakness with no number or product": 2}
+    assert len(got.relationships) == 2 and dict(got.skipped) == {
+        "weakness with no number or product": 2
+    }
 
 
 def test_a_list_that_is_cut_off_is_refused() -> None:
@@ -112,9 +114,9 @@ def test_a_flow_is_an_attack_with_its_steps_and_techniques(made: Any) -> None:
     tree = [{"id": "flow", "properties": [["name", "How to"], ["scope", "attack-tree"]]}]
     raw = json.dumps({"corpus/Big Heist.afb": flow, "corpus/Tree.afb": tree}).encode()
     got = sk.read_flows(raw)
-    (attack,) = got.things
+    (attack,) = got.entities
     assert attack.label == "Big Heist (flow)" and attack.props["steps"] == ["Send mail"] * 2
-    assert [k.to_key for k in got.links] == ["number:mitre-attack:T1566.001"]
+    assert [k.to_key for k in got.relationships] == ["number:mitre-attack:T1566.001"]
     assert got.version == "2026-01-02" and sum(got.skipped.values()) == 1
 
 
@@ -134,11 +136,11 @@ def test_a_fingerprint_is_known_by_its_values_and_keeps_its_dates() -> None:
         "valid_from": "2026-01-02T00:00:00Z",
     }
     raw = json.dumps({"type": "bundle", "objects": [row]}).encode()
-    (one,) = sk.read_stix(raw).things
+    (one,) = sk.read_stix(raw).entities
     assert (one.label, one.props["aliases"]) == ("AB", ["CD", "it\\'s"])
     assert one.props["valid_from"].startswith("2026-01-02") and "valid_until" not in one.props
     named = json.dumps({"type": "bundle", "objects": [{**row, "name": "Loader"}]}).encode()
-    (one,) = sk.read_stix(named).things
+    (one,) = sk.read_stix(named).entities
     assert (one.label, one.props["aliases"]) == ("Loader", ["AB", "CD", "it\\'s"])
 
 
@@ -152,7 +154,7 @@ def test_one_advisory_that_is_not_in_the_files_form_is_left_out_and_counted() ->
         k: v for k, v in _advisory("ICSA-26-003-01", "CVE-2026-1003").items() if k != "product_tree"
     }
     got = sk.read_ics(json.dumps({"advisories": [good[0], bad, good[1]], "likely": {}}).encode())
-    assert {t.key for t in got.things if t.kind == "security.weakness"} == {
+    assert {t.key for t in got.entities if t.kind == "security.weakness"} == {
         "CVE-2026-1001",
         "CVE-2026-1002",
     }
@@ -177,4 +179,4 @@ def test_one_object_of_a_bundle_that_cannot_be_read_is_left_out_and_counted() ->
     odd = malware(3, aliases=5)
     bundle = {"type": "bundle", "objects": [malware(1), malware(2), odd]}
     got = sk.read_stix(json.dumps(bundle).encode())
-    assert {t.label for t in got.things} == {"M1", "M2"} and got.skipped[BAD_ROW] == 1
+    assert {t.label for t in got.entities} == {"M1", "M2"} and got.skipped[BAD_ROW] == 1

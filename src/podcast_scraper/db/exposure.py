@@ -40,12 +40,12 @@ MAX_LISTED = 200
 
 def _events() -> frozenset[str]:
     """The entity types that happen and can hurt, by what the modules declare."""
-    return frozenset(n for n, t in registry().things.items() if t.event)
+    return frozenset(n for n, t in registry().entity_types.items() if t.event)
 
 
 def _strikes() -> tuple[str, ...]:
     """The relationships from an event to what it bears on."""
-    return tuple(sorted(n for n, t in registry().links.items() if t.strikes))
+    return tuple(sorted(n for n, t in registry().relationship_types.items() if t.strikes))
 
 
 class NoSuchAttack(Exception):
@@ -291,8 +291,8 @@ def attack(conn: Connection, natural_id: str, *, viewer: Viewer) -> dict[str, An
 
 def _how(conn: Connection, pk: int) -> dict[str, Any]:
     """Who is said to be behind it, what with, and what works against most of that, by the
-    relationships its sources state and whose types say so (``LinkType.role``). What it was done
-    with comes by entity type, as the types are declared."""
+    relationships its sources state and whose types say so (``RelationshipType.role``). What it was
+    done with comes by entity type, as the types are declared."""
     types = registry()
     by = {int(r.to_id) for r in _current(conn, types.playing("done_by"), from_ids=[pk])}
     ways = {int(r.to_id) for r in _current(conn, types.playing("done_with"), from_ids=[pk])}
@@ -302,8 +302,8 @@ def _how(conn: Connection, pk: int) -> dict[str, Any]:
     known = _labels(conn, [*by, *ways, *against])
     used: dict[str, set[str]] = defaultdict(set)
     for i in ways:
-        if i in known and known[i].kind in types.things:
-            used[types.things[known[i].kind].plural].add(known[i].label)
+        if i in known and known[i].kind in types.entity_types:
+            used[types.entity_types[known[i].kind].plural].add(known[i].label)
     measures = sorted(
         ((n, known[i].label) for i, n in against.items() if i in known), key=lambda m: (-m[0], m[1])
     )

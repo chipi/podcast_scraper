@@ -761,7 +761,7 @@ def _declared_types() -> dict[str, list[str]]:
     from podcast_scraper.knowledge_types import registry
 
     found = registry()
-    return {"kinds": sorted(found.things), "links": sorted(found.links)}
+    return {"kinds": sorted(found.entity_types), "links": sorted(found.relationship_types)}
 
 
 def _themes_expected() -> bool:

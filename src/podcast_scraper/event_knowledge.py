@@ -16,20 +16,20 @@ from typing import Any, Callable, Mapping, Sequence
 from podcast_scraper.countries import named_in, NAMES
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
-    Link,
+    Relationship,
     Reader,
     Release,
     Rows,
-    Thing,
+    Entity,
     UnreadableDataset,
 )
-from podcast_scraper.knowledge_types import LinkType, REFERENCE, ThingType
+from podcast_scraper.knowledge_types import RelationshipType, REFERENCE, EntityType
 
 name = "event"
 _REFERENCE = frozenset({REFERENCE})
 
 _THINGS = (
-    ThingType(
+    EntityType(
         name="event.shortage",
         label="Shortage",
         plural="Shortages",
@@ -44,7 +44,7 @@ _THINGS = (
         counter_examples=("A recall of one batch",),
         event=True,
     ),
-    ThingType(
+    EntityType(
         name="event.disaster",
         label="Disaster",
         plural="Disasters",
@@ -60,7 +60,7 @@ _THINGS = (
         counter_examples=("Shortage of lidocaine",),
         event=True,
     ),
-    ThingType(
+    EntityType(
         name="event.rule",
         label="Trade rule",
         plural="Trade rules",
@@ -79,7 +79,7 @@ _THINGS = (
 )
 
 _LINKS = (
-    LinkType(
+    RelationshipType(
         name="event.short_of",
         label="is a shortage of",
         inverse_label="is affected by the shortage",
@@ -91,7 +91,7 @@ _LINKS = (
         to_kinds=frozenset({"product"}),
         strikes=True,
     ),
-    LinkType(
+    RelationshipType(
         name="event.hit",
         label="struck",
         inverse_label="was struck by",
@@ -103,7 +103,7 @@ _LINKS = (
         to_kinds=frozenset({"country"}),
         strikes=True,
     ),
-    LinkType(
+    RelationshipType(
         name="event.limits",
         label="sets rules for",
         inverse_label="is under the rule",
@@ -118,12 +118,12 @@ _LINKS = (
 )
 
 
-def thing_types() -> Sequence[ThingType]:
+def entity_types() -> Sequence[EntityType]:
     """The kinds of events."""
     return _THINGS
 
 
-def link_types() -> Sequence[LinkType]:
+def relationship_types() -> Sequence[RelationshipType]:
     """The links from an event to what it strikes."""
     return _LINKS
 
@@ -191,9 +191,9 @@ def read_fda(raw: bytes) -> Release:
     rows_read.check()
     if not by_drug:
         raise UnreadableDataset("the list holds no current shortage")
-    things: list[Thing] = []
-    links: list[Link] = []
-    firms: dict[str, Thing] = {}
+    things: list[Entity] = []
+    links: list[Relationship] = []
+    firms: dict[str, Entity] = {}
     latest = ""
     for key, packages in sorted(by_drug.items()):
         label = _text(packages[0]["generic_name"])
@@ -219,7 +219,7 @@ def read_fda(raw: bytes) -> Release:
         gone = sum(_text(p.get("availability")).casefold() == "unavailable" for p in packages)
         fields = {t for p in packages for t in p.get("therapeutic_category") or ()}
         things.append(
-            Thing(
+            Entity(
                 key=key,
                 scheme="fda-drug",
                 kind="product",
@@ -238,7 +238,7 @@ def read_fda(raw: bytes) -> Release:
         )
         why = "; ".join(r for r, _n in reasons.most_common(3))
         things.append(
-            Thing(
+            Entity(
                 key=f"shortage|{key}",
                 scheme="fda-drug",
                 kind="event.shortage",
@@ -258,10 +258,12 @@ def read_fda(raw: bytes) -> Release:
         )
         for maker in sorted(makers):
             firm = f"firm|{maker.casefold()}"
-            firms.setdefault(firm, Thing(key=firm, scheme="fda-drug", kind="company", label=maker))
-            links.append(Link(key=f"{firm}|makes|{key}", type="makes", from_key=firm, to_key=key))
+            firms.setdefault(firm, Entity(key=firm, scheme="fda-drug", kind="company", label=maker))
+            links.append(
+                Relationship(key=f"{firm}|makes|{key}", type="makes", from_key=firm, to_key=key)
+            )
         links.append(
-            Link(
+            Relationship(
                 key=f"shortage|{key}|of",
                 type="event.short_of",
                 from_key=f"shortage|{key}",
@@ -276,22 +278,23 @@ def _kept(props: Mapping[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in props.items() if v}
 
 
-def _country(code: str) -> Thing:
-    return Thing(key=code, scheme="iso3166", kind="country", label=NAMES[code])
+def _country(code: str) -> Entity:
+    return Entity(key=code, scheme="iso3166", kind="country", label=NAMES[code])
 
 
-def _struck(event: str, link: str, things: Sequence[Thing]) -> list[Link]:
+def _struck(event: str, link: str, things: Sequence[Entity]) -> list[Relationship]:
     return [
-        Link(key=f"{event}|{link}|{t.key}", type=link, from_key=event, to_key=t.key) for t in things
+        Relationship(key=f"{event}|{link}|{t.key}", type=link, from_key=event, to_key=t.key)
+        for t in things
     ]
 
 
 def _release(
-    day: str, events: Sequence[tuple[Thing, str, Sequence[Thing]]], skipped: Any
+    day: str, events: Sequence[tuple[Entity, str, Sequence[Entity]]], skipped: Any
 ) -> Release:
     """A release of events, each with the kind of link to what it struck."""
-    things: dict[str, Thing] = {}
-    links: list[Link] = []
+    things: dict[str, Entity] = {}
+    links: list[Relationship] = []
     for event, link, struck in events:
         things[event.key] = event
         things |= {t.key: t for t in struck}
@@ -348,7 +351,7 @@ def read_usgs(raw: bytes) -> Release:
                 "where": row["where"],
             }
             label = f"M {row['mag']} earthquake, {place or 'place unknown'}"
-            event = Thing(row["id"], "usgs", "event.disaster", label, _kept(props))
+            event = Entity(row["id"], "usgs", "event.disaster", label, _kept(props))
             events.append((event, "event.hit", [_country(c) for c in codes]))
     rows_read.check()
     return _release(latest, events, skipped)
@@ -411,7 +414,7 @@ def read_gdacs(raw: bytes) -> Release:
                 f"&eventtype={field(item, 'eventtype')}",
             }
             key = f"{field(item, 'eventtype')}{number}"
-            event = Thing(key, "gdacs", "event.disaster", f"{what}, {name}", _kept(props))
+            event = Entity(key, "gdacs", "event.disaster", f"{what}, {name}", _kept(props))
             events.append((event, "event.hit", [_country(c) for c in codes]))
     rows_read.check()
     return _release(latest, events, skipped)
@@ -429,7 +432,7 @@ def read_nhc(raw: bytes) -> Release:
     is an answer. A storm names no country: it is at sea until a warning says otherwise."""
     try:
         storms = json.loads(raw)["activeStorms"]
-        events: list[tuple[Thing, str, Sequence[Thing]]] = []
+        events: list[tuple[Entity, str, Sequence[Entity]]] = []
         latest = ""
         skipped: Counter[str] = Counter()
         rows_read = Rows(skipped)
@@ -445,7 +448,7 @@ def read_nhc(raw: bytes) -> Release:
                     "url": _text((row.get("publicAdvisory") or {}).get("url")),
                 }
                 label = f"Tropical storm {_text(row['name'])}, {day[:4]}"
-                event = Thing(str(row["id"]), "nhc", "event.disaster", label, _kept(props))
+                event = Entity(str(row["id"]), "nhc", "event.disaster", label, _kept(props))
                 events.append((event, "event.hit", []))
         rows_read.check()
     except (ValueError, KeyError, TypeError) as exc:
@@ -488,7 +491,7 @@ def read_bis(raw: bytes) -> Release:
                 day = str(row["publication_date"])
                 latest = max(latest, day)
                 struck = [
-                    Thing(key, "goods", "product", label, _kept({"aliases": list(others)}))
+                    Entity(key, "goods", "product", label, _kept({"aliases": list(others)}))
                     for key, label, words, others in _GOODS
                     if re.search(words, title, re.IGNORECASE)
                 ]
@@ -501,7 +504,7 @@ def read_bis(raw: bytes) -> Release:
                     "url": row["html_url"],
                 }
                 # Many rules have the same title: the day tells them apart.
-                event = Thing(
+                event = Entity(
                     row["document_number"], "us-fr", "event.rule", f"{title} ({day})", _kept(props)
                 )
                 events.append((event, "event.limits", struck))

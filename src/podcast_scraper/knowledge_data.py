@@ -69,7 +69,7 @@ def gunzip(raw: bytes, limit: int) -> bytes:
 
 
 @dataclass(frozen=True)
-class Thing:
+class Entity:
     """One thing, by the dataset's permanent key for it (``scheme`` and ``key`` make its id)."""
 
     key: str
@@ -88,7 +88,7 @@ class Thing:
 
 
 @dataclass(frozen=True)
-class Link:
+class Relationship:
     """One link between two things, by their keys in the release. An end may also be a thing that
     another dataset states, by its id (``id:object:stix:...``) or by a public number it goes by
     (``number:mitre-attack:T1195``). A link whose other end is not stored yet is left out and
@@ -109,8 +109,8 @@ class Release:
 
     version: str
     released_at: Optional[datetime]
-    things: Tuple[Thing, ...]
-    links: Tuple[Link, ...]
+    entities: Tuple[Entity, ...]
+    relationships: Tuple[Relationship, ...]
     #: What the reader left out, by reason.
     skipped: Mapping[str, int] = field(default_factory=Counter)
 

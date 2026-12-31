@@ -44,7 +44,7 @@ def test_packages_of_one_medicine_are_one_shortage() -> None:
         shortage_reason="",
     )
     got = _read(_row(), second, _row(status="Resolved"), _row(""))
-    drug, short, *firms = got.things
+    drug, short, *firms = got.entities
     assert (drug.kind, drug.label) == ("product", "Lidocaine Injection")
     assert drug.props["aliases"] == ["Lidocaine", "Xylocaine"]
     assert [(f.kind, f.label) for f in firms] == [("company", "Eugia"), ("company", "Hikma")]
@@ -52,7 +52,7 @@ def test_packages_of_one_medicine_are_one_shortage() -> None:
     assert short.props["description"] == (
         "1 of 2 packages cannot be had, from 2 companies. Reasons given: Demand increase."
     )
-    assert [(k.type, k.to_key) for k in got.links] == [
+    assert [(k.type, k.to_key) for k in got.relationships] == [
         ("makes", drug.key),
         ("makes", drug.key),
         ("event.short_of", drug.key),
@@ -65,7 +65,7 @@ def test_packages_of_one_medicine_are_one_shortage() -> None:
 
 def test_an_everyday_substance_is_not_another_name_of_a_medicine() -> None:
     row = _row("Sterile Water Injection", openfda={"substance_name": ["WATER"]})
-    assert "aliases" not in _read(row).things[0].props
+    assert "aliases" not in _read(row).entities[0].props
 
 
 def test_all_pages_are_read_and_the_time_of_the_answer_is_left_out() -> None:
@@ -88,9 +88,9 @@ def test_what_is_not_the_whole_list_is_refused(raw: bytes) -> None:
 
 
 def _links(release: Any) -> dict[str, list[str]]:
-    names = {t.key: t.label for t in release.things}
-    out: dict[str, list[str]] = {t.key: [] for t in release.things if t.kind.startswith("event.")}
-    for link in release.links:
+    names = {t.key: t.label for t in release.entities}
+    out: dict[str, list[str]] = {t.key: [] for t in release.entities if t.kind.startswith("event.")}
+    for link in release.relationships:
         out[link.from_key].append(names[link.to_key])
     return out
 
@@ -128,7 +128,7 @@ def test_an_earthquake_counts_by_its_size_or_by_the_harm_it_does() -> None:
     assert raw == answer(2, 9)
     got = ek.read_usgs(raw)
     assert _links(got) == {"big": [], "harm": ["China"], "us": ["United States"]}
-    harm = next(t for t in got.things if t.key == "harm")
+    harm = next(t for t in got.entities if t.key == "harm")
     assert harm.label == "M 5.4 earthquake, 75 km ENE of Dingxi, China"
     assert harm.props["known_on"] == "2026-12-23" and "yellow" in harm.props["description"]
 
@@ -155,16 +155,16 @@ def test_a_disaster_has_all_its_countries_and_the_days_it_lasts() -> None:
     raw = _gdacs("Orange", "DR", "Papua New Guinea, , Trinidad &amp; Tobago", "PNG", "false")
     got = ek.read_gdacs((raw + _gdacs("Green", "WF", "Chad", "TCD")).encode())
     assert _links(got) == {"DR7": ["Papua New Guinea", "Trinidad and Tobago"]}
-    event = got.things[0]
+    event = got.entities[0]
     assert event.label == "Drought, Papua New Guinea, Trinidad and Tobago"
     assert (event.props["known_on"], event.props["ended_on"]) == ("2026-05-21", "2026-12-28")
     assert dict(got.skipped) == {"event rated green": 1}
 
 
 def test_a_season_without_storms_is_an_answer_and_a_broken_page_is_not() -> None:
-    assert ek.read_nhc(b'{"activeStorms": []}').things == ()
+    assert ek.read_nhc(b'{"activeStorms": []}').entities == ()
     storm = {"id": "al012027", "name": "Ana", "lastUpdate": "2027-06-03T09:00:00Z", "intensity": 60}
-    (event,) = ek.read_nhc(json.dumps({"activeStorms": [storm]}).encode()).things
+    (event,) = ek.read_nhc(json.dumps({"activeStorms": [storm]}).encode()).entities
     assert event.label == "Tropical storm Ana, 2027" and event.props["known_on"] == "2027-06-03"
     for reader in (ek.read_nhc, ek.read_gdacs, ek.read_bis):
         with pytest.raises(UnreadableDataset):
@@ -227,9 +227,9 @@ def test_one_earthquake_or_storm_that_cannot_be_read_is_left_out_and_counted() -
         }
 
     got = ek.read_usgs(json.dumps([quake(1), quake(2, time=None), quake(3)]).encode())
-    assert {t.key for t in got.things if t.kind == "event.disaster"} == {"q1", "q3"}
+    assert {t.key for t in got.entities if t.kind == "event.disaster"} == {"q1", "q3"}
     assert got.skipped[BAD_ROW] == 1
     storm = {"id": "al01", "name": "Ana", "lastUpdate": "2026-08-01T00:00:00Z"}
     storms = {"activeStorms": [storm, {"id": "al02", "name": "Bo"}, {**storm, "id": "al03"}]}
     got = ek.read_nhc(json.dumps(storms).encode())
-    assert {t.key for t in got.things} == {"al01", "al03"} and got.skipped[BAD_ROW] == 1
+    assert {t.key for t in got.entities} == {"al01", "al03"} and got.skipped[BAD_ROW] == 1

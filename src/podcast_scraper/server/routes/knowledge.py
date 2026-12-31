@@ -46,7 +46,7 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "is_not": t.is_not,
                 "event": t.event,
             }
-            for t in found.things.values()
+            for t in found.entity_types.values()
         ],
         "links": [
             {
@@ -57,7 +57,7 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "is_not": t.is_not,
                 "strikes": t.strikes,
             }
-            for t in found.links.values()
+            for t in found.relationship_types.values()
         ]
         + [
             {

@@ -163,15 +163,15 @@ def dated(release: Release, spec: DatasetSpec) -> Release:
         return release
     from podcast_scraper.knowledge_types import registry
 
-    kinds = {name for name, kind in registry().things.items() if kind.event}
+    kinds = {name for name, kind in registry().entity_types.items() if kind.event}
     things = []
-    for thing in release.things:
+    for thing in release.entities:
         last = str(thing.props.get("seen_until") or thing.props.get("known_on") or "")
         if thing.kind in kinds and len(last) == 10:
             until = date.fromisoformat(last) + timedelta(days=spec.matters_days)
             thing = replace(thing, props={**thing.props, "matters_until": until.isoformat()})
         things.append(thing)
-    return replace(release, things=tuple(things))
+    return replace(release, entities=tuple(things))
 
 
 def _undecided(conn: Connection, spec: DatasetSpec) -> bool:

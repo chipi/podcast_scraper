@@ -347,11 +347,12 @@ class Extension:
     config_model: type | None = None
     #: Who is who among the ids an identity build writes (:data:`IdentityEvidenceHook`).
     identity_evidence: IdentityEvidenceHook | None = None
-    #: Kinds of things the extension adds (``podcast_scraper.knowledge_types.ThingType``), each
-    #: name with the extension's prefix (``security.technique``). ``() -> [ThingType, ...]``.
-    thing_types: Callable[[], Sequence[Any]] = _none
-    #: Kinds of links between things (``podcast_scraper.knowledge_types.LinkType``), named alike.
-    link_types: Callable[[], Sequence[Any]] = _none
+    #: Kinds of things the extension adds (``podcast_scraper.knowledge_types.EntityType``), each
+    #: name with the extension's prefix (``security.technique``). ``() -> [EntityType, ...]``.
+    entity_types: Callable[[], Sequence[Any]] = _none
+    #: Relationship types between entity types
+    #: (``podcast_scraper.knowledge_types.RelationshipType``), named alike.
+    relationship_types: Callable[[], Sequence[Any]] = _none
     #: Dataset readers by name (``podcast_scraper.knowledge_data.Reader``): what
     #: ``podcast_scraper knowledge load`` turns a dataset's file into a release with.
     dataset_readers: Mapping[str, Any] = field(default_factory=dict)

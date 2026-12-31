@@ -1,8 +1,9 @@
-"""The registry of kinds of things and of links between them.
+"""The registry of entity types and of relationship types between them.
 
-A kind is finer than ``entities.type``, which keeps its four values. The platform declares its own
-here; an extension adds more with ``Extension.thing_types`` and ``Extension.link_types``, each name
-carrying the extension's prefix (``security.technique``), so two modules cannot clash. The database
+An entity type is finer than ``entities.type``, which keeps its four values. The platform declares
+its own here; an extension adds more with ``Extension.entity_types`` and
+``Extension.relationship_types``, each name carrying the extension's prefix
+(``security.technique``), so two modules cannot clash. The database
 does not list the names: installed modules differ between deployments. Writers refuse a name nobody
 declares.
 """
@@ -31,7 +32,7 @@ class TypeRegistryError(ValueError):
 
 
 @dataclass(frozen=True)
-class ThingType:
+class EntityType:
     """One kind of thing."""
 
     name: str
@@ -73,7 +74,7 @@ ROLES = frozenset({"", "depends", "makes", "kind_of", "done_by", "done_with", "c
 
 
 @dataclass(frozen=True)
-class LinkType:
+class RelationshipType:
     """One kind of link, read from ``from_kinds`` to ``to_kinds``; an empty set takes any kind."""
 
     name: str
@@ -96,22 +97,22 @@ class LinkType:
 class Registry:
     """Every declared kind and link type, by name."""
 
-    things: Mapping[str, ThingType]
-    links: Mapping[str, LinkType]
+    entity_types: Mapping[str, EntityType]
+    relationship_types: Mapping[str, RelationshipType]
 
     def accepts(self, link: str, from_kind: str, to_kind: str) -> bool:
         """Whether link type ``link`` may run between things of these kinds."""
-        t = self.links[link]
+        t = self.relationship_types[link]
         return (not t.from_kinds or from_kind in t.from_kinds) and (
             not t.to_kinds or to_kind in t.to_kinds
         )
 
     def playing(self, *roles: str) -> tuple[str, ...]:
         """The names of the link types that play one of ``roles``."""
-        return tuple(sorted(n for n, t in self.links.items() if t.role in roles))
+        return tuple(sorted(n for n, t in self.relationship_types.items() if t.role in roles))
 
 
-PRODUCT = ThingType(
+PRODUCT = EntityType(
     name="product",
     label="Product",
     plural="Products",
@@ -126,7 +127,7 @@ PRODUCT = ThingType(
     counter_examples=("SolarWinds, the company",),
 )
 
-COMPANY = ThingType(
+COMPANY = EntityType(
     name="company",
     label="Company",
     plural="Companies",
@@ -141,7 +142,7 @@ COMPANY = ThingType(
     counter_examples=("Orion, a product",),
 )
 
-COUNTRY = ThingType(
+COUNTRY = EntityType(
     name="country",
     label="Country",
     plural="Countries",
@@ -154,7 +155,7 @@ COUNTRY = ThingType(
     whole_name=True,
 )
 
-REPLACED_BY = LinkType(
+REPLACED_BY = RelationshipType(
     name="replaced_by",
     label="was replaced by",
     inverse_label="replaces",
@@ -164,7 +165,7 @@ REPLACED_BY = LinkType(
     origins=frozenset({REFERENCE}),
 )
 
-NEEDS = LinkType(
+NEEDS = RelationshipType(
     name="needs",
     label="uses or needs",
     inverse_label="is used or needed by",
@@ -177,7 +178,7 @@ NEEDS = LinkType(
     role="depends",
 )
 
-CONNECTED_TO = LinkType(
+CONNECTED_TO = RelationshipType(
     name="connected_to",
     label="is connected to",
     inverse_label="is connected to",
@@ -189,7 +190,7 @@ CONNECTED_TO = LinkType(
     role="depends",
 )
 
-MAKES = LinkType(
+MAKES = RelationshipType(
     name="makes",
     label="makes",
     inverse_label="is made by",
@@ -200,7 +201,7 @@ MAKES = LinkType(
     role="makes",
 )
 
-KIND_OF = LinkType(
+KIND_OF = RelationshipType(
     name="kind_of",
     label="is a kind of",
     inverse_label="is the kind of",
@@ -211,8 +212,8 @@ KIND_OF = LinkType(
     role="kind_of",
 )
 
-BUILT_IN_THINGS: Tuple[ThingType, ...] = (PRODUCT, COMPANY, COUNTRY)
-BUILT_IN_LINKS: Tuple[LinkType, ...] = (
+BUILT_IN_THINGS: Tuple[EntityType, ...] = (PRODUCT, COMPANY, COUNTRY)
+BUILT_IN_LINKS: Tuple[RelationshipType, ...] = (
     REPLACED_BY,
     NEEDS,
     CONNECTED_TO,
@@ -230,7 +231,7 @@ def _check_name(name: str, prefix: str | None) -> None:
         raise TypeRegistryError(f"type name {name!r} must {expected}")
 
 
-def _check_thing(t: ThingType, prefix: str | None) -> None:
+def _check_thing(t: EntityType, prefix: str | None) -> None:
     _check_name(t.name, prefix)
     for field in ("label", "plural", "definition", "is_not", "same_when"):
         if not getattr(t, field).strip():
@@ -241,7 +242,7 @@ def _check_thing(t: ThingType, prefix: str | None) -> None:
         raise TypeRegistryError(f"kind {t.name!r} names no origin or an unknown one")
 
 
-def _check_link(t: LinkType, prefix: str | None, things: Mapping[str, ThingType]) -> None:
+def _check_link(t: RelationshipType, prefix: str | None, things: Mapping[str, EntityType]) -> None:
     _check_name(t.name, prefix)
     for field in ("label", "inverse_label", "definition", "is_not"):
         if not getattr(t, field).strip():
@@ -260,10 +261,10 @@ def _check_link(t: LinkType, prefix: str | None, things: Mapping[str, ThingType]
 def build(extensions: Iterable[Any]) -> Registry:
     """The registry of the platform's types and those of ``extensions``; a bad declaration raises
     :class:`TypeRegistryError` naming it."""
-    things: dict[str, ThingType] = {}
-    links: dict[str, LinkType] = {}
+    things: dict[str, EntityType] = {}
+    links: dict[str, RelationshipType] = {}
     parts = [(None, BUILT_IN_THINGS, BUILT_IN_LINKS)]
-    parts += [(e.name, tuple(e.thing_types()), tuple(e.link_types())) for e in extensions]
+    parts += [(e.name, tuple(e.entity_types()), tuple(e.relationship_types())) for e in extensions]
     for prefix, declared, _ in parts:
         for thing in declared:
             _check_thing(thing, prefix)
@@ -280,7 +281,7 @@ def build(extensions: Iterable[Any]) -> Registry:
 
 
 #: The vocabularies this package ships beside its own types: modules with ``name``,
-#: ``thing_types()``, ``link_types()`` and ``dataset_readers``, as an extension has.
+#: ``entity_types()``, ``relationship_types()`` and ``dataset_readers``, as an extension has.
 VOCABULARIES: Tuple[str, ...] = (
     "podcast_scraper.security_knowledge",
     "podcast_scraper.event_knowledge",

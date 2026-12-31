@@ -26,7 +26,7 @@ PERSON, NUMBER, NAME = "person", "number", "name"
 
 @dataclass(frozen=True)
 class Kinds:
-    """What the declared kinds say of joining (``knowledge_types.ThingType``); none by default."""
+    """What the declared kinds say of joining (``knowledge_types.EntityType``); none by default."""
 
     #: Kinds that count as one when things are compared, by the family's name.
     families: Mapping[str, str] = field(default_factory=dict)

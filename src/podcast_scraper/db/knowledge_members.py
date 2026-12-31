@@ -54,7 +54,7 @@ def members(conn: Connection) -> list[kj.Member]:
     )
     for entity_id, scheme, value in conn.execute(held):
         numbers.setdefault(int(entity_id), set()).add((str(scheme), str(value)))
-    families = kj.Kinds.of(registry().things.values()).families
+    families = kj.Kinds.of(registry().entity_types.values()).families
     found: dict[str, dict[str, Any]] = {}
     for row in rows:
         props = row.props or {}
@@ -84,7 +84,7 @@ def members(conn: Connection) -> list[kj.Member]:
 def parts(conn: Connection) -> list[tuple[str, str]]:
     """Each part and its whole, as ids, by the links that shown datasets state now and whose type
     says so: the rules keep the two apart."""
-    types = sorted(n for n, t in registry().links.items() if t.part)
+    types = sorted(n for n, t in registry().relationship_types.items() if t.part)
     if not types:
         return []
     k, s, d = claims, assertions, datasets
@@ -107,7 +107,7 @@ def found(conn: Connection, order: Sequence[str] = ()) -> tuple[list[kj.Member],
     """The things and what the rules make of them. A person's decisions are the identity
     build's to keep (RFC-152) and are not read here yet."""
     things = members(conn)
-    kinds = kj.Kinds.of(registry().things.values())
+    kinds = kj.Kinds.of(registry().entity_types.values())
     return things, kj.plan(things, parts=parts(conn), order=order, kinds=kinds)
 
 

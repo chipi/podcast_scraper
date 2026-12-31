@@ -56,8 +56,8 @@ from podcast_scraper.db.schema import (
 from podcast_scraper.knowledge_data import DatasetSpec, Release
 from podcast_scraper.knowledge_types import REFERENCE, Registry
 
-MAX_THINGS = 100_000
-MAX_LINKS = 500_000
+MAX_ENTITIES = 100_000
+MAX_RELATIONSHIPS = 500_000
 MAX_PROPS_BYTES = 16_384
 #: A release that would close more than this share of the current things or links needs a yes.
 LOSS_LIMIT = 1 / 3
@@ -103,8 +103,8 @@ class LoadReport:
     ordinal: int
     version: str
     unchanged: bool = False
-    things: dict[str, int] = field(default_factory=dict)
-    links: dict[str, int] = field(default_factory=dict)
+    entities: dict[str, int] = field(default_factory=dict)
+    relationships: dict[str, int] = field(default_factory=dict)
     skipped: dict[str, int] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
@@ -124,16 +124,16 @@ def _lock(conn: Connection) -> None:
 def _validate(release: Release, registry: Registry) -> None:
     if not release.version.strip():
         raise ReleaseRefused("the release names no version")
-    if len(release.things) > MAX_THINGS or len(release.links) > MAX_LINKS:
+    if len(release.entities) > MAX_ENTITIES or len(release.relationships) > MAX_RELATIONSHIPS:
         raise ReleaseRefused(
-            f"{len(release.things)} things and {len(release.links)} links are more than "
-            f"{MAX_THINGS} and {MAX_LINKS}"
+            f"{len(release.entities)} things and {len(release.relationships)} links are more than "
+            f"{MAX_ENTITIES} and {MAX_RELATIONSHIPS}"
         )
     kinds: dict[str, str] = {}
-    for thing in release.things:
-        if thing.kind not in registry.things:
+    for thing in release.entities:
+        if thing.kind not in registry.entity_types:
             raise ReleaseRefused(f"no module declares the kind {thing.kind!r}")
-        if REFERENCE not in registry.things[thing.kind].origins:
+        if REFERENCE not in registry.entity_types[thing.kind].origins:
             raise ReleaseRefused(f"a dataset may not state the kind {thing.kind!r}")
         if thing.key in kinds:
             raise ReleaseRefused(f"the key {thing.key!r} is in the release twice")
@@ -141,10 +141,10 @@ def _validate(release: Release, registry: Registry) -> None:
             raise ReleaseRefused(f"{thing.key!r} has no label")
         kinds[thing.key] = thing.kind
     seen: set[str] = set()
-    for link in release.links:
-        if link.type not in registry.links:
+    for link in release.relationships:
+        if link.type not in registry.relationship_types:
             raise ReleaseRefused(f"no module declares the link type {link.type!r}")
-        if REFERENCE not in registry.links[link.type].origins:
+        if REFERENCE not in registry.relationship_types[link.type].origins:
             raise ReleaseRefused(f"a dataset may not state the link type {link.type!r}")
         if link.key in seen:
             raise ReleaseRefused(f"the link key {link.key!r} is in the release twice")
@@ -163,7 +163,8 @@ def _validate(release: Release, registry: Registry) -> None:
             )
 
 
-#: Why a link is left out when its other end is not stored yet (:class:`~knowledge_data.Link`).
+#: Why a relationship is left out when its other end is not stored yet
+#: (:class:`~knowledge_data.Relationship`).
 NOT_YET = "link to a thing that is not stored"
 
 
@@ -174,7 +175,7 @@ def _elsewhere(end: str) -> bool:
 def _other_ends(conn: Connection, release: Release) -> dict[str, tuple[int, str]]:
     """The entity and kind of each thing of another dataset that a link of the release names. Of
     several that go by one number, the one of the dataset loaded first."""
-    wanted = {e for k in release.links for e in (k.from_key, k.to_key) if _elsewhere(e)}
+    wanted = {e for k in release.relationships for e in (k.from_key, k.to_key) if _elsewhere(e)}
     if not wanted:
         return {}
     rt, ri = dataset_entities, dataset_identifiers
@@ -206,9 +207,11 @@ def _joined(
 ) -> tuple[Release, Counter[str]]:
     """The release with only the links whose ends are there and of a kind the link may run
     between, and why the others were left out."""
-    kinds = {t.key: t.kind for t in release.things} | {e: kind for e, (_i, kind) in others.items()}
+    kinds = {t.key: t.kind for t in release.entities} | {
+        e: kind for e, (_i, kind) in others.items()
+    }
     kept, left = [], Counter[str]()
-    for link in release.links:
+    for link in release.relationships:
         a, b = kinds.get(link.from_key), kinds.get(link.to_key)
         if a is None or b is None:
             left[NOT_YET] += 1
@@ -216,7 +219,7 @@ def _joined(
             left[f"{link.type} from {a} to {b}"] += 1
         else:
             kept.append(link)
-    return replace(release, links=tuple(kept)), left
+    return replace(release, relationships=tuple(kept)), left
 
 
 def _out_of_time(
@@ -235,7 +238,12 @@ def _out_of_time(
     for key in dropped:
         kind, _label, _retired, props = held[key]
         last = str(props.get("seen_until") or props.get("known_on") or "")
-        if kind in registry.things and registry.things[kind].event and last and last < oldest:
+        if (
+            kind in registry.entity_types
+            and registry.entity_types[kind].event
+            and last
+            and last < oldest
+        ):
             out.add(key)
     return out
 
@@ -259,7 +267,7 @@ def _fitted(release: Release) -> tuple[Release, Counter[str]]:
     carries too much is left out, and so is a thing without a label with the links that name it."""
     left = Counter[str]()
     things, out = [], set()
-    for thing in release.things:
+    for thing in release.entities:
         props, size = _plain(thing.key, thing.props)
         if not thing.label.strip():
             out.add(thing.key)
@@ -274,7 +282,7 @@ def _fitted(release: Release) -> tuple[Release, Counter[str]]:
                     break
         things.append(replace(thing, props=props))
     links = []
-    for link in release.links:
+    for link in release.relationships:
         props, size = _plain(link.key, link.props)
         if size > MAX_PROPS_BYTES:
             left[f"link that {TOO_LARGE}"] += 1
@@ -282,7 +290,7 @@ def _fitted(release: Release) -> tuple[Release, Counter[str]]:
             left["link to a thing without a label"] += 1
         else:
             links.append(replace(link, props=props))
-    return replace(release, things=tuple(things), links=tuple(links)), left
+    return replace(release, entities=tuple(things), relationships=tuple(links)), left
 
 
 def _dataset(conn: Connection, spec: DatasetSpec) -> int:
@@ -360,7 +368,7 @@ def held_by_others(conn: Connection, release: Release) -> dict[str, list[str]]:
     """What refuses a load of ``release``: each of its ids that a row no dataset states holds and
     an item names, with those items. Such a row is moved by a data migration, from what is
     stored."""
-    taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.things)).values())
+    taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.entities)).values())
     held = {name: _items_naming(conn, [i]) for i, name in sorted(taken.items(), key=lambda t: t[1])}
     return {name: items for name, items in held.items() if items}
 
@@ -443,8 +451,8 @@ def load_release(
             )
         )
     }
-    new_things = {t.key: t for t in release.things}
-    new_links = {k.key: k for k in release.links}
+    new_things = {t.key: t for t in release.entities}
+    new_links = {k.key: k for k in release.relationships}
     # A file that holds only the latest says nothing of what is no longer in it.
     gone_things = held_things.keys() - new_things.keys()
     gone_links = held_links.keys() - new_links.keys()
@@ -453,8 +461,8 @@ def load_release(
         dropped = _entity_ids_of(conn, pk, gone_things)
         gone_links = {k for k in gone_links if dropped & {held_links[k][1], held_links[k][2]}}
         # The numbers of what dropped out go with it; the others are kept, as their things are.
-        stated = {number for thing in release.things for number in thing.identifiers}
-        again = set(_entity_ids(conn, (t.natural_id for t in release.things)).values())
+        stated = {number for thing in release.entities for number in thing.identifiers}
+        again = set(_entity_ids(conn, (t.natural_id for t in release.entities)).values())
         # Of a thing that is stated again, the numbers are what it states now.
         held_numbers = {
             n: who for n, who in held_numbers.items() if who in dropped | again or n in stated
@@ -463,7 +471,7 @@ def load_release(
         _guard("things", len(held_things), len(gone_things), allow_loss)
         _guard("links", len(held_links), len(gone_links), allow_loss)
 
-    taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.things)).values())
+    taken = _of_items(conn, _entity_ids(conn, (t.natural_id for t in release.entities)).values())
     named = _items_naming(conn, taken) if taken else []
     if named:
         raise ReleaseRefused(
@@ -472,7 +480,7 @@ def load_release(
             f"{', '.join(named[:3])}. `knowledge held` lists them all; a data migration moves the "
             "rows"
         )
-    rows = [reference_entity_row(t.natural_id, t.label) for t in release.things]
+    rows = [reference_entity_row(t.natural_id, t.label) for t in release.entities]
     # The table's trigger lets a dataset's ids in only while this is set.
     conn.execute(select(func.set_config("podcast.reference_load", "on", True)))
     for part in _chunks(rows):
@@ -490,8 +498,8 @@ def load_release(
                 .where(entities.c.natural_id == row["natural_id"])
                 .values(label=row["label"], normalized_label=row["normalized_label"])
             )
-    ids = _entity_ids(conn, (t.natural_id for t in release.things))
-    id_of = {t.key: ids[t.natural_id] for t in release.things}
+    ids = _entity_ids(conn, (t.natural_id for t in release.entities))
+    id_of = {t.key: ids[t.natural_id] for t in release.entities}
     id_of |= {end: entity_id for end, (entity_id, _kind) in others.items()}
 
     changed_things = {
@@ -566,7 +574,7 @@ def load_release(
     _numbers(conn, pk, ordinal, release, id_of, held_numbers, skipped)
 
     link_ids = _upsert_links(
-        conn, sorted({(id_of[k.from_key], k.type, id_of[k.to_key]) for k in release.links})
+        conn, sorted({(id_of[k.from_key], k.type, id_of[k.to_key]) for k in release.relationships})
     )
 
     _close(conn, lr, pk, ordinal, gone_links | changed_links)
@@ -590,14 +598,20 @@ def load_release(
         name,
         ordinal,
         release.version,
-        things=_tally(new_things, added_things, changed_things, gone_things),
-        links=_tally(new_links, added_links, changed_links, gone_links),
+        entities=_tally(new_things, added_things, changed_things, gone_things),
+        relationships=_tally(new_links, added_links, changed_links, gone_links),
         skipped=dict(skipped),
     )
     conn.execute(
         update(dataset_releases)
         .where(dataset_releases.c.dataset_pk == pk, dataset_releases.c.ordinal == ordinal)
-        .values(counts={"things": report.things, "links": report.links, "skipped": report.skipped})
+        .values(
+            counts={
+                "things": report.entities,
+                "links": report.relationships,
+                "skipped": report.skipped,
+            }
+        )
     )
     analyze(conn, _ANALYZED)
     _stand_alone(conn)
@@ -679,7 +693,7 @@ def _claims(release: Release, id_of: Mapping[str, int]) -> tuple[dict[tuple[str,
     """Which thing goes by each public number of the release, and how many numbers two of its things
     claim: such a one is given to neither."""
     claims: dict[tuple[str, str], set[int]] = {}
-    for thing in release.things:
+    for thing in release.entities:
         for number in thing.identifiers:
             claims.setdefault(number, set()).add(id_of[thing.key])
     clear = {number: next(iter(who)) for number, who in claims.items() if len(who) == 1}

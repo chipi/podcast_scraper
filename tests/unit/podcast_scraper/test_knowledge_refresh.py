@@ -17,7 +17,7 @@ from podcast_scraper.db import knowledge_store as store
 from podcast_scraper.db.schema import dataset_releases, datasets
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.extensions import use_extensions
-from podcast_scraper.knowledge_data import DatasetSpec, Reader, Release, Thing, UnreadableDataset
+from podcast_scraper.knowledge_data import DatasetSpec, Reader, Release, Entity, UnreadableDataset
 from tests.unit.podcast_scraper.db.test_corpus_writer import _empty_corpus
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
@@ -87,7 +87,7 @@ def _spec(name: str, refresh: bool = True) -> DatasetSpec:
 
 def _read(raw: bytes) -> Release:
     keys = json.loads(raw)
-    things = tuple(Thing(key=k, scheme="t", kind="product", label=k) for k in keys)
+    things = tuple(Entity(key=k, scheme="t", kind="product", label=k) for k in keys)
     return Release("v", None, things, ())
 
 
@@ -216,12 +216,12 @@ def test_an_event_matters_for_as_long_as_its_source_says() -> None:
     spec = replace(_spec("a"), matters_days=10)
     seen = {"known_on": "2026-01-01", "seen_until": "2026-01-05"}
     event, month, land = (
-        Thing("e", "t", "event.disaster", "E", seen),
-        Thing("m", "t", "event.disaster", "M", {"known_on": "2026-01"}),
-        Thing("l", "t", "country", "L", {"known_on": "2026-01-01"}),
+        Entity("e", "t", "event.disaster", "E", seen),
+        Entity("m", "t", "event.disaster", "M", {"known_on": "2026-01"}),
+        Entity("l", "t", "country", "L", {"known_on": "2026-01-01"}),
     )
     release = Release("v", None, (event, month, land), ())
-    got = kr.dated(release, spec).things
+    got = kr.dated(release, spec).entities
     assert got[0].props["matters_until"] == "2026-01-15" and got[1:] == (month, land)
     assert kr.dated(release, _spec("a")) is release
 

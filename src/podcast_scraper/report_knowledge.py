@@ -14,14 +14,14 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Sequence
 
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
-    Link,
+    Relationship,
     Reader,
     Release,
     Rows,
-    Thing,
+    Entity,
     UnreadableDataset,
 )
-from podcast_scraper.knowledge_types import LinkType, ThingType
+from podcast_scraper.knowledge_types import RelationshipType, EntityType
 
 name = "report"
 
@@ -29,12 +29,12 @@ name = "report"
 _GALAXY = "https://raw.githubusercontent.com/MISP/misp-galaxy/main/clusters/threat-actor.json"
 
 
-def thing_types() -> Sequence[ThingType]:
+def entity_types() -> Sequence[EntityType]:
     """None of its own."""
     return ()
 
 
-def link_types() -> Sequence[LinkType]:
+def relationship_types() -> Sequence[RelationshipType]:
     """None of its own."""
     return ()
 
@@ -46,18 +46,18 @@ def address(url: str) -> str:
 
 def _report(
     key: str, scheme: str, title: str, url: str, day: str, by: str, language: str, pdf: str = ""
-) -> Thing:
+) -> Entity:
     props = {"url": url, "published": day, "publisher": by, "language": language, "file": pdf}
     where = address(url)
     # One report in two catalogues has one address, and that is what joins them.
     numbers = (("url", where),) if 0 < len(where.encode()) <= 1024 else ()
-    return Thing(
+    return Entity(
         key, scheme, "security.report", title[:400], {k: v for k, v in props.items() if v}, numbers
     )
 
 
-def _link(kind: str, from_key: str, to_key: str) -> Link:
-    return Link(f"{from_key}|{kind}|{to_key}", f"security.{kind}", from_key, to_key)
+def _link(kind: str, from_key: str, to_key: str) -> Relationship:
+    return Relationship(f"{from_key}|{kind}|{to_key}", f"security.{kind}", from_key, to_key)
 
 
 # --- Malpedia -------------------------------------------------------------------------------
@@ -105,8 +105,8 @@ def _written(entry: Mapping[str, str]) -> str:
 def read_malpedia(raw: bytes) -> Release:
     """Malware families, the groups that Malpedia says use them, and the reports it lists for
     either. A report it ties to no malware and no group is left out: nothing would lead to it."""
-    things: dict[str, Thing] = {}
-    links: dict[str, Link] = {}
+    things: dict[str, Entity] = {}
+    links: dict[str, Relationship] = {}
     skipped: Counter[str] = Counter()
     try:
         doc = json.loads(raw)
@@ -126,7 +126,7 @@ def read_malpedia(raw: bytes) -> Release:
                     "url": f"https://malpedia.caad.fkie.fraunhofer.de/details/{key}",
                 }
                 kept = {k: v for k, v in props.items() if v}
-                things[key] = Thing(key, "malpedia", "security.malware", label, kept)
+                things[key] = Entity(key, "malpedia", "security.malware", label, kept)
                 for actor in family.get("attribution") or ():
                     if actor in ids:
                         link = _link("uses", ids[actor], key)
@@ -222,8 +222,8 @@ def read_orkl(raw: bytes) -> Release:
     """Reports, each on the groups that its own title names. ORKL finds groups by their names in the
     text, so a report with a cron job in it is on the group Cron: what the title does not name is
     counted and left out."""
-    things: dict[str, Thing] = {}
-    links: dict[str, Link] = {}
+    things: dict[str, Entity] = {}
+    links: dict[str, Relationship] = {}
     skipped: Counter[str] = Counter()
     latest = ""
     try:

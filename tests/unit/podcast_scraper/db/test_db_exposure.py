@@ -14,7 +14,7 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.db import exposure, knowledge_assess
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.db.viewer import Viewer
-from podcast_scraper.knowledge_data import Link
+from podcast_scraper.knowledge_data import Relationship
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_knowledge import _load, _release, _show, _thing, SPEC
 
@@ -38,11 +38,11 @@ def _product(key: str, vendor: str, product: str) -> Any:
     return _thing(key, f"{vendor} {product}", "product", props=props)
 
 
-def _link(a: str, type_: str, b: str, **props: Any) -> Link:
-    return Link(key=f"{a}|{type_}|{b}", type=type_, from_key=a, to_key=b, props=props)
+def _link(a: str, type_: str, b: str, **props: Any) -> Relationship:
+    return Relationship(key=f"{a}|{type_}|{b}", type=type_, from_key=a, to_key=b, props=props)
 
 
-def _needs(a: str, b: str, impact: str = "") -> Link:
+def _needs(a: str, b: str, impact: str = "") -> Relationship:
     proof = [{"quote": f"{a} runs on {b}", "document": "d", "date": "2020-01-01", "url": ""}]
     return _link(a, "needs", b, proof=proof, impact=impact)
 
