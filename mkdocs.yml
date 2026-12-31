@@ -153,6 +153,7 @@ nav:
       - PRD-044 Operator Shows Library: prd/PRD-044-operator-shows-library.md
       - PRD-045 Search v3 — Query Workspace: prd/PRD-045-search-v3-query-workspace.md
       - PRD-047 Multilingual Ingest: prd/PRD-047-multilingual-ingest.md
+      - PRD-049 Asset Inventory And Findings: prd/PRD-049-asset-inventory-and-findings.md
       - PRD Template: prd/PRD_TEMPLATE.md
   - UX Specifications:
       - uxs/index.md
@@ -412,6 +413,7 @@ nav:
       - RFC-150 Facts from Texts: rfc/RFC-150-facts-from-texts.md
       - RFC-151 From an Attack to Who Is at Risk: rfc/RFC-151-from-an-attack-to-who-is-at-risk.md
       - RFC-152 One Thing From Many Sources: rfc/RFC-152-one-thing-from-many-sources.md
+      - RFC-153 The Asset Inventory And Its Findings: rfc/RFC-153-asset-inventory-and-findings.md
       - RFC Template: rfc/RFC_TEMPLATE.md
   - API:
       - API Overview: api/index.md

@@ -40,6 +40,7 @@ RFCs translate PRD requirements into concrete technical solutions and serve as l
 | [RFC-150](RFC-150-facts-from-texts.md) | Facts from texts, first version | — | **Withdrawn** (2026-12-31): a model that reads talk does not produce facts; its code and tables were removed. Kept as the record of what was measured |
 | [RFC-151](RFC-151-from-an-attack-to-who-is-at-risk.md) | From an attack to who is at risk | — | **Draft, revised** (2026-12-31): a page that starts from an event and shows what it bears on and who is stated to depend on that, from stored relationships only; the matching of names in texts was removed |
 | [RFC-152](RFC-152-one-thing-from-many-sources.md) | One thing from many sources | — | **Draft; rules built, nothing stored** (four open questions): the same group, malware or report from several public sources becomes one thing, by a public number, a person, or one measured rule on names; every join says why and can be undone. |
+| [RFC-153](RFC-153-asset-inventory-and-findings.md) | The asset inventory and its findings | [PRD-049](../prd/PRD-049-asset-inventory-and-findings.md) | **Draft, for review; nothing built**: an inventory of what an installation runs, matched to catalogued products by identifier or by a person, with findings by version from the NVD's records and a VEX status as the answer |
 
 ## Completed RFCs
 
@@ -127,8 +128,8 @@ RFCs translate PRD requirements into concrete technical solutions and serve as l
 
 ## Gap analysis {:#gaps}
 
-**Counts (reconcile when moving RFCs):** **96** files under `docs/rfc/RFC-*.md`, IDs up to
-**RFC-152**: **18** open and **79** completed, rejected or superseded (the two tables above). Some
+**Counts (reconcile when moving RFCs):** **98** files under `docs/rfc/RFC-*.md`, IDs up to
+**RFC-153**: **19** open and **79** completed, rejected or superseded (the two tables above). Some
 IDs are unused or belong to other repositories (e.g. RFC-014; RFC-132, RFC-133, RFC-137 and
 RFC-138 live in a private repository).
 
