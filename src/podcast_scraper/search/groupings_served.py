@@ -65,6 +65,14 @@ def _storyline_mode() -> str:
     return mode
 
 
+def storyline_mode(corpus_root: Path) -> str:
+    """Which mode built the published storylines (CRFC-009): ``topics``, ``themes`` or
+    ``episodes``, the storyline document's ``proposals_from`` as the build stored it; ``topics``
+    when unset, with no published build, or while no installed extension provides groupings.
+    Read once per catalog token."""
+    return _storyline_mode()
+
+
 def episode_storyline(corpus_root: Path, storyline_id: str) -> Dict[str, Any] | None:
     """The storyline's own row (``intents.clusters_of_kind``'s, for the public view) when the
     published build formed it from episodes, so a reader takes its members and episodes from it
