@@ -255,11 +255,25 @@ bb575425815d.
 - **Rolled back:** after the run, run 9587 on pub0096 is still `running` with no end, it is the
   one running run, and no 0097 row is in `corpus.corpus_migrations`.
 
-**Not yet run:**
+**The clone run (2027-01-01, Public, the operator's go in Public's chat):** on `pub0096` after
+0096's re-gate and re-apply (29 applied), from public/b5-0097-gate d601ba1b5 with the outcome in
+place, as `migrator` (`PODCAST_DATABASE_MIGRATOR_URL`
+`postgresql+psycopg://migrator@127.0.0.1:33400/pub0096`, the password from libpq's pgpass by path).
+Each read after a step is `corpus.ingestion_runs` for run 9587, the newest pipeline run of its
+source (`source_run_status`'s rule: `created_at` desc, `run_id` desc), and the running pipeline runs.
 
-- the clone's undo from the receipts, and a second apply writing nothing;
-- `build_outcome.py`: it refuses until §8 has a GO verdict ("the record's last verdict is not GO",
-  2027-01-01), so `upgrade/outcomes/0097_job_ended_runs_closed.json` is not written yet.
+| Step | Command | Result | 9587 after | Newest of its source | Running runs | Applied |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| before | — | — | `running`, no end, no summary | 11172 | 1 | 29 |
+| apply | `upgrade run --database --to 2.8.47 --yes` | run 167: ok, 1 receipt, exit 0 | `stale`, 2026-12-10T06:53:18Z, summary NULL | 11172 | 0 | 30 |
+| undo | `upgrade undo --migration 0097_job_ended_runs_closed --yes` | run 168: ok, 1 receipt, exit 0 | `running`, no end, no summary | 11172 | 1 | 29 |
+| re-apply | as the apply | run 169: ok, 1 receipt, exit 0 | `stale`, 2026-12-10T06:53:18Z, summary NULL | 11172 | 0 | 30 |
+| apply again | as the apply | "Up to date — no pending migration on rows.", exit 0; newest `migration_runs` row still 169 | unchanged | 11172 | 0 | 30 |
+| undo | as the undo | run 170: ok, 1 receipt, exit 0 | `running`, no end, no summary | 11172 | 1 | 29 |
+
+The outcome hook accepted 0097's outcome at both applies. `pub0096` ends as it began: its 29 applied
+equal 0096's `applied_before` plus 0096 (`diff` empty), and `insight_mentions` reads as before
+0096's undo (397,165 rows, 325,838 with a confidence, md5 887cfde7f86431d5c9756b567bf8cacd).
 
 **Derived-surface census:**
 
@@ -302,14 +316,16 @@ INPUTS READ: read-only at public/b5-0097-gate c6f9d96a4 and public/b5-public c66
 
 Verdict: GO WITH CONDITIONS, outcome 90c0558f27395d06d9e742e12caa0e5dc597edd7ce3f1d2d44c55183d6272ca6.
 
-- **C1** the clone undo from the receipts and a second apply writing nothing: open.
+- **C1** the clone undo from the receipts and a second apply writing nothing: met (§7, the
+  clone run: undo runs 168 and 170, the apply again "Up to date", no new run).
 - **C2** 9587's after-state after a real apply on the clone (status `stale`, `finished_at`
-  2026-12-10T06:53:18Z, summary NULL, `source_run_status` still 11172): open.
+  2026-12-10T06:53:18Z, summary NULL, `source_run_status` still 11172): met (§7, after runs 167
+  and 169).
 - **C3** `make ci-fast` green on the landing tree: open. At f774b604e it exits 2 on one test,
   the landing check, which names 0096's stale outcome and this record's missing verdict.
 - **C4** §6's registry text: met by fcb44214e.
-- **C5** 0096's re-gate before 0097's outcome is used: open; 0096's re-gate on `pub0096` is
-  running (route A, operator's go in Public's chat, 2027-01-01).
+- **C5** 0096's re-gate before 0097's outcome is used: met. 0096 was re-gated and re-applied on
+  `pub0096` (outcome ff039544, d601ba1b5) before 0097's clone run.
 
 ## 9. Operator review
 
