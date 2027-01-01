@@ -71,18 +71,18 @@
     "words_removed": 6891
   },
   "apply_message": "134 item(s) cut, as listed in 0085_asr_loops_cut.json sha256 814ad2c30203c33801dc79272be1832519eb7036185537e367421885950866ee; left as the rule still flags them: none",
-  "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/rhx_clone_rebuild4?application_name=public-gate85",
+  "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/rhx_player_p46?application_name=database-gate85",
   "code": {
     "dirty": false,
-    "sha": "d016fbfbbbf3a2f1e4479f1f99be01c11cfc726d"
+    "sha": "b9b927bd060c6fe2a40212b0aaee5baa0d877793"
   },
-  "code_digest": "8046ce9ae95a52809460c6d06c0f269812274881c9a164eb7fec5eca35fe3e37",
+  "code_digest": "bb575425815d09beb664aa89302234806cd1d6e0dfb12d4ee58179fb717e8d48",
   "computed_class": "full",
   "episode_deltas": {},
   "gating_metrics": [],
   "gating_moves": {},
   "kind": "rows",
-  "measured_at": "2026-12-28T10:30:42Z",
+  "measured_at": "2027-01-01T09:47:30Z",
   "migration": "0085_asr_loops_cut",
   "plan": [
     {
@@ -317,7 +317,7 @@
         "podcast_word_timings": 1,
         "segments": 2
       },
-      "inputs_sha256": "dfffa95ad57b635a07293963c33e82ce0ae68388e4d9d72aab6674a21042e82a",
+      "inputs_sha256": "d5358a2df5098326f7412250db2f3df8ef40071a08c3ddb85d1a35e7306ce18d",
       "meta": "sha256:2527f90de7015621a3b70efbcf96dab8486301b9dfbeb1ed4e8332e15f08804a",
       "written_sha256": "f5e88b3c0f86e63615e2c656fc571a38ab97ba40bb6dee28f62c55e327d02b8e"
     },
@@ -1116,7 +1116,7 @@
         "podcast_word_timings": 1,
         "segments": 2
       },
-      "inputs_sha256": "94fe11a40e1382b07d8bdee83557b584cffe365f2b3c91eb253274dbe78af589",
+      "inputs_sha256": "ee79b50e2ab5f90619916ff9f7a997239af9a7800a65c416ae04b7f863420dbe",
       "meta": "sha256:8f263e09121fbcf8542104dac94eccbff9d1180ad9ceba423fb2fd54919866f2",
       "written_sha256": "d2d6b5ff7d8505bda51819d3a62d596ad1fec7cb5db610df5f4a1e1d92ae6b3a"
     },
@@ -1203,7 +1203,7 @@
         "podcast_word_timings": 1,
         "segments": 2
       },
-      "inputs_sha256": "690eea9e33970ac92ce9b36f0a7851a890097fd600749e3676d0e3835b6d8444",
+      "inputs_sha256": "35ed7aa6da98d956deae71ed3f671cf4ca8c09d241cc62b52158d1fa29382194",
       "meta": "sha256:9c79aa2fc2b46befc3f8fe540108d2618023a61ef42c2bd52ea392b6a3893a04",
       "written_sha256": "7dd62163b44da2ae4ca31bcbb889e8d66d262755c12fb30de0fc826ca3383996"
     },
@@ -1676,7 +1676,7 @@
         "search_chunks": 1,
         "segments": 8
       },
-      "inputs_sha256": "76eff5882ede6e2d492da4336977539ae2ee09f8d2a1d980694100b9e5fea60a",
+      "inputs_sha256": "da5e5b81011655f7b4848258b7c3610dac7bf91da8dc671fbe62881b6092369a",
       "meta": "sha256:db2923343611d234b3514b29f89693eb8d4c4e25d8d790c42c671c6deb5e6310",
       "written_sha256": "516954ed8d8aa596f936e1244e161f8b5e14ee96affb6da4493b486499980464"
     },
@@ -1889,7 +1889,7 @@
         "search_chunks": 1,
         "segments": 2
       },
-      "inputs_sha256": "369d65bdeaa1f0e06d5740f06bac08cd6e1df32131c9dcf4785856e0a83b8ac3",
+      "inputs_sha256": "1f081ac6951b81277a5588b3475b46d21379fdc1d1c0eb2680485bf144ba3aa4",
       "meta": "sha256:f390996c88dc6f8454cea738e5c1ebb9fe1dd6f3d8d9494d67ebeed9d3d0d578",
       "written_sha256": "97de2707efe1d54de205310e00a8b73950d996f9433aae155ac895f320c72b49"
     },
@@ -1963,7 +1963,7 @@
       "written_sha256": "6f4316d3d2b2a4486581325938a244f8c05aa3970ab1076355887db50658a705"
     }
   ],
-  "plan_sha256": "4795082007245c71b741a2f544861378d852665fc2dc661744dc0fddc6e6d4e7",
+  "plan_sha256": "bf1ad51fdb66fc909a55c396617467276a9c255bad3b8bd118d5e181907b79c4",
   "rows_changed": 16625,
   "rows_changed_by_table": {
     "content_items": 134,
