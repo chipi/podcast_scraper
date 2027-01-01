@@ -419,8 +419,10 @@ security-fast: security-bandit
 
 # ./eval-data is its own private repo cloned inside the checkout (gitignored; CI never has it),
 # with its own .venv: scanning it reported ~69k third-party findings on machines that have it.
+# m0097 is excluded for batch 5 only (operator, 2027-01-01): its B608 is fixed in batch 6
+# (batch6-plan.md), because any byte change to it changes the shared outcome digest.
 security-bandit:
-	$(PYTHON) -m bandit -r . --exclude ./.venv,./.venv-dev,./eval-data,./apps --skip B113,B108,B110,B310 --severity-level medium
+	$(PYTHON) -m bandit -r . --exclude ./.venv,./.venv-dev,./eval-data,./apps,./src/podcast_scraper/upgrade/migrations/m0097_job_ended_runs_closed.py --skip B113,B108,B110,B310 --severity-level medium
 
 # Dependency vulnerability audit (pip-audit).
 #
