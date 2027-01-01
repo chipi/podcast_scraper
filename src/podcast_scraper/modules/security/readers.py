@@ -1032,6 +1032,8 @@ _MATRIX_HEAD = ("Product", "CVE(s)", "Ransomware Group(s)", "Source(s)")
 #: A group's name as the matrix writes one, its mark and other names taken off. A name with
 #: another sign (a footnote, bold, "A & B") is not guessed at.
 _MATRIX_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._'!-]*")
+#: The ruled line under a table's head, with or without the bars at its ends.
+_MATRIX_RULE = re.compile(r"\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?|\|\s*:?-+:?\s*\|")
 #: What stands in the column of groups and is no group.
 _MATRIX_NO_GROUP = frozenset({"n/a", "na", "none", "unknown", "tbd", "tbc", "-", "?"})
 #: What the matrix says with a mark at a group's name (its front page).
@@ -1070,14 +1072,17 @@ def _matrix_group(written: str) -> tuple[str, list[str], str]:
         role, name = _MATRIX_MARKS["back"], name[:-1]
     elif name.endswith("+"):
         role, name = _MATRIX_MARKS["plus"], name[:-1]
+    # "N/A" is one word for "none", not two names with a stroke between them.
+    name = re.sub(r"(?i)(?<![A-Za-z0-9])n\s*/\s*a(?![A-Za-z0-9])", "", name).strip()
     # A name, and after it the other names in one pair of brackets; nothing else is a group.
-    shape = re.fullmatch(r"([^()]*)(?:\(([^()]*)\))?", name.strip())
-    if shape is None or name.strip().casefold() in _MATRIX_NO_GROUP:
+    shape = re.fullmatch(r"([^()]*)(?:\(([^()]*)\))?", name)
+    if shape is None:
         return "", [], role
-    names = [n.strip() for n in re.split(r"[/,]", f"{shape[1]},{shape[2] or ''}") if n.strip()]
-    if not names or any(n.isdigit() for n in names[1:]):
+    names = [n.strip() for n in re.split(r"[/,]", f"{shape[1]},{shape[2] or ''}")]
+    main, also = names[0], [n for n in names[1:] if n and n.casefold() not in _MATRIX_NO_GROUP]
+    if not main or main.casefold() in _MATRIX_NO_GROUP or any(n.isdigit() for n in also):
         return "", [], role
-    return names[0], names[1:], role
+    return main, also, role
 
 
 def read_matrix(raw: bytes) -> Release:
@@ -1110,24 +1115,26 @@ def read_matrix(raw: bytes) -> Release:
                         heading = _text(title[2])
                     headed = False
                     continue
-                if not line.startswith("|"):
-                    # A row written without its first bar, or outside any table: not guessed at.
-                    if "|" in line and _CVE.search(line.upper()):
-                        skipped["line with a number that is not a table's row"] += 1
+                if "|" not in line or _MATRIX_RULE.fullmatch(line):
                     continue
                 cells = [c.strip() for c in line.strip("|").split("|")]
-                if not "".join(cells).strip("-: "):
-                    continue
-                # A table says its columns in the row before its ruled line. An empty line or
-                # a note between two rows does not end it; another table's columns do.
+                # A table says its columns in the row above its ruled line, with or without
+                # the bars at its ends. An empty line or a note between two rows does not end
+                # it; another table's columns do, in whatever order and whether ruled or not.
+                # A row that holds a number is a row: a ruled line under it is a stray one.
                 after = lines[at + 1] if at + 1 < len(lines) else ""
-                if after.startswith("|") and not after.strip("|-: "):
+                numbered = bool(_CVE.search(re.sub("[\u2010-\u2015]", "-", line).upper()))
+                if (_MATRIX_RULE.fullmatch(after) and not numbered) or (
+                    not numbered and set(cells) & set(_MATRIX_HEAD)
+                ):
                     if tuple(cells) != _MATRIX_HEAD:
                         raise UnreadableDataset(f"{path}: a table with other columns: {cells}")
                     headed = True
                     continue
                 if not headed:
-                    skipped["row of a table that does not say its columns"] += 1
+                    # A row under no columns, or a line of text with a bar in it.
+                    if numbered:
+                        skipped["row of a table that does not say its columns"] += 1
                     continue
                 with rows_read.one():
                     if len(cells) != len(_MATRIX_HEAD):
@@ -1146,6 +1153,10 @@ def read_matrix(raw: bytes) -> Release:
                     written = [n for n in re.split(r",(?![^()]*\))", names) if n.strip()]
                     if not cves or not written:
                         skipped["row with no number or no group"] += 1
+                        continue
+                    if names.count("(") != names.count(")"):
+                        # Which names belong together cannot be told: none is stated.
+                        skipped["row whose groups are in brackets that do not close"] += 1
                         continue
                     if re.sub(r"[&,\s]|\bAND\b", "", _CVE.sub("", numbers)):
                         # What is read is stated; that something more stood there is said.

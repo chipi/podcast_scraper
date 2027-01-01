@@ -382,6 +382,20 @@ describe('AttacksView', () => {
     asked.mockReset()
   })
 
+  it('says so when the rule\'s lines could not be read, and still opens the graph', async () => {
+    one.mockResolvedValue(detail('a'))
+    const view = await open()
+    const store = useKnowledgeStore()
+    vi.spyOn(store, 'hydrate').mockResolvedValue()
+    vi.spyOn(store, 'follow').mockResolvedValue(true)
+    const asked = vi.mocked(fetchKnowledgeThing).mockRejectedValue(new Error('deadline'))
+    await view.get('[data-testid="attack-connections"]').trigger('click')
+    await flushPromises()
+    expect(view.emitted('go-graph')).toEqual([['a']])
+    expect(view.text()).toContain('Those potentially affected could not be drawn: deadline.')
+    asked.mockReset()
+  })
+
   it('says which of my assets an event concerns, which it does not reach, and what is not watched', async () => {
     inventory.mockResolvedValue(
       held({ findings: [mine(1, 'a', { only_with: ['Debian Linux'], status: { status: 'fixed', justification: '', by: 'ann', at: 'now' } })] }),

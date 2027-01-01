@@ -252,14 +252,72 @@ def test_an_empty_line_or_a_note_between_two_rows_does_not_end_the_table() -> No
     assert got.skipped == {}
 
 
-def test_a_row_that_is_not_written_as_a_tables_row_is_counted() -> None:
+def test_a_row_without_its_first_bar_is_a_row_and_one_under_no_columns_is_counted() -> None:
     rows = _table("| Reach | CVE-2024-0001 | Bears | |", "Gate | CVE-2024-0002 | Wolves | x")
-    orphan = "## Notes\n\n| Loose | CVE-2024-0003 | Lynx | |\n"
+    orphan = "## Notes\n\nSee also | the list.\n| Loose | CVE-2024-0003 | Lynx | |\n"
     got = sk.read_matrix(_matrix(rows, orphan))
-    assert [r.key for r in got.relationships] == ["bears|exploits|CVE-2024-0001"]
+    assert [r.key for r in got.relationships] == [
+        "bears|exploits|CVE-2024-0001",
+        "wolves|exploits|CVE-2024-0002",
+    ]
+    assert got.skipped == {"row of a table that does not say its columns": 1}
+
+
+def test_a_ruled_line_between_two_rows_is_a_stray_one() -> None:
+    rows = _table(
+        "| Reach | CVE-2024-0001 | Bears | |",
+        "|---|---|---|---|",
+        "| Gate | CVE-2024-0002 | Bears | |",
+    )
+    got = sk.read_matrix(_matrix(rows))
+    assert sorted(r.to_key for r in got.relationships) == ["CVE-2024-0001", "CVE-2024-0002"]
+    assert got.skipped == {}
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        # Its ruled line has no bars at its ends, as GitHub also takes it.
+        "| Ransomware Group(s) | CVE(s) | Product | Source(s) |\n---|---|---|---\n",
+        ":--- | ---: | --- | ---\n".join(
+            ["Ransomware Group(s) | CVE(s) | Product | Source(s)\n", ""]
+        ),
+        # It has no ruled line at all: its columns are known by their names.
+        "| Ransomware Group(s) | CVE(s) | Product | Source(s) |\n",
+    ],
+)
+def test_other_columns_are_refused_however_the_table_is_ruled(second: str) -> None:
+    """Read by position, "Bears" would be the product and "Wolves" the group: a wrong fact."""
+    text = _table("| Reach | CVE-2024-0001 | Bears | |") + "\n" + second
+    text += "| Bears | CVE-2024-0002 | Wolves | |\n"
+    with pytest.raises(UnreadableDataset, match="a table with other columns"):
+        sk.read_matrix(_matrix(text))
+
+
+def test_the_same_columns_without_bars_are_read() -> None:
+    text = "### `Acme`\nProduct | CVE(s) | Ransomware Group(s) | Source(s)\n--- | --- | --- | ---\n"
+    text += "Reach | CVE-2024-0001 | Bears | [a.test](https://a.test/one)\n"
+    got = sk.read_matrix(_matrix(text))
+    (said,) = got.relationships
+    assert said.key == "bears|exploits|CVE-2024-0001" and said.props["products"] == ["Reach"]
+
+
+def test_none_is_no_group_wherever_it_stands_and_open_brackets_state_nothing() -> None:
+    rows = _table(
+        "| Reach | CVE-2024-0001 | Fog (N/A), Hive / N/A, n / a, Lynx (unknown) | |",
+        "| Gate | CVE-2024-0002 | Ghost (Cring, Phobos | |",
+    )
+    got = sk.read_matrix(_matrix(rows))
+    groups = {e.key: e.props for e in got.entities if e.entity_type == "security.group"}
+    assert groups == {"fog": {}, "hive": {}, "lynx": {}}
+    assert sorted(r.key for r in got.relationships) == [
+        "fog|exploits|CVE-2024-0001",
+        "hive|exploits|CVE-2024-0001",
+        "lynx|exploits|CVE-2024-0001",
+    ]
     assert got.skipped == {
-        "line with a number that is not a table's row": 1,
-        "row of a table that does not say its columns": 1,
+        "group whose name is empty or has other signs": 1,
+        "row whose groups are in brackets that do not close": 1,
     }
 
 

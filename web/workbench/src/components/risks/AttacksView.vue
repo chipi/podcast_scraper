@@ -253,7 +253,11 @@ const MOST_DERIVED = 6
  * layer works the rule out; this page only asks for it, and then opens each of those it leads to.
  */
 async function drawDerived(of: Attack): Promise<void> {
-  if (!(await knowledge.open(of.id, { add: true, derived: MOST_DERIVED }))) return
+  if (!(await knowledge.open(of.id, { add: true, derived: MOST_DERIVED }))) {
+    // The graph opens with what is stated; that the rule's lines are missing is said here.
+    error.value = `Those potentially affected could not be drawn: ${knowledge.error ?? 'the graph did not answer'}.`
+    return
+  }
   const found = [...knowledge.edges.values()].filter((e) => e.derived && e.from === of.id)
   for (const e of found) await knowledge.open(e.to, { add: true })
   knowledge.focusId = of.id
