@@ -5,8 +5,17 @@ the nightly chain's 2,560 MiB derive link on a component of 10,607 topics. Insid
 old path held the float32 similarity matrix, ``1 - sim`` and its clip (two more n x n), the
 condensed copy, scipy's float64 conversion and ``linkage``'s own copy of it: 2,486 MiB of growth
 at 12,000 (measured). A large component now fills one float64 condensed array from row blocks and
-runs average linkage in place on it. Both steps compute exactly what the old path computed: the
-tests compare the distances, the linkage tree and the labels with the old path bit for bit.
+runs average linkage in place on it.
+
+What holds on every BLAS kernel is checked exactly: the in-place linkage is scipy's tree bit for
+bit on the same distances, and the labels of the fixtures without ties are the old path's. The
+distances are not: a row block's product and the whole ``v @ v.T`` round in the last float32 bits
+differently on some kernels (OPENBLAS_CORETYPE=Haswell or Zen: up to 5.36e-07 apart, 2027-01-01;
+CI's runner gets one of them), so they are bounded by float32 rounding. Where distances tie
+exactly, that rounding picks the merge, so the tie fixtures' labels are bounded, not equal: on
+those kernels up to 42 of 1,200 members moved, 66 with 7-row blocks. The old path itself moves up
+to 70 of them between kernels. Measured on 15 forced kernel names (6 distinct kernels), OpenBLAS
+0.3.34.
 """
 
 from __future__ import annotations
@@ -57,12 +66,38 @@ FIXTURES = [
 ]
 
 
+#: Eight float32 epsilons: 9.5e-07 against the 5.36e-07 measured on the kernels that differ. A
+#: wrong row or column moves a distance by far more (the fixtures' distances are spread over 0-2).
+_ROUNDING = 8 * float(np.finfo(np.float32).eps)
+#: At most one member in 10 of a tie fixture moves: 42 of 1,200 did on Haswell and Zen, 66 with
+#: 7-row blocks, and the old path alone moves 70 of them between kernels.
+_TIE_MOVES = 10
+
+
+def _has_ties(name: str) -> bool:
+    return name.startswith("ties-")
+
+
+def _moved(a: Any, b: Any) -> int:
+    """Members of ``a``'s clusters outside the ``b`` cluster most of them share: 0 for one
+    partition, whatever the numbering."""
+    moved = 0
+    for label in np.unique(a):
+        _, counts = np.unique(b[a == label], return_counts=True)
+        moved += int((a == label).sum() - counts.max())
+    return moved
+
+
 @pytest.mark.parametrize("name,make", FIXTURES, ids=[f[0] for f in FIXTURES])
-def test_the_condensed_distances_are_the_old_paths_bit_for_bit(name: str, make: Any) -> None:
+@pytest.mark.parametrize("block_rows", [cm.CLUSTER_BLOCK_ROWS, 7])
+def test_the_condensed_distances_are_the_old_paths_within_float32_rounding(
+    name: str, make: Any, block_rows: int
+) -> None:
     v = make()
-    new, finite = cm._condensed_distances(v)
-    assert finite and new.dtype == np.float64
-    assert np.array_equal(new, _old_condensed(v))
+    new, finite = cm._condensed_distances(v, block_rows=block_rows)
+    old = _old_condensed(v)
+    assert finite and new.dtype == np.float64 and new.shape == old.shape
+    assert float(np.max(np.abs(new - old))) <= _ROUNDING
 
 
 @pytest.mark.parametrize("name,make", FIXTURES, ids=[f[0] for f in FIXTURES])
@@ -84,11 +119,13 @@ def test_the_labels_are_the_old_paths(
     old = cm.cluster_labels_by_threshold(v, threshold)
     monkeypatch.setattr(cm, "IN_PLACE_FROM", 2)
     new = cm.cluster_labels_by_threshold(v, threshold)
-    assert np.array_equal(new, old)
-    assert np.array_equal(
-        cm.cluster_labels_by_threshold(v, threshold),
-        cm.cluster_labels_by_threshold(v, threshold, block_rows=7),
-    )
+    small_blocks = cm.cluster_labels_by_threshold(v, threshold, block_rows=7)
+    if _has_ties(name):
+        assert _moved(old, new) <= len(v) // _TIE_MOVES
+        assert _moved(old, small_blocks) <= len(v) // _TIE_MOVES
+    else:
+        assert np.array_equal(new, old)
+        assert np.array_equal(small_blocks, old)
 
 
 def test_a_large_component_never_calls_scipys_linkage(monkeypatch: pytest.MonkeyPatch) -> None:
