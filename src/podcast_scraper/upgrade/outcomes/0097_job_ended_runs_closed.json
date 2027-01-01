@@ -1,0 +1,62 @@
+{
+ "applied_before": [
+  "0055_seed_embeddings_from_lance",
+  "0063_podcasting_tags",
+  "0066_topic_ids_one_per_label",
+  "0068_summaries_from_stored_replies",
+  "0070_entity_type_counts",
+  "0071_source_publishers",
+  "0072_published_names_completed",
+  "0073_voice_records_agree",
+  "0074_quotes_inside_one_turn",
+  "0075_insight_voice_flags",
+  "0076_turns_from_rows",
+  "0077_summaries_from_unparsed_replies",
+  "0078_news_items_source_title",
+  "0079_operations_rows_from_files",
+  "0080_host_names_guarded",
+  "0081_bridge_ids_on_their_rows",
+  "0082_adfree_cut_on_rows",
+  "0083_segment_speakers_by_stored_label",
+  "0084_cleaned_documents_deleted",
+  "0085_asr_loops_cut",
+  "0087_unquoted_insights_not_surfaceable",
+  "0088_unnamed_voice_reasons_current",
+  "0089_insight_support_nli_score",
+  "0091_short_form_voices_listed",
+  "0092_quote_speakers_attributed_again",
+  "0093_misattributed_quotes_listed",
+  "0094_shared_name_voices_unnamed",
+  "0095_grounding_confidence_from_support",
+  "0096_about_edges_ranked"
+ ],
+ "code_digest": "bb575425815d09beb664aa89302234806cd1d6e0dfb12d4ee58179fb717e8d48",
+ "code_dirty": false,
+ "code_sha": "b9b927bd060c6fe2a40212b0aaee5baa0d877793",
+ "computed_class": "full",
+ "conditions": [
+  "- **C1** the clone undo from the receipts and a second apply writing nothing: open.",
+  "- **C2** 9587's after-state after a real apply on the clone (status `stale`, `finished_at`",
+  "- **C3** `make ci-fast` green on the landing tree: open. At f774b604e it exits 2 on one test,",
+  "- **C4** \u00a76's registry text: met by fcb44214e.",
+  "- **C5** 0096's re-gate before 0097's outcome is used: open; 0096's re-gate on `pub0096` is"
+ ],
+ "episode_deltas": {},
+ "migration": "0097_job_ended_runs_closed",
+ "plan": [
+  {
+   "counts": {
+    "ingestion_runs": 1
+   },
+   "inputs_sha256": "8c87251e42a2d2c1b442f39053f2309516bf2b0f900d424a0fb38d1a4c6e77c5",
+   "meta": "sha256:a860d782f3db816a3d1f51ab6f8fc9d158bdc49157531b31fc8b1154c8c8b88e",
+   "written_sha256": "a860d782f3db816a3d1f51ab6f8fc9d158bdc49157531b31fc8b1154c8c8b88e"
+  }
+ ],
+ "plan_sha256": "c78e17f049567cf244028b60b6006cd627287cccec5ebefb8ed52cf278986471",
+ "scoreboard_after": {},
+ "scoreboard_before": {},
+ "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+ "verdict": "GO WITH CONDITIONS",
+ "verdicts_sha256": null
+}

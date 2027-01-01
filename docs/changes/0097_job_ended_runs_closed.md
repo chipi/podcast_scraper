@@ -279,9 +279,37 @@ predicted, with verify ok and nothing else written. It holds until the gate repo
 
 ## 8. Verdict
 
-_The step-8 review waits on the gate report from Database's row-29 re-gate. It is launched then, as
-a fresh agent with the record, the gate report and the ci-fast log as file paths, and its block and
-the record's `Verdict:` line go here._
+Dated: 2027-01-01T11:04:03Z
+
+**The builder's verdict (Public)** stands as §7 gives it, GO: the gate on `pub0096` closed the
+1 run §4 predicted (`rows_changed_by_table` `{"ingestion_runs": 1}`), verify ok, nothing else
+written. The clone undo, the second apply and 9587's after-state after a real apply are not read;
+they are C1 and C2 below.
+
+Eval ran the review below, read-only, at public/b5-0097-gate c6f9d96a4 and public/b5-public
+c66a28c3e, and ran no migration, gate or test. Eval sent it to Database, and then to Public at
+Database's ask, on 2027-01-01. It is copied as sent. Eval stated no review budget.
+
+```text
+STEP 8 REVIEW, 0097_job_ended_runs_closed
+INPUTS READ: read-only at public/b5-0097-gate c6f9d96a4 and public/b5-public c66a28c3e. I ran no migration, gate or test. I computed each migration's code digest at the tip with outcome_hook.migration_digest, in a detached checkout of c66a28c3e. Not read: the test bodies, the plan arrays beyond their heads, eval-data, pub0096 itself, any ci-fast log (the record names none), prod.
+
+0097_job_ended_runs_closed. VERDICT: GO WITH CONDITIONS.
+- The gate (c6f9d96a4 .gate.json) equals §4: rows_changed 1, rows_changed_by_table {"ingestion_runs": 1}, runs_closable 1, runs_closed 1, runs_of_several_jobs 0, gating_moves {}, verify ok, dirty false at b9b927bd0. applied_before is 29: 0096's outcome's 28 plus 0096, so it matches prod's set after 0096. The code digest bb575425… equals migration_digest(0097) at c66a28c3e. Outcome files are outside the digest (0085's outcome changed between b9b927bd0 and c66a28c3e, and 0097's digest did not).
+- Conditions: C1 the clone undo from the receipts and a second apply writing nothing (§7 "Not yet run"). C2 the step-5 spot check on 9587's after-state, read after a real apply on the clone (status stale, finished_at 2026-12-10T06:53:18Z and not now(), summary NULL, source_run_status still 11172). The rolled-back gate can't show it; today only the tests and the dry run do. C3 make ci-fast green on the landing tree. C4 §6 says the registry entry is "written and held", but at c66a28c3e registry.py:65/198 and CORPUS_UPGRADE.md:367 list 0097. The record is stale; correct it. C5 ordering: 0097's outcome assumes 0096 applied, so 0096's re-gate (the 0096 review: its outcome's code_digest 8046ce9a… is not the tip's bb575425…) comes first. It doesn't change 0097's applied set or digest.
+- Nothing I read would change 0097's numbers.
+```
+
+Verdict: GO WITH CONDITIONS, outcome 90c0558f27395d06d9e742e12caa0e5dc597edd7ce3f1d2d44c55183d6272ca6.
+
+- **C1** the clone undo from the receipts and a second apply writing nothing: open.
+- **C2** 9587's after-state after a real apply on the clone (status `stale`, `finished_at`
+  2026-12-10T06:53:18Z, summary NULL, `source_run_status` still 11172): open.
+- **C3** `make ci-fast` green on the landing tree: open. At f774b604e it exits 2 on one test,
+  the landing check, which names 0096's stale outcome and this record's missing verdict.
+- **C4** §6's registry text: met by fcb44214e.
+- **C5** 0096's re-gate before 0097's outcome is used: open; 0096's re-gate on `pub0096` is
+  running (route A, operator's go in Public's chat, 2027-01-01).
 
 ## 9. Operator review
 
