@@ -404,7 +404,7 @@ def test_a_command_that_writes_fills_the_ontology_before_it_reads_the_sources(
 
     monkeypatch.setattr(knowledge_cli, "known", unfit)
     assert run_knowledge_cli(parse_knowledge_argv(["list"]), log) == 1
-    assert "does not fit the ontology" in capsys.readouterr().err
+    assert "the list of sources is not usable" in capsys.readouterr().err
     assert run_knowledge_cli(parse_knowledge_argv(["ontology", "fill"]), log) == 0
     assert run_knowledge_cli(parse_knowledge_argv(["ontology", "show"]), log) == 0
     assert run_knowledge_cli(parse_knowledge_argv(["describe", "security"]), log) == 0

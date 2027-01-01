@@ -146,6 +146,9 @@ class DatasetSpec:
     authority: str = ""
     #: The relationship types it may assert; None: every one its reader's mapping can state.
     asserts: Optional[frozenset[str]] = None
+    #: Why it cannot be fetched in this process, such as a key whose variable is not set. The
+    #: other sources are not held up by it: it is refused when it is fetched.
+    missing: str = ""
     #: What whoever runs the platform should know of its terms, as somebody read them; empty when
     #: there is nothing to note. It holds nothing back: how the data is used is theirs to decide.
     terms_note: str = ""

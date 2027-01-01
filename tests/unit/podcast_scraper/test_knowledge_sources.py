@@ -76,15 +76,19 @@ def test_a_key_is_read_from_the_environment_and_told_to_nobody(
     _reader, spec = kr.known()["ours"]
     assert spec.headers == {"Authorization": "Bearer s3cret"}
     assert "s3cret" not in repr(spec) and "Authorization" not in json.dumps(ks.describe())
+    # A key that is not set holds up that one source, when it is fetched, and no other.
     monkeypatch.delenv("OUR_TOKEN")
-    with pytest.raises(ks.SourceError, match="ours.*OUR_TOKEN"):
-        kr.known()
+    found = kr.known()
+    reader, spec = found["ours"]
+    assert len(found) > 20 and spec.headers == {} and "OUR_TOKEN" in spec.missing
+    with pytest.raises(UnreadableDataset, match="ours.*OUR_TOKEN, which is not set"):
+        kr.fetched(reader, spec, lambda *_a: b"{}")
 
 
 @pytest.mark.parametrize(
     "text, why",
     [
-        (MINE.replace("${OUR_TOKEN}", "abc"), "a key stands in the file"),
+        (MINE.replace("${OUR_TOKEN}", "abc"), "a key is named as"),
         (MINE.replace("reader: stix", "reader: magic"), "no reader 'magic'"),
         (MINE.replace("reader: stix", "reader: stix\n    keep_days: 9"), "keeps: true"),
         (MINE.replace("https://", "file:///"), "url"),

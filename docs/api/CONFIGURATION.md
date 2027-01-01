@@ -111,7 +111,7 @@ Read by `podcast_scraper knowledge` and by the `knowledge` data job. The guide i
 
 | Variable | Value | Effect |
 | --- | --- | --- |
-| `PODCAST_KNOWLEDGE_SOURCES` | Path to a YAML file | Your own list of sources, beside the shipped defaults or in place of them (`defaults: false`). The file is validated when it is read; a source that names an unknown reader or relationship type is refused |
+| `PODCAST_KNOWLEDGE_SOURCES` | Path to a YAML file | Your own list of sources, beside the shipped defaults or in place of them (`defaults: false`). Every fill writes it into the database (`knowledge sources fill`, and before each command that writes), which is what the platform reads. A process that does not have the variable set leaves the file's sources as they are. The file is validated when it is read; a source that names an unknown reader or relationship type is refused |
 | `PODCAST_KNOWLEDGE_SHOW` | Free text: on whose word, and when | Every source that a refresh loads is shown at once, with this text as the recorded basis. Unset: a source is shown only where its entry in the list says so, or after `knowledge show` |
 
 #### Download resilience environment variables (`PODCAST_SCRAPER_*`, optional)

@@ -2533,6 +2533,89 @@ entity_same = Table(
     Index("entity_same_shown_idx", "shown"),
 )
 
+# The list of sources the platform keeps: where each dataset is fetched from, which reader reads
+# it, on what ground it may assert, what its publisher allows. What the platform reads; filled from
+# the shipped list and a deployment's own file, and changed by a person. A key is never here: a
+# header names it as ``${VARIABLE}``.
+knowledge_sources = Table(
+    "knowledge_sources",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    # The order they are read in: one whose relationships lead to another's entities is after it.
+    Column("position", Integer, nullable=False),
+    Column("came_from", Text, nullable=False),
+    # A person changed it: a fill leaves it as it is.
+    Column("own", Boolean, nullable=False, server_default=text("false")),
+    Column("enabled", Boolean, nullable=False, server_default=text("true")),
+    Column("enabled_by", Text, nullable=False, server_default=text("'seed'")),
+    Column("reader", Text, nullable=False),
+    Column("url", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("credit", Text, nullable=False),
+    Column("licence", Text, nullable=False),
+    Column("licence_url", Text, nullable=False, server_default=text("''")),
+    Column("landing_url", Text, nullable=False, server_default=text("''")),
+    Column("provider", Text, nullable=False),
+    Column("dataset_id", Text, nullable=False, server_default=text("''")),
+    # ``dataset_id``, or the name where it is empty: the dataset the source stands for.
+    Column("dataset", Text, nullable=False),
+    Column("authority", Text, nullable=False, server_default=text("''")),
+    Column("asserts", JSONB(none_as_null=True), nullable=True),
+    Column("covers", Text, nullable=False, server_default=text("''")),
+    Column("lacks", Text, nullable=False, server_default=text("''")),
+    Column("about", Text, nullable=False, server_default=text("''")),
+    Column("refresh", Boolean, nullable=False, server_default=text("true")),
+    Column("keeps", Boolean, nullable=False, server_default=text("false")),
+    Column("keep_days", Integer, nullable=True),
+    Column("matters_days", Integer, nullable=True),
+    Column("show", Boolean, nullable=False, server_default=text("false")),
+    Column("headers", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("terms", JSONB(none_as_null=True), nullable=True),
+    # Of the seed's entry it was filled from, so that a changed entry is told from an unchanged one.
+    Column("seed_sha", Text, nullable=False, server_default=text("''")),
+    Column("changed_by", Text, nullable=False),
+    Column("changed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # Two enabled sources never stand for one dataset. A disabled one holds no claim to its own.
+    Index(
+        "knowledge_sources_dataset_key",
+        "provider",
+        "dataset",
+        unique=True,
+        postgresql_where=text("enabled"),
+    ),
+    CheckConstraint(
+        "came_from IN ('shipped', 'file', 'person')", name="knowledge_sources_came_from_check"
+    ),
+    CheckConstraint(
+        "enabled_by IN ('seed', 'file', 'person')", name="knowledge_sources_enabled_by_check"
+    ),
+    CheckConstraint(
+        "authority IN ('', 'curator', 'self_report', 'own_records', 'attestation')",
+        name="knowledge_sources_authority_check",
+    ),
+    CheckConstraint("keep_days IS NULL OR keeps", name="knowledge_sources_keep_check"),
+    CheckConstraint("changed_by <> ''", name="knowledge_sources_by_check"),
+)
+
+# Every change to the list: who added, changed, enabled, disabled or removed a source, and when.
+knowledge_source_changes = Table(
+    "knowledge_source_changes",
+    corpus_metadata,
+    _surrogate("change_id"),
+    Column("name", Text, nullable=False),
+    Column("what", Text, nullable=False),
+    Column("before", JSONB(none_as_null=True), nullable=True),
+    Column("after", JSONB(none_as_null=True), nullable=True),
+    Column("changed_by", Text, nullable=False),
+    Column("changed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint(
+        "what IN ('added', 'changed', 'enabled', 'disabled', 'removed')",
+        name="knowledge_source_changes_what_check",
+    ),
+    CheckConstraint("changed_by <> ''", name="knowledge_source_changes_by_check"),
+    Index("knowledge_source_changes_name_idx", "name"),
+)
+
 # The ontology: modules of types, as data. What the platform reads; seeded from the files of
 # ``podcast_scraper.ontology`` and loaded by a person for a module of their own.
 ontology_modules = Table(

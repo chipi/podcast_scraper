@@ -16,6 +16,8 @@ depends_on = None
 _NAME = "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
 _SHOW = "'yes', 'conditional', 'no', 'to_verify'"
 _TABLES = (
+    "knowledge_source_changes",
+    "knowledge_sources",
     "ontology_questions",
     "ontology_relationship_types",
     "ontology_entity_types",
@@ -432,6 +434,104 @@ def _same(schema: str) -> None:
         postgresql_where=sa.text("withdrawn_at IS NULL"),
     )
     _ontology(schema)
+    _sources(schema)
+
+
+def _sources(schema: str) -> None:
+    """The list of sources the platform keeps, and the log of every change to it. Filled by a
+    load, not here: the list is the installation's."""
+
+    def words(name: str, default: bool = False) -> sa.Column:
+        if default:
+            return sa.Column(name, sa.Text(), nullable=False, server_default=sa.text("''"))
+        return sa.Column(name, sa.Text(), nullable=False)
+
+    def flag(name: str, default: str) -> sa.Column:
+        return sa.Column(name, sa.Boolean(), nullable=False, server_default=sa.text(default))
+
+    def changed() -> list:
+        return [
+            words("changed_by"),
+            sa.Column(
+                "changed_at",
+                sa.DateTime(timezone=True),
+                nullable=False,
+                server_default=sa.func.now(),
+            ),
+        ]
+
+    op.create_table(
+        "knowledge_sources",
+        sa.Column("name", sa.Text(), primary_key=True),
+        sa.Column("position", sa.Integer(), nullable=False),
+        words("came_from"),
+        flag("own", "false"),
+        flag("enabled", "true"),
+        sa.Column("enabled_by", sa.Text(), nullable=False, server_default=sa.text("'seed'")),
+        words("reader"),
+        words("url"),
+        words("title"),
+        words("credit"),
+        words("licence"),
+        words("licence_url", True),
+        words("landing_url", True),
+        words("provider"),
+        words("dataset_id", True),
+        words("dataset"),
+        words("authority", True),
+        sa.Column("asserts", JSONB(), nullable=True),
+        words("covers", True),
+        words("lacks", True),
+        words("about", True),
+        flag("refresh", "true"),
+        flag("keeps", "false"),
+        sa.Column("keep_days", sa.Integer(), nullable=True),
+        sa.Column("matters_days", sa.Integer(), nullable=True),
+        flag("show", "false"),
+        sa.Column("headers", JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
+        sa.Column("terms", JSONB(), nullable=True),
+        words("seed_sha", True),
+        *changed(),
+        sa.CheckConstraint(
+            "came_from IN ('shipped', 'file', 'person')", name="knowledge_sources_came_from_check"
+        ),
+        sa.CheckConstraint(
+            "enabled_by IN ('seed', 'file', 'person')", name="knowledge_sources_enabled_by_check"
+        ),
+        sa.CheckConstraint(
+            "authority IN ('', 'curator', 'self_report', 'own_records', 'attestation')",
+            name="knowledge_sources_authority_check",
+        ),
+        sa.CheckConstraint("keep_days IS NULL OR keeps", name="knowledge_sources_keep_check"),
+        sa.CheckConstraint("changed_by <> ''", name="knowledge_sources_by_check"),
+        schema=schema,
+    )
+    op.create_index(
+        "knowledge_sources_dataset_key",
+        "knowledge_sources",
+        ["provider", "dataset"],
+        unique=True,
+        schema=schema,
+        postgresql_where=sa.text("enabled"),
+    )
+    op.create_table(
+        "knowledge_source_changes",
+        sa.Column("change_id", sa.BigInteger(), sa.Identity(), primary_key=True),
+        words("name"),
+        words("what"),
+        sa.Column("before", JSONB(), nullable=True),
+        sa.Column("after", JSONB(), nullable=True),
+        *changed(),
+        sa.CheckConstraint(
+            "what IN ('added', 'changed', 'enabled', 'disabled', 'removed')",
+            name="knowledge_source_changes_what_check",
+        ),
+        sa.CheckConstraint("changed_by <> ''", name="knowledge_source_changes_by_check"),
+        schema=schema,
+    )
+    op.create_index(
+        "knowledge_source_changes_name_idx", "knowledge_source_changes", ["name"], schema=schema
+    )
 
 
 def _ontology(schema: str) -> None:
@@ -622,6 +722,31 @@ def downgrade() -> None:
             raise RuntimeError(
                 f"corpus_0048 downgrade refused: ontology_modules holds {own} module(s) "
                 "that a person loaded"
+            )
+    if "knowledge_sources" in present:
+        # The shipped list comes back with a fill. What a person wrote or changed is only here.
+        listed = sa.table(
+            "knowledge_sources",
+            sa.column("own"),
+            sa.column("came_from"),
+            sa.column("enabled_by"),
+            schema=schema,
+        )
+        own = bind.execute(
+            sa.select(sa.func.count())
+            .select_from(listed)
+            .where(
+                sa.or_(
+                    listed.c.own,
+                    listed.c.came_from == "person",
+                    listed.c.enabled_by == "person",
+                )
+            )
+        ).scalar_one()
+        if own:
+            raise RuntimeError(
+                f"corpus_0048 downgrade refused: knowledge_sources holds {own} source(s) "
+                "that a person wrote, changed, enabled or disabled"
             )
     columns = inspector.get_columns("entities", schema=schema)
     if any(column["name"] == "entity_type" for column in columns):

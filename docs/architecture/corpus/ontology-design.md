@@ -539,6 +539,15 @@ everything it calls reads that one. A database that is there and cannot be read 
 ontology for the shipped one: what was read last is kept, and the fault is logged. A process with no database,
 such as a unit test or a docs build, reads the shipped modules.
 
+### The list of sources
+
+The list of sources is data in the same way (`knowledge_sources`): where each dataset is fetched from, which
+reader reads it, its ground of authority, the relationship types it may assert, what it covers and lacks, and what
+its publisher allows. An installation is filled from the shipped list and from a file of its own; a person adds,
+changes, enables and disables sources by command, and a fill leaves a person's word as it is. Every change is
+logged with who made it. A key is never stored: a header names the variable that holds it. The
+[guide to the sources](../../guides/PUBLIC_KNOWLEDGE_SOURCES.md) has the commands.
+
 ## Documenting the ontology
 
 Generated from the registry, the one definition that code, prompts, database and documents read: a page for the
@@ -575,7 +584,7 @@ step that rests on an identity join or a disputed assertion says so.
 | core entity types; Condition; individuals and kinds | built as data, in the module `core`: a vulnerability and a shortage are conditions, malware and tools are offerings, a sub-technique is a kind of its technique. Roles are not derived yet, and an export rule is still read as affecting goods and countries separately |
 | claims and assertions with releases and supersession | built for datasets. No polarity, rank or reason for ending; an undo deletes rows |
 | assertions from documents, in the same store | not built. The separate table of statements a model found in talk, and its page, were removed |
-| declared mapping version, authority, scope and subject | built for datasets: a source states its ground of authority and the relationship types it may assert, what it covers and leaves out, and each release records the mapping's and the ontology's version. A relationship that a reader works out says so. The subject of a document is not built |
+| declared mapping version, authority, scope and subject | built for datasets, and the list of sources is data in the database: a source states its ground of authority and the relationship types it may assert, what it covers and leaves out, and each release records the mapping's and the ontology's version. A relationship that a reader works out says so. The subject of a document is not built |
 | one entity across sources | built for catalogues: the rules' outcome and people's decisions are stored, and search, the graph and the rule over events read a joined set as one entity. A text's entity is offered a catalogue's by name, as a suggestion |
 | a mention that refers to a catalogue's entity | not stored: a check refuses an item's row that points at one. An event's page lists the served items whose text names an entity of the page, by the exact name and a fitting type, and says that it is by the name alone |
 | the exposure rule with levels, time and limits | one step of dependence over stored relationships, at the levels dependent, provider and kind. Each answer carries its path, and every step the datasets and releases that state it; joined entities are read as one. Who is behind an event, what counters its methods, who provides what it affects and where it is documented are plain queries with their sources. An event can be read as its catalogues stood on a past day, by the releases of that day; which records are one entity is stored only as it is now, and is read so for any day, through the record that existed then. The graph shows the catalogues as they are now only. No validity period on a relationship, no versions, no denial, no chains |

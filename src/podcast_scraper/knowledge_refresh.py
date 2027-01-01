@@ -94,6 +94,9 @@ def fetched(reader: Reader, spec: DatasetSpec, fetching: Fetch = fetch) -> bytes
     also ask another publisher, who is not to see the key, and a key is not sent in the clear to
     a source that is listed as encrypted."""
 
+    if spec.missing:
+        raise UnreadableDataset(spec.missing)
+
     def ask(url: str, headers: Optional[Mapping[str, str]] = None) -> bytes:
         own = spec.headers if _origin(url) == _origin(spec.url) else {}
         carried = {**own, **(headers or {})}
@@ -233,7 +236,7 @@ def refresh(
 ) -> RefreshReport:
     """Fetch and load every source that is kept up to date, each in its own transaction, so that
     one that fails leaves the others loaded. No connection is held while a file is fetched."""
-    from podcast_scraper import ontology
+    from podcast_scraper import knowledge_sources, ontology
     from podcast_scraper.db import knowledge_same, knowledge_store as store
 
     report = RefreshReport()
@@ -242,6 +245,7 @@ def refresh(
         # Filled before the list of sources is checked against it, and under the writers' lease.
         with engine.begin() as conn:
             types = ontology.for_writing(conn)
+            knowledge_sources.ensure(conn)
         with ontology.within(types):
             wanted = _wanted(fetching, report)
             _load_each(engine, wanted, report, types, agreed, fetching, outcome)

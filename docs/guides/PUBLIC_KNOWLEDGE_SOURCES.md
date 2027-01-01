@@ -146,7 +146,12 @@ date.
 
 ## Bring your own source
 
-Write a file and name it in `PODCAST_KNOWLEDGE_SOURCES`:
+The list of sources is data in the database (table `knowledge_sources`). The platform reads it there. An empty
+installation is filled with the shipped list before the first command that writes. There are two ways to add your
+own.
+
+**With a file of the deployment,** named in `PODCAST_KNOWLEDGE_SOURCES`. Every fill reads it, so the file stays the
+place you change:
 
 ```yaml
 without: [capec]             # defaults you do without; `defaults: false` leaves out all
@@ -167,8 +172,39 @@ sources:
     headers: {Authorization: "Bearer ${PARTNER_TOKEN}"}
 ```
 
-Keys are named as `${VARIABLE}` and read from the environment. A file that holds a key itself is refused. Then run
-`podcast_scraper knowledge refresh`, and `podcast_scraper knowledge known` to see the list.
+A key is named as `${VARIABLE}` and read from the environment. A header that may carry a key holds that name and
+nothing else but one word before it, such as `Bearer`. A key written out, in a header or in an address, is refused,
+and the refusal does not repeat it. No key is ever stored in the database. Headers that carry none (`Accept`,
+`User-Agent`, `Content-Type`) may hold plain words. Then run `podcast_scraper knowledge refresh`, and
+`podcast_scraper knowledge known` to see the list.
+
+**As a person, by command.** What you add or change this way is yours: a fill leaves it as it is.
+
+| Command | What it does |
+| --- | --- |
+| `podcast_scraper knowledge sources show` | prints the list the database holds: each source, whether it is enabled and on whose word, where it came from, who changed it last |
+| `podcast_scraper knowledge sources fill` | writes the shipped list and the deployment's file into the database |
+| `podcast_scraper knowledge sources load my.yaml --by <who>` | adds the sources of a file in the same form as yours, and disables the shipped ones it does without |
+| `podcast_scraper knowledge sources disable <name> --by <who>` | the source is no longer fetched. What was loaded from it stays loaded. `enable` turns it on again |
+| `podcast_scraper knowledge sources remove <name> --by <who>` | takes out a source that no list names any more. One on the shipped list or in your file is refused: it would come back with the next fill, so disable it |
+| `podcast_scraper knowledge sources reset <name> --by <who>` | gives a source you changed back to the shipped list or your file |
+
+**What a fill does.** It runs before every command that writes, and it speaks only for its own rows:
+
+- A source the shipped list or your file names, and the database lacks, is added. One they now write differently
+  is changed. Each is read in the order the lists give.
+- A source that came from a list which no longer names it is disabled. A shipped one your file does `without` is
+  disabled.
+- What a person wrote or changed keeps its content and whether it is enabled. What a person enabled or disabled
+  stays so.
+- A process that names no file leaves your file's sources as they are: it cannot speak for a file it does not see.
+- Two enabled sources never stand for one dataset. To put a mirror in place of a shipped source, do `without` it
+  in your file, or disable it first. If a later build ships a source for a dataset that yours stands for, the
+  shipped one is left disabled and the fill says so (`clash`).
+
+Every change is logged with who made it and the source before and after (`knowledge_source_changes`). A person's
+source is checked when it is written: it may assert only relationship types the ontology holds, its reader must be
+one this build has, and it cannot take the name of a dataset a module declares.
 
 ## Add a default source
 
@@ -178,11 +214,14 @@ Keys are named as `${VARIABLE}` and read from the environment. A file that holds
    the file holds all or only the latest, and what changes in it without meaning (the time of the answer).
 3. **Decide what a thing is.** A row is seldom one: FDA's 1,112 packages are 70 shortages. Use the publisher's permanent
    key, never the name.
-4. **Decide what it strikes.** An event needs a link to a thing that somebody can name: a product, a company, a country.
-   Declare the kind with `event=True` and the link with `strikes=True`, and the Risks page has it.
+4. **Decide what it bears on.** An event needs a relationship to an entity that somebody can name: a product, a
+   company, a country. Its types go into the vertical's module of the ontology (`ontology/<module>.yaml`, with a
+   new version): an entity type whose core type is `event` or `condition`, and a relationship type that extends
+   the core's *affects* or *has condition*. The Risks page then has it.
 5. **Write the reader** in `event_knowledge.py` or `security_knowledge.py`: a function from bytes to a `Release`. Add
    `gather` when the source has several pages or files. Refuse what is not whole.
-6. **Add the row** to the list, with its terms and what it is for.
+6. **Add the row** to the shipped list (`knowledge_sources.yaml`), with its terms, its authority, what it may
+   assert and what it is for. A fill puts it into the database.
 7. **Load and assess it** (below), look at it in Studio, and write down what you found.
 
 ## Assess a source

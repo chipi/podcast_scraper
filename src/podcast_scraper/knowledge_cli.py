@@ -87,6 +87,21 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
         help="for load: the module's file (YAML); for remove: its name",
     )
     onto.add_argument("--by", help="for load: who loads it")
+    src = sub.add_parser(
+        "sources",
+        help="the list of sources the database holds: show it, fill it, or change it",
+        description="The list of sources is data in the database. `show` prints it. `fill` "
+        "writes the shipped list and the deployment's own file into it, as every command that "
+        "writes does first; what a person changed stays. `load` puts the sources of a file in as "
+        "a person's own, and disables the shipped ones it does without. `enable`, `disable`, "
+        "`remove` and `reset` take a source's name; `reset` gives a source a person changed back "
+        "to the shipped list or the file. Every change is logged with who made it.",
+    )
+    src.add_argument(
+        "what", choices=("show", "fill", "load", "enable", "disable", "remove", "reset")
+    )
+    src.add_argument("target", nargs="?", help="for load: a file; else: a source's name")
+    src.add_argument("--by", help="who changes it; needed for all but show and fill")
     held = sub.add_parser(
         "held",
         help="list what refuses a load: ids that other rows hold, with their items",
@@ -222,15 +237,87 @@ def _ontology(args: argparse.Namespace) -> int:
     return 0
 
 
+def _sources(args: argparse.Namespace) -> int:
+    """Show the list of sources the database holds, fill it, or change it as a person."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from podcast_scraper import knowledge_sources as ks, ontology
+    from podcast_scraper.db import knowledge_store as store
+    from podcast_scraper.db.engines import corpus_ro_engine, pipeline_rw_engine, read_connection
+    from podcast_scraper.db.leases import LeaseRefused
+    from podcast_scraper.db.settings import DatabaseNotConfigured
+    from podcast_scraper.knowledge_types import TypeRegistryError
+
+    by = (args.by or "").strip()
+    if args.what not in ("show", "fill") and (not args.target or not by):
+        wants = "file" if args.what == "load" else "name"
+        print(f"`sources {args.what}` takes a {wants} and --by", file=sys.stderr)
+        return 2
+    refusals = (
+        ks.SourceError,
+        TypeRegistryError,
+        LeaseRefused,
+        DatabaseNotConfigured,
+        OSError,
+        SQLAlchemyError,
+    )
+    try:
+        if args.what == "show":
+            with read_connection(corpus_ro_engine()) as conn:
+                held = ks.stored(conn)
+            rows = [
+                {
+                    "name": h.source.name,
+                    "enabled": h.enabled,
+                    "enabled_by": h.enabled_by,
+                    "came_from": h.came_from,
+                    "changed_by_a_person": h.own,
+                    "changed_by": h.changed_by,
+                    **ks.describe([h.source])[0],
+                }
+                for h in held
+            ]
+            print(json.dumps(rows, indent=2))
+            if not held:
+                print(
+                    "the database holds no sources yet: `knowledge sources fill`", file=sys.stderr
+                )
+            return 0
+        engine = pipeline_rw_engine()
+        with store.writing(engine, f"sources-{args.what}"), engine.begin() as conn:
+            # A person changes the filled list: the shipped sources are there to change,
+            # disable or do without.
+            ontology.ensure(conn)
+            said: Any = ks.ensure(conn)
+            if args.what == "load":
+                sources, without = ks.read_file(Path(args.target))
+                said = {n: "disabled" for n in without if ks.enable(conn, n, False, by=by)}
+                said.update({s.name: ks.put(conn, s, by=by) for s in sources})
+            elif args.what == "remove":
+                said = {"source": args.target, "removed": ks.remove(conn, args.target, by=by)}
+            elif args.what == "reset":
+                said = ks.reset(conn, args.target, by=by)
+            elif args.what in ("enable", "disable"):
+                on = args.what == "enable"
+                said = {"source": args.target, "changed": ks.enable(conn, args.target, on, by=by)}
+            print(json.dumps(said))
+    except refusals as exc:
+        # The whole reason: it never repeats what was written in a source (a key might be).
+        print(f"refused, nothing was written: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 #: The commands that write reference knowledge: the ontology is filled before they start.
 _WRITES = ("load", "refresh", "same", "show", "undo")
 
 
 def _filled() -> int:
-    """Fill the ontology from the seed where the database lacks a module, before the list of
-    sources is checked against it: a build that brings a new type and a source that asserts it
-    must be able to load both."""
-    from podcast_scraper import ontology
+    """Fill the ontology and the list of sources from their seeds, the ontology first: a build
+    that brings a new type and a source that asserts it must be able to load both."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from podcast_scraper import knowledge_sources, ontology
     from podcast_scraper.db import knowledge_store as store
     from podcast_scraper.db.engines import pipeline_rw_engine
     from podcast_scraper.db.leases import LeaseRefused
@@ -238,10 +325,11 @@ def _filled() -> int:
 
     engine = pipeline_rw_engine()
     try:
-        with store.writing(engine, "ontology-fill"), engine.begin() as conn:
+        with store.writing(engine, "fill"), engine.begin() as conn:
             ontology.ensure(conn)
-    except (TypeRegistryError, LeaseRefused) as exc:
-        print(f"refused, nothing was written: the ontology: {exc}", file=sys.stderr)
+            knowledge_sources.ensure(conn)
+    except (TypeRegistryError, knowledge_sources.SourceError, LeaseRefused, SQLAlchemyError) as exc:
+        print(f"refused, nothing was written: the ontology and the sources: {exc}", file=sys.stderr)
         return 1
     ontology.forget()
     return 0
@@ -256,6 +344,8 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         return _describe(args)
     if args.action == "ontology":
         return _ontology(args)
+    if args.action == "sources":
+        return _sources(args)
     writes = args.action in _WRITES and not (args.action == "same" and args.what == "decisions")
     if writes and _filled():
         return 1
@@ -263,8 +353,8 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         specs = known()
     except SourceError as exc:
         print(
-            f"the list of sources does not fit the ontology: {exc}. "
-            "`knowledge ontology show` lists what the database holds, `ontology fill` fills it",
+            f"the list of sources is not usable: {exc}. `knowledge sources show` and "
+            "`knowledge ontology show` list what the database holds; `fill` fills either",
             file=sys.stderr,
         )
         return 1
