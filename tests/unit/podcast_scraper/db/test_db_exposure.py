@@ -231,6 +231,25 @@ def test_an_events_page_says_what_else_is_stated_of_it_in_the_types_own_words(
         "props": {"products": ["Orion"], "references": reports},
         "sources": [{"dataset": "Matrix", "version": "v1", "released_at": "2026-01-01"}],
     }
+    # A relationship that reads the same both ways is one part, whichever way it is stated.
+    both = _release(
+        [_weak("w1", "2021-01-01"), _thing("gang", "Gang", "security.group")],
+        [
+            _link("gang", "security.related_to", "w1", word="delivers"),
+            _link("w1", "security.related_to", "gang"),
+        ],
+    )
+    other = replace(SPEC, dataset_id="other", title="Other")
+    _load(world, both, spec=other)
+    _show(world, spec=other)
+    related = [
+        g
+        for g in exposure.attack(world, "object:test:w1", **ADMIN)["stated"]
+        if g["type"] == "security.related_to"
+    ]
+    assert [(g["way"], g["label"], g["count"]) for g in related] == [("both", "is related to", 1)]
+    assert related[0]["entities"][0]["props"] == {"word": "delivers"}
+    _show(world, "no", spec=other)
     # A dataset that is no longer shown says nothing here either.
     _show(world, "no", spec=matrix)
     assert exposure.attack(world, "object:test:w1", **ADMIN)["stated"] == []

@@ -57,6 +57,36 @@ What the module `security` adds to the core of the [ontology design](../ontology
 | `security.went_through` | went through | affects | security.campaign | product | The source says that the attack was carried by the second, or struck it. |
 | `security.weakness_in` | is a weakness in | has_condition, read the other way | security.weakness | product | The fault is in this product. |
 
+## Properties
+
+What a source may say of an entity or of a relationship of these types. Every type also carries the properties of the core ([ontology design](../ontology-design.md#where-the-ontology-lives)). A property that no type declares is kept and shown nowhere.
+
+| Of | Property | In words | Kind | Definition |
+| --- | --- | --- | --- | --- |
+| every type of the module | `stix_type` | STIX type | text | The type of the STIX object it was read from. |
+| every type of the module | `first_seen` | First seen | day | The first day its source knows of it. |
+| every type of the module | `last_seen` | Last seen | day | The last day its source knows of it. |
+| `security.group` | `role` | Role | text | What its source says it is among attackers, such as an access broker. |
+| `security.group` | `said_to_be_from` | Said to be from | text | The country its source ties it to. |
+| `security.group` | `targets` | Targets | list | Whom its source says it is after. |
+| `security.campaign` | `steps` | Steps | list | What was done, in its order. |
+| `security.indicator` | `pattern` | Pattern | text | What to look for, as its source writes it. |
+| `security.indicator` | `valid_from` | Valid from | day | The day from which the sign holds. |
+| `security.indicator` | `valid_until` | Valid until | day | The day after which the sign no longer holds. |
+| `security.analysis` | `language` | Language | text | The language it is written in. |
+| `security.analysis` | `file` | File | link | The file of the publication at its library. |
+| `security.weakness` | `listed_on` | Listed on | day | The day it was put on a list of exploited vulnerabilities. |
+| `security.weakness` | `used_by_ransomware` | Used by ransomware | text | Whether its list knows it to be used in ransomware attacks. |
+| `security.weakness` | `advisory` | Advisory | text | The advisory that states it. |
+| `security.weakness` | `likely_to_be_attacked` | Likely to be attacked within a month | text | How likely an attack within a month is, by a public score. |
+| `security.covers` | `derived_by` | Worked out by | text | How the reader worked the relationship out, where the publisher does not state it. |
+| `security.related_to` | `word` | In its source's word | text | The word its source has for the relationship, where the mapping has none for it. |
+| `security.exploits` | `products` | Product named | list | The product as its source writes it. |
+| `security.exploits` | `listed_under` | Listed under | list | The heading the product stands under at its source: a maker, or a kind of software. |
+| `security.exploits` | `technology` | Technology | text | The kind of technology its source files it under. |
+| `security.exploits` | `references` | Reports that say so | links | The reports its source names for the statement. |
+| `security.weakness_in` | `listed_cut` | More versions than were kept | yes no | The source lists more single versions than the platform keeps. |
+
 ## Sources
 
 | Source | Authority | May assert | Covers | Known to leave out | Licence |

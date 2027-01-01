@@ -416,23 +416,20 @@ def _struck(read: _Read, ids: Iterable[int]) -> dict[int, Struck]:
 
 
 #: The days a source gives of an event, the one to go by first, each with what it is a day of.
-_DAYS = (
-    ("known_on", "known since"),
-    ("listed_on", "listed on"),
-    ("last_seen", "last seen"),
-)
-
-
-def _when(props: Mapping[str, Any], links: Iterable[Mapping[str, Any]] = ()) -> tuple[str, str]:
-    """The event's day as its source gives it, a day or only a month, and what it is the day of:
-    when it became known, when it was listed, or when it was last seen. The latest, when the
+def _when(
+    entity_type: str, props: Mapping[str, Any], links: Iterable[Mapping[str, Any]] = ()
+) -> tuple[str, str]:
+    """The event's day as its source gives it, a day or only a month, and what it is the day of,
+    in the words of the property that gives it: when it became known, when it was listed, or
+    when it was last seen. Which properties date an event of a type is declared with the type
+    (``role: event_day``): the core's first, then the type's own. The latest, when the
     relationships to what it bears on give several."""
     found = [str(link.get("known_on"))[:10] for link in links if link.get("known_on")]
     if found:
         return max(found), "known since"
-    for key, words in _DAYS:
-        if props.get(key):
-            return str(props[key])[:10], words
+    for dated in registry().event_days(entity_type):
+        if props.get(dated.name):
+            return str(props[dated.name])[:10], dated.label.lower()
     return "", ""
 
 
@@ -493,7 +490,7 @@ def attacks(
                 "label": attack.label,
                 "entity_type": attack.entity_type,
                 "number": attack.props.get("number"),
-                "known_on": _when(attack.props, (r.props for r in rows))[0],
+                "known_on": _when(attack.entity_type, attack.props, (r.props for r in rows))[0],
                 "struck": sorted({s.label for s in on}),
                 "at_risk": sum(rank == 0 for rank in best.values()),
                 "maybe": sum(rank == 1 for rank in best.values()),
@@ -529,7 +526,7 @@ def events_stated_of(
         what = known.get(said.from_id)
         if what is None or what.entity_type not in happening:
             continue
-        day, _ = _when(what.props, [said.props])
+        day, _ = _when(what.entity_type, what.props, [said.props])
         kind = types.relationship_types.get(said.type)
         found[said.to_id].append(
             {
@@ -575,7 +572,7 @@ def events_at_a_point(conn: Connection) -> list[dict[str, Any]]:
     out = []
     for pk, node in stated.items():
         what = known[pk]
-        day, day_of = _when(what.props, [])
+        day, day_of = _when(what.entity_type, what.props, [])
         out.append(
             {
                 "id": what.natural_id,
@@ -642,7 +639,7 @@ def bearing_on(conn: Connection, natural_ids: Iterable[str]) -> dict[str, list[d
         what, on = known.get(said.from_id), known.get(said.to_id)
         if what is None or on is None or what.entity_type not in events:
             continue
-        day, day_of = _when(what.props, [said.props])
+        day, day_of = _when(what.entity_type, what.props, [said.props])
         kind = types.relationship_types.get(said.type)
         found[said.to_id].append(
             {
@@ -698,27 +695,31 @@ def _also_stated(read: _Read, head: int) -> list[dict[str, Any]]:
     types = registry()
     read_out = {*_strikes(), *types.of_core("attributed_to"), *types.of_core("uses")}
     read_in = set(types.of_core("about"))
-    found: dict[tuple[str, str], list[Stated]] = defaultdict(list)
+    # Each relationship with its other end. One that reads the same both ways ("is related
+    # to") is one part, whichever way its source states it.
+    found: dict[tuple[str, str], dict[int, Stated]] = defaultdict(dict)
     for way, ends, left_to_others in (
         ("out", {"from_ids": [head]}, read_out),
         ("in", {"to_ids": [head]}, read_in),
     ):
         wanted = sorted(set(types.relationship_types) - left_to_others)
         for said in read.current(wanted, **ends) if wanted else ():
-            found[(said.type, way)].append(said)
-    known = read.labels(
-        s.to_id if way == "out" else s.from_id for (_, way), rows in found.items() for s in rows
-    )
+            kind = types.relationship_types[said.type]
+            other = said.to_id if way == "out" else said.from_id
+            told = "both" if kind.label == kind.inverse_label else way
+            held = found[(said.type, told)].get(other)
+            if held is not None:
+                # Stated both ways: one relationship, with what either says of it.
+                props = dict(held.props)
+                _add(props, said.props)
+                said = replace(_both(held, said), props=props)
+            found[(said.type, told)][other] = said
+    known = read.labels(i for rows in found.values() for i in rows)
     out = []
     for (name, way), rows in sorted(found.items()):
         kind = types.relationship_types[name]
         others = sorted(
-            (
-                (known[i], s)
-                for s in rows
-                for i in [s.to_id if way == "out" else s.from_id]
-                if i in known
-            ),
+            ((known[i], s) for i, s in rows.items() if i in known),
             key=lambda pair: (pair[0].label.lower(), pair[0].natural_id),
         )
         if not others:
@@ -727,7 +728,7 @@ def _also_stated(read: _Read, head: int) -> list[dict[str, Any]]:
             {
                 "type": name,
                 "way": way,
-                "label": kind.label if way == "out" else kind.inverse_label,
+                "label": kind.inverse_label if way == "in" else kind.label,
                 "count": len(others),
                 "entities": [
                     {
@@ -820,7 +821,7 @@ def attack(
     # A type loaded a moment ago may not be in the ontology this process last read.
     of_type = types.entity_types.get(me["entity_type"])
     core = of_type.core if of_type is not None else ""
-    day, day_of = _when(me["props"], (r.props for r in rows))
+    day, day_of = _when(me["entity_type"], me["props"], (r.props for r in rows))
     how, behind = _how(read, head)
     return {
         "id": me["id"],

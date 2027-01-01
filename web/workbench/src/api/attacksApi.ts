@@ -53,7 +53,8 @@ export interface AtRisk {
 
 export interface AlsoStated {
   type: string
-  way: 'out' | 'in'
+  /** Read from the event, to the event, or the same both ways ("is related to"). */
+  way: 'out' | 'in' | 'both'
   /** The relationship's words, read from the event. */
   label: string
   /** How many there are; `entities` holds the first of them. */

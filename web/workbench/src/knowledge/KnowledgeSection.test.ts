@@ -33,6 +33,7 @@ describe('the details of a catalogued entity are shown by what its type declares
         is_not: '',
         properties: [
           property('role', 'Role'),
+          property('file', 'File', 'link'),
           property('aliases', 'Also called', 'list'),
           property('number', 'Number'),
           property('description', 'Description'),
@@ -47,9 +48,22 @@ describe('the details of a catalogued entity are shown by what its type declares
         inverse_label: 'is exploited by',
         definition: '',
         is_not: '',
-        properties: [property('products', 'Product named', 'list'), property('references', 'Reports that say so', 'links')],
+        properties: [
+          property('products', 'Product named', 'list'),
+          property('references', 'Reports that say so', 'links'),
+          property('description', 'Description'),
+          property('versions', 'Versions stated', 'ranges'),
+          property('listed', 'Versions listed', 'list'),
+        ],
       },
-      'security.uses': { name: 'security.uses', label: 'uses', inverse_label: 'is used by', definition: '', is_not: '' },
+      'security.uses': {
+        name: 'security.uses',
+        label: 'uses',
+        inverse_label: 'is used by',
+        definition: '',
+        is_not: '',
+        properties: [property('description', 'Description'), property('listed', 'Versions listed', 'list')],
+      },
     }
     store.nodes = new Map([
       [
@@ -59,14 +73,20 @@ describe('the details of a catalogued entity are shown by what its type declares
           entity_type: 'security.group',
           label: 'Spider',
           retired: false,
-          props: { aliases: ['Gold Melody'], number: 'G1', description: 'A crew.', secret: 'not declared' },
+          props: {
+            aliases: ['Gold Melody'],
+            number: 'G1',
+            description: 'A crew.',
+            secret: 'not declared',
+            file: 'https://a.test/x.pdf',
+          },
           sources: [source],
           same: [
             {
               id: 'm',
               label: 'Spider',
               entity_type: 'security.group',
-              props: { role: 'initial access broker', aliases: ['Gold Melody'] },
+              props: { role: 'initial access broker', aliases: ['Gold Melody'], file: 'https://b.test/y.pdf' },
               datasets: ['Matrix'],
               why: [{ with: 'g', rule: 'name', basis: 'spider' }],
             },
@@ -83,12 +103,12 @@ describe('the details of a catalogued entity are shown by what its type declares
           type: 'security.exploits',
           from: 'g',
           to: 'w',
-          props: { products: ['Log4j'], references: ['https://www.cisa.gov/a'], odd: 1 },
+          props: { products: ['Log4j'], references: ['https://www.cisa.gov/a'], odd: 1, description: 'Through its web shell.' },
           sources: [source],
         },
       ],
       // A relationship that says nothing more than that it holds is not listed again.
-      ['b', { type: 'security.uses', from: 'g', to: 't', props: {}, sources: [source] }],
+      ['b', { type: 'security.uses', from: 'g', to: 't', props: { listed: ['1.0', '1.1'] }, sources: [source] }],
     ])
     return mount(KnowledgeSection, { props: { ctx: { nodeId: 'g' } as NodeDetailContext } })
   }
@@ -108,6 +128,11 @@ describe('the details of a catalogued entity are shown by what its type declares
     expect(said.text()).toContain('Product named')
     expect(said.text()).toContain('Log4j')
     expect(said.get('a').attributes('href')).toBe('https://www.cisa.gov/a')
+    // What its source says of how: the description of the relationship itself.
+    expect(said.text()).toContain('Through its web shell.')
+    // What a statement says of versions is told whole on a finding, not in part here; and a
+    // relationship that says nothing more than that it holds is not listed again.
+    expect(said.text()).not.toContain('Versions listed')
     expect(said.text()).not.toContain('Other')
   })
 
@@ -115,6 +140,8 @@ describe('the details of a catalogued entity are shown by what its type declares
     const same = open().get('[data-testid="knowledge-same"]').text()
     expect(same).toContain('Role')
     expect(same).toContain('initial access broker')
+    // Another catalogue's file is another file, though both are shown by a link alone.
+    expect(open().get('[data-testid="knowledge-same"] a').attributes('href')).toBe('https://b.test/y.pdf')
     // What the entity above already says is not said again.
     expect(same).not.toContain('Also called')
   })

@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import and_, func, select
 from sqlalchemy.engine import Connection
 
-from podcast_scraper.db import exposure
+from podcast_scraper.db import exposure, knowledge_store
 from podcast_scraper.db.knowledge import name_key
 from podcast_scraper.db.schema import (
     assertions,
@@ -50,10 +50,15 @@ def assess(conn: Connection, provider: str, dataset_id: str) -> dict[str, Any]:
         )
     ).all()
     stated = conn.execute(
-        select(k.c.type, k.c.from_id, k.c.to_id)
+        select(k.c.type, k.c.from_id, k.c.to_id, s.c.props)
         .join(s, s.c.claim_id == k.c.claim_id)
         .where(s.c.dataset_pk == pk, s.c.until_ordinal.is_(None))
     ).all()
+    undeclared, unfit = knowledge_store.beside_the_declared(
+        [(x.entity_type, x.props or {}) for x in things]
+        + [(x.type, x.props or {}) for x in stated],
+        registry(),
+    )
     linked = {i for x in stated for i in (x.from_id, x.to_id)}
     alone = [x for x in things if x.entity_id not in linked]
     kinds = Counter(x.entity_type for x in things)
@@ -67,8 +72,11 @@ def assess(conn: Connection, provider: str, dataset_id: str) -> dict[str, Any]:
             "days_old": _days(row.released_at),
             "bytes": row.size_bytes,
             "left_out": (row.counts or {}).get("skipped", {}),
-            # Kept in the database and shown nowhere until a module declares them.
-            "properties_not_declared": (row.counts or {}).get("undeclared", {}),
+            # Kept in the database and shown nowhere until a module declares them. Counted
+            # against the ontology as it is now, so a property declared since is no longer here.
+            "properties_not_declared": undeclared,
+            # Kept as the source gives them: a text where the property declares a day, say.
+            "values_not_of_their_kind": unfit,
         },
         "entities": dict(kinds.most_common()),
         "relationships": dict(Counter(x.type for x in stated).most_common()),

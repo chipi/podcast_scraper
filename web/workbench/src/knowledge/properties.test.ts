@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { shownProperties, type KnowledgeProperty } from './properties'
+import { MOST_LISTED, sameShown, shownProperties, type KnowledgeProperty } from './properties'
 
 const declared: KnowledgeProperty[] = [
   { name: 'role', label: 'Role', kind: 'text', definition: '' },
@@ -38,6 +38,24 @@ describe('what a source says is shown by what the type declares', () => {
       { href: 'https://unit42.paloaltonetworks.com/b', text: 'unit42.paloaltonetworks.com' },
     ])
     expect(got[4]!.links).toEqual([{ href: 'https://orkl.eu/f.pdf', text: 'orkl.eu' }])
+  })
+
+  it('writes out the first of a long list and says how many more there are', () => {
+    const many = Array.from({ length: MOST_LISTED + 30 }, (_, i) => `1.${i}`)
+    const [got] = shownProperties(declared, { products: many })
+    expect(got!.text.startsWith('1.0, 1.1, ')).toBe(true)
+    expect(got!.text.endsWith(', and 30 more')).toBe(true)
+    expect(got!.text.split(', ')).toHaveLength(MOST_LISTED + 1)
+  })
+
+  it('tells two shown properties apart by their words and by where their links lead', () => {
+    const one = shownProperties(declared, { file: 'https://a.test/x.pdf', role: 'broker' })
+    const other = shownProperties(declared, { file: 'https://b.test/y.pdf', role: 'broker' })
+    const [role, file] = one
+    expect(sameShown(role!, other[0]!)).toBe(true)
+    // Both are shown with no words of their own: the place they lead to is what differs.
+    expect(sameShown(file!, other[1]!)).toBe(false)
+    expect(sameShown(file!, file!)).toBe(true)
   })
 
   it('shows nothing that no type declares, nothing empty, and nothing the caller shows itself', () => {

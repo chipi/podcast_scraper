@@ -58,7 +58,7 @@ from podcast_scraper.db.schema import (
     item_nodes,
 )
 from podcast_scraper.knowledge_data import DatasetSpec, Release
-from podcast_scraper.knowledge_types import REFERENCE, Registry
+from podcast_scraper.knowledge_types import fits, REFERENCE, Registry
 
 MAX_ENTITIES = 100_000
 MAX_RELATIONSHIPS = 500_000
@@ -115,28 +115,49 @@ class LoadReport:
     #: Properties the release states and no type declares, as ``type.name``, with how often.
     #: They are kept, and no surface shows them until a module declares them.
     undeclared: dict[str, int] = field(default_factory=dict)
+    #: Values that are not of the kind their property declares (a text where a day is meant), as
+    #: ``type.name``, with how often. They are kept as the source gives them.
+    unfit: dict[str, int] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         """The report as plain values, for printing as JSON."""
         return asdict(self)
 
 
-def undeclared_properties(release: Release, registry: Registry) -> dict[str, int]:
-    """The properties ``release`` states that its type does not declare, as ``type.name``, with
-    how many entities or relationships state each. A publisher adds a field overnight: it is
-    kept and counted, and a load is not refused over it."""
-    found: Counter[str] = Counter()
-    known: dict[str, frozenset[str]] = {}
-    for kind, props in (
-        *((e.entity_type, e.props) for e in release.entities),
-        *((r.type, r.props) for r in release.relationships),
-    ):
+def undeclared_properties(
+    release: Release, registry: Registry
+) -> tuple[dict[str, int], dict[str, int]]:
+    """What ``release`` states beside what its types declare, each as ``type.name`` with how many
+    entities or relationships state it: the properties no type declares, and the values that are
+    not of the kind their property declares. A publisher adds a field overnight, or writes a
+    word where a day stood: it is kept and counted, and a load is not refused over it."""
+    return beside_the_declared(
+        [
+            *((e.entity_type, e.props) for e in release.entities),
+            *((r.type, r.props) for r in release.relationships),
+        ],
+        registry,
+    )
+
+
+def beside_the_declared(
+    stated: Iterable[tuple[str, Mapping[str, Any]]], registry: Registry
+) -> tuple[dict[str, int], dict[str, int]]:
+    """Of what is stated of entities and relationships, each by its type and its properties: the
+    properties that no type declares, and the values that are not of their declared kind."""
+    undeclared: Counter[str] = Counter()
+    unfit: Counter[str] = Counter()
+    known: dict[str, dict[str, str]] = {}
+    for kind, props in stated:
         if kind not in known:
-            known[kind] = frozenset(p.name for p in registry.properties_of(kind))
-        for name in props:
-            if name not in known[kind]:
-                found[f"{kind}.{name}"] += 1
-    return dict(sorted(found.items()))
+            known[kind] = {p.name: p.kind for p in registry.properties_of(kind)}
+        for name, value in props.items():
+            declared = known[kind].get(name)
+            if declared is None:
+                undeclared[f"{kind}.{name}"] += 1
+            elif not fits(declared, value):
+                unfit[f"{kind}.{name}"] += 1
+    return dict(sorted(undeclared.items())), dict(sorted(unfit.items()))
 
 
 def _chunks(rows: Sequence[T], size: int = _CHUNK) -> Iterator[Sequence[T]]:
@@ -695,6 +716,7 @@ def load_release(
         )
     _insert(conn, lr, statements)
 
+    undeclared, unfit = undeclared_properties(release, registry)
     report = LoadReport(
         name,
         ordinal,
@@ -702,7 +724,8 @@ def load_release(
         entities=_tally(new_things, added_things, changed_things, gone_things),
         relationships=_tally(new_links, added_links, changed_links, gone_links),
         skipped=dict(skipped),
-        undeclared=undeclared_properties(release, registry),
+        undeclared=undeclared,
+        unfit=unfit,
     )
     conn.execute(
         update(dataset_releases)
@@ -713,6 +736,7 @@ def load_release(
                 "relationships": report.relationships,
                 "skipped": report.skipped,
                 "undeclared": report.undeclared,
+                "unfit": report.unfit,
             }
         )
     )

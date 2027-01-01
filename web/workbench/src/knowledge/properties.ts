@@ -9,7 +9,7 @@ import { web } from '../utils/webLink'
 export interface KnowledgeProperty {
   name: string
   label: string
-  /** text, day, number, yes_no, list, link, links; and point, proof, ranges, which have their own way of being shown. */
+  /** text, day, number, yes_no, list, link, links; and point, proof, ranges, groups, which have their own way of being shown. */
   kind: string
   definition: string
 }
@@ -38,6 +38,25 @@ function linked(value: unknown): { href: string; text: string }[] {
     .map((href) => ({ href, text: host(href) }))
 }
 
+/** How many values of a list are written out: a source may list two thousand versions. */
+export const MOST_LISTED = 12
+
+function listed(value: unknown): string {
+  if (!Array.isArray(value)) return String(value)
+  const shown = value.slice(0, MOST_LISTED).map(String).join(', ')
+  return value.length > MOST_LISTED ? `${shown}, and ${value.length - MOST_LISTED} more` : shown
+}
+
+/** Whether two shown properties say the same: the same words and the same places. */
+export function sameShown(a: ShownProperty, b: ShownProperty): boolean {
+  return (
+    a.name === b.name &&
+    a.text === b.text &&
+    a.links.length === b.links.length &&
+    a.links.every((l, i) => l.href === b.links[i]!.href)
+  )
+}
+
 /**
  * The declared properties that `props` holds a value for, in the order they are declared, each as
  * it is shown. `without` names those the caller shows in a place of their own. A property that
@@ -55,7 +74,7 @@ export function shownProperties(
     let text = ''
     let links: { href: string; text: string }[] = []
     if (p.kind === 'link' || p.kind === 'links') links = linked(value)
-    else if (p.kind === 'list') text = Array.isArray(value) ? value.map(String).join(', ') : String(value)
+    else if (p.kind === 'list') text = listed(value)
     else if (p.kind === 'day') text = String(value).slice(0, 10)
     else if (p.kind === 'yes_no') text = value === true ? 'yes' : value === false ? 'no' : String(value)
     else if (p.kind === 'text' || p.kind === 'number') text = typeof value === 'object' ? '' : String(value)

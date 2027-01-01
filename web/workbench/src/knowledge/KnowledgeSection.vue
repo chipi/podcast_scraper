@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import type { NodeDetailContext } from '../extensions'
 import { useKnowledgeStore } from '../stores/knowledge'
 import { web } from '../utils/webLink'
-import { shownProperties, type ShownProperty } from './properties'
+import { sameShown, shownProperties, type ShownProperty } from './properties'
 
 const props = defineProps<{ ctx: NodeDetailContext }>()
 const store = useKnowledgeStore()
@@ -25,6 +25,13 @@ const facts = computed(() =>
     : [],
 )
 
+/**
+ * What a statement says of versions. The ranges, the names they hold for and the single versions
+ * belong together, and a finding tells them whole against an asset's version: a part of them
+ * here would read as the whole.
+ */
+const OF_VERSIONS = ['versions', 'only_with', 'listed', 'truncated', 'listed_cut']
+
 /** What its sources say of its relationships, for each one that says more than that it holds. */
 const said = computed(() => {
   const id = props.ctx.nodeId
@@ -32,7 +39,7 @@ const said = computed(() => {
   for (const e of store.edges.values()) {
     if (e.from !== id && e.to !== id) continue
     const other = store.nodes.get(e.from === id ? e.to : e.from)
-    const shown = shownProperties(store.propertiesOf(e.type), e.props, ['description'])
+    const shown = shownProperties(store.propertiesOf(e.type), e.props, OF_VERSIONS)
     if (!other || !shown.length) continue
     out.push({ key: `${e.from} ${e.type} ${e.to}`, words: store.linkLabel(e.type, e.to === id), other: other.label, facts: shown })
   }
@@ -50,7 +57,7 @@ const same = computed(() =>
     // What that catalogue says of it and the entity shown above does not: its other catalogue's
     // description and source stand with that catalogue, so they are left out here.
     facts: shownProperties(store.propertiesOf(one.entity_type), one.props, ['number', 'url', 'description']).filter(
-      (f) => !facts.value.some((held) => held.name === f.name && held.text === f.text),
+      (f) => !facts.value.some((held) => sameShown(held, f)),
     ),
     why: [
       ...new Set(

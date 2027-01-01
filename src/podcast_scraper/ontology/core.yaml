@@ -174,12 +174,18 @@ properties:
 - {name: publisher, label: Publisher, kind: text,
    definition: "Who published it.",
    used_for: "Shown with a document."}
-- {name: known_on, label: Known since, kind: day,
+- {name: known_on, label: Known since, kind: day, role: event_day,
    definition: "The day it became known, a day or only a month.",
    used_for: "The day of an event in the list of events."}
 - {name: matters_until, label: Matters until, kind: day,
    definition: "The day after which it is over.",
    used_for: "Past it, an event is listed only when asked for."}
+- {name: seen_until, label: Seen until, kind: day,
+   definition: "The last day its source reported it.",
+   used_for: "What drops out of a list of the latest is kept for as long after this day as its source says."}
+- {name: platforms, label: Platforms, kind: list,
+   definition: "The systems it runs on or is about.",
+   used_for: "Two entities of one name that run on different systems are kept apart, not joined."}
 - {name: where, label: Where, kind: point,
    definition: "The point its source gives for it, longitude first.",
    used_for: "The map draws it there and says which places are near."}
@@ -189,13 +195,13 @@ properties:
 - {name: proof, label: The words it rests on, kind: proof,
    definition: "The sentences a statement rests on, each with the document and where it stands.",
    used_for: "A dependence is read by the rule only with its proof. The page shows the words."}
-- {name: checked, label: Checked on, kind: day,
-   definition: "The day somebody checked the words against the document.",
+- {name: checked, label: How it was checked, kind: text,
+   definition: "How the words were checked against the document, and by whom.",
    used_for: "Shown with the proof."}
 - {name: versions, label: Versions stated, kind: ranges,
    definition: "The ranges of versions a source states a condition for.",
    used_for: "A finding says whether the version of an asset stands inside them."}
-- {name: only_with, label: Only together with, kind: list,
+- {name: only_with, label: Only together with, kind: groups,
    definition: "What else must be there for the condition to hold.",
    used_for: "A finding says so beside the version."}
 - {name: listed, label: Versions listed, kind: list,

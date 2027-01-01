@@ -2872,6 +2872,7 @@ ontology_properties = Table(
     Column("kind", Text, nullable=False),
     Column("definition", Text, nullable=False, server_default=""),
     Column("used_for", Text, nullable=False, server_default=""),
+    Column("role", Text, nullable=False, server_default=""),
     ForeignKeyConstraint(
         ["module"], ["ontology_modules.name"], name="ontology_properties_fkey", ondelete="CASCADE"
     ),

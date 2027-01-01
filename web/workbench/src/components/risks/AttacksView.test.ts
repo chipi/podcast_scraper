@@ -387,7 +387,15 @@ describe('AttacksView', () => {
     one.mockResolvedValue(
       detail('a', {
         entity_type: 'security.weakness',
-        props: { number: 'CVE-1', listed_on: '2024-02-22', used_by_ransomware: 'Known', odd: 'not declared' },
+        props: {
+          number: 'CVE-1',
+          listed_on: '2024-02-22',
+          used_by_ransomware: 'Known',
+          matters_until: '2030-01-01',
+          odd: 'not declared',
+        },
+        known_on: '2024-02-22',
+        known_as: 'listed on',
         stated: [
           {
             type: 'security.exploits',
@@ -419,6 +427,7 @@ describe('AttacksView', () => {
           { name: 'number', label: 'Number', kind: 'text', definition: '' },
           { name: 'listed_on', label: 'Listed on', kind: 'day', definition: '' },
           { name: 'used_by_ransomware', label: 'Used by ransomware', kind: 'text', definition: '' },
+          { name: 'matters_until', label: 'Matters until', kind: 'day', definition: '' },
         ],
       },
     }
@@ -437,9 +446,11 @@ describe('AttacksView', () => {
     }
     const view = await open()
     const facts = view.get('[data-testid="attack-properties"]').text()
-    expect(facts).toContain('Listed on')
-    expect(facts).toContain('2024-02-22')
+    // The day the page is headed by is not said a second time; the day it is over is said here.
+    expect(facts).not.toContain('Listed on')
     expect(facts).toContain('Used by ransomware')
+    expect(facts).toContain('Matters until')
+    expect(facts).toContain('2030-01-01')
     // The number stands in its own place, and what no type declares is not shown.
     expect(facts).not.toContain('CVE-1')
     expect(facts).not.toContain('not declared')

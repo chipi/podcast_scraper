@@ -841,6 +841,7 @@ def _ontology(schema: str) -> None:
         words("kind"),
         sa.Column("definition", sa.Text(), nullable=False, server_default=""),
         sa.Column("used_for", sa.Text(), nullable=False, server_default=""),
+        sa.Column("role", sa.Text(), nullable=False, server_default=""),
         of_module("ontology_properties"),
         schema=schema,
     )

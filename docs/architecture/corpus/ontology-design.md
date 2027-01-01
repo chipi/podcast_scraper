@@ -541,11 +541,13 @@ by `podcast_scraper knowledge ontology fill`. After that the database is the ins
 
 **Properties.** A type is explained in full only with what a source may say of it. A module declares the
 properties of its own types in its ontology file (`properties:`), each with the type it is of, the words for
-it and the kind of its value (text, day, number, yes or no, list, link, links; and point, proof and ranges, each
-shown in a way of its own). `security.*` declares one for every type of the module. The core declares sixteen
-that any type may carry and that the platform itself reads, each with what it is used for: `number` and
-`aliases` are how search finds an entity, `where` is how the map places an event, `versions` is what a finding
-compares an asset's version with.
+it and the kind of its value (text, day, number, yes or no, list, link, links; and point, proof, ranges and
+groups, each shown in a way of its own). `security.*` declares one for every type of the module. The core
+declares eighteen that any type may carry and that the platform itself reads, each with what it is used for:
+`number` and `aliases` are how search finds an entity, `where` is how the map places an event, `versions` is what
+a finding compares an asset's version with. The platform's code reads no other property by name, and a test
+holds it to that. A property may also say what the platform reads it as: `role: event_day` marks a day that an
+event of the type is dated by ("listed on"), so that no page names a module's property to date its events.
 
 Surfaces read these declarations and keep no list of their own. The details of an entity show every declared
 property that has a value, and so do the details of a relationship. An event's page has one part for everything
@@ -554,8 +556,9 @@ with its properties and its sources. So a type that extends no core relationship
 module's *exploits*, is on the page with no word of it in the page's code.
 
 A property that a source states and no type declares is kept in the database and shown nowhere. A load counts
-such properties by type and name (`undeclared`), and `knowledge assess` lists them, so that a publisher's new
-field is seen and declared, and never stops an update.
+such properties by type and name (`undeclared`), and so it counts values that are not of their property's kind,
+such as a word where a day is declared (`unfit`). `knowledge assess` lists both against the ontology as it is
+now. So a publisher's new field is seen and declared, and never stops an update.
 
 **How a process reads it.** A process reads the ontology again every 30 seconds, so a running server sees a
 loaded module after at most that long. A command that writes names the ontology it checked against, and

@@ -304,12 +304,15 @@ function text(key: string): string {
 
 /** What its sources say of it, by the properties its type declares. What the page says in a place
  * of its own is left out here. */
-const SAID_ELSEWHERE = ['number', 'url', 'description', 'action', 'known_on', 'matters_until', 'steps']
-const facts = computed(() =>
-  attack.value
-    ? shownProperties(knowledge.propertiesOf(attack.value.entity_type), attack.value.props, SAID_ELSEWHERE)
-    : [],
-)
+const SAID_ELSEWHERE = ['number', 'url', 'description', 'action', 'known_on', 'steps']
+const facts = computed(() => {
+  const of = attack.value
+  if (!of) return []
+  // The day the page is headed by is not said a second time.
+  return shownProperties(knowledge.propertiesOf(of.entity_type), of.props, SAID_ELSEWHERE).filter(
+    (f) => f.label.toLowerCase() !== of.known_as,
+  )
+})
 
 /** What else is stated of it, each with what its sources say of the relationship itself. */
 const alsoStated = computed(() =>
@@ -317,7 +320,7 @@ const alsoStated = computed(() =>
     ...group,
     entities: group.entities.map((e) => ({
       ...e,
-      facts: shownProperties(knowledge.propertiesOf(group.type), e.props, ['description']),
+      facts: shownProperties(knowledge.propertiesOf(group.type), e.props),
     })),
   })),
 )

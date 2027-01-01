@@ -32,6 +32,17 @@ What the module `event` adds to the core of the [ontology design](../ontology-de
 | `event.hit` | struck | affects | event.disaster | country | The publisher names the country that the disaster struck. |
 | `event.limits` | sets rules for | affects | event.rule | country, product | The rule's title names the goods, or its title or summary the country. |
 
+## Properties
+
+What a source may say of an entity or of a relationship of these types. Every type also carries the properties of the core ([ontology design](../ontology-design.md#where-the-ontology-lives)). A property that no type declares is kept and shown nowhere.
+
+| Of | Property | In words | Kind | Definition |
+| --- | --- | --- | --- | --- |
+| `event.disaster` | `ended_on` | Lasted until | day | The day its source says it ended. |
+| `event.rule` | `in_force_on` | In force since | day | The day the rule took effect. |
+| `event.shortage` | `since` | Short since | day | The day the shortage began. |
+| `event.shortage` | `updated_on` | Updated | day | The day its source last changed the entry. |
+
 ## Sources
 
 | Source | Authority | May assert | Covers | Known to leave out | Licence |

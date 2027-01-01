@@ -201,10 +201,10 @@ def test_a_release_can_say_which_version_of_every_module_it_was_read_under() -> 
 #: The text of each shipped module, by its version. A changed file with the old version would be
 #: refused by every installation that holds the old one: raise the version, then this.
 SHIPPED = {
-    ("core", "1"): "a40e81959035c3428b522d3add5b2ea62f3c7812dce3e07dc207ca81fd70862b",
+    ("core", "1"): "2277395f851ed5d0a3a92e36ca41f6aa9a8cb5cff3a37544b2b03e602c937a59",
     ("platform", "1"): "4da68c75c3e67ef1c993d79e879af6ebfd921f39d3470663b36bd925c80e4e2c",
-    ("event", "1"): "019fa523a74183f09187b07f76bacf7ccc6b310ca4a6b5e55c1d9516f716ea00",
-    ("security", "1"): "33bbc3f718a9a6ec3913d8a9a0a6f70856af82625371ce70a13188a51579710c",
+    ("event", "1"): "dbc5e89c71e36911628318b8e73c6e4997046542adf20d58a8c057958f560d15",
+    ("security", "1"): "81b8c0fc13d00e6280900746ae0d205dda85ac4f76bde7442a8a0ae9cde8654b",
 }
 
 
@@ -397,8 +397,20 @@ def test_a_module_declares_the_properties_of_its_types() -> None:
     assert [p.name for p in found.properties_of("shop.sells")][:2] == ["price", "shelf"]
     # Every property of the core says what the platform uses it for.
     core = found.properties[""]
-    assert len(core) == 16 and all(p.used_for for p in core)
+    assert len(core) == 18 and all(p.used_for for p in core)
     assert {p.kind for p in core} <= set(kt.PROPERTY_KINDS)
+    # Which property dates an event is declared too: the core's first, then the type's own.
+    dated = _with(
+        SHOP
+        + PROPS
+        + "- {type: shop.gadget, name: sold_on, label: Sold on, kind: day, role: event_day}\n"
+    )
+    assert [p.name for p in dated.event_days("shop.gadget")] == ["known_on", "sold_on"]
+    assert [p.name for p in kt.registry().event_days("security.weakness")] == [
+        "known_on",
+        "listed_on",
+        "last_seen",
+    ]
     # A type of another module, or none, carries the core's only.
     assert {p.name for p in found.properties_of("country")} == {p.name for p in core}
     # A name that stands nearer is read as the nearer one says.
@@ -425,6 +437,9 @@ def test_a_module_declares_the_properties_of_its_types() -> None:
             "is declared twice",
         ),
         ("- {type: shop.gadget, name: colour, label: Colour, shown: true}", "unknown shown"),
+        ("- {type: shop.gadget, name: colour, label: Colour, role: title}", "its role is one of"),
+        ("- {type: shop.gadget, name: made, label: Made, role: event_day}", "of the kind day"),
+        ("- {type: platform.*, name: colour, label: Colour}", "those of its own types"),
     ],
 )
 def test_a_property_that_does_not_hold_together_is_refused(line: str, why: str) -> None:
@@ -447,3 +462,60 @@ def test_every_property_the_shipped_types_carry_is_one_a_surface_can_show() -> N
     assert {"products", "listed_under", "technology", "references"} <= {
         p.name for p in found.properties_of("security.exploits")
     }
+
+
+@pytest.mark.parametrize(
+    ("kind", "good", "bad"),
+    [
+        ("text", ["a word"], [1, ["a"], {"a": 1}]),
+        ("day", ["2024", "2024-02", "2024-02-22", "2024-02-22T10:00:00Z"], ["last spring", 2024]),
+        ("number", [3, 2.5], [True, "3"]),
+        ("yes_no", [True, False], ["yes", 1]),
+        ("list", [["a", 1]], ["a", [["a"]], [{"a": 1}]]),
+        ("link", ["https://a.test/x"], ["a.test", "javascript:alert(1)", ["https://a.test"]]),
+        ("links", [["https://a.test/x", "http://b.test"]], ["https://a.test", ["a.test"]]),
+        ("point", [[4.9, 52.3]], [[4.9], ["4.9", "52.3"], [True, 1]]),
+        ("proof", [[{"quote": "q"}]], [["q"], {"quote": "q"}]),
+        ("ranges", [[{"from": "1.0"}]], [["1.0"]]),
+        ("groups", [[["a", "b"], ["c"]]], [["a"], [[["a"]]]]),
+    ],
+)
+def test_a_value_is_of_its_propertys_kind_or_it_is_not(kind: str, good: list, bad: list) -> None:
+    assert all(kt.fits(kind, v) for v in good), kind
+    assert not any(kt.fits(kind, v) for v in bad), kind
+    # Where a source says nothing, there is nothing that does not fit.
+    assert kt.fits(kind, None) and kt.fits(kind, "") and kt.fits(kind, [])
+    assert kind in kt.PROPERTY_KINDS
+
+
+def test_the_core_declares_every_property_its_code_reads_by_name() -> None:
+    """The platform's own code reads some properties by their names: the number, the other
+    names, the versions a condition is stated for. Those are the core's properties, each with
+    what it is used for, or the platform's own types'. The code names no property of a
+    vertical: what a module brings is shown by its declaration and read by no name here."""
+    import re
+
+    import podcast_scraper
+
+    root = Path(podcast_scraper.__file__).parent
+    files = [
+        root / "db" / "exposure.py",
+        *sorted((root / "db").glob("knowledge*.py")),
+        *sorted((root / "assets").glob("*.py")),
+        root / "knowledge_joins.py",
+        root / "server" / "routes" / "knowledge.py",
+        root / "server" / "routes" / "attacks.py",
+    ]
+    read: dict[str, set[str]] = {}
+    for path in files:
+        # Of a catalogued entity or a statement: not the nodes of an item's own graph.
+        for found in re.finditer(
+            r'(?<!nodes\.)props(?:\.get\(|\[)"([a-z_]+)"', path.read_text("utf-8")
+        ):
+            read.setdefault(found[1], set()).add(path.name)
+    declared = kt.build(ontology.shipped()).properties
+    core = {p.name for p in declared[""]}
+    platform = {p.name for of, ps in declared.items() if of for p in ps}
+    assert not {n: sorted(f) for n, f in read.items() if n not in core | platform}
+    # And the core declares nothing that its code does not read.
+    assert core <= set(read), sorted(core - set(read))

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, replace
-from typing import Iterable, Mapping, Sequence, Tuple
+from typing import Any, Iterable, Mapping, Sequence, Tuple
 
 #: A registered name: the platform's own, or an extension's with its prefix. The CHECK on
 #: ``entities.kind`` and ``links.type`` holds the same pattern.
@@ -162,12 +162,61 @@ PROPERTY_KINDS = (
     "list",
     "link",
     "links",
-    # Three that hold more than a value, each shown in a way of its own: a point on the map, the
-    # words a statement rests on, and ranges of versions.
+    # Four that hold more than a value, each shown in a way of its own: a point on the map, the
+    # words a statement rests on, ranges of versions, and groups of names.
     "point",
     "proof",
     "ranges",
+    "groups",
 )
+
+#: What the platform reads a property as, beside showing it.
+PROPERTY_ROLES = ("", "event_day")
+
+_DAY = re.compile(r"\d{4}(-\d{2}(-\d{2}([T ].*)?)?)?")
+
+
+def _scalar(value: Any) -> bool:
+    return not isinstance(value, (dict, list))
+
+
+def _web(value: Any) -> bool:
+    return isinstance(value, str) and value.startswith(("http://", "https://"))
+
+
+def _count(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def fits(kind: str, value: Any) -> bool:
+    """Whether ``value`` is of the kind a property declares. A day is a year, a month or a day,
+    as a source gives it, with or without a time after it. Nothing, an empty text and an empty
+    list fit every kind: the source says nothing."""
+    if value is None or value == "" or value == []:
+        return True
+    if kind == "text":
+        return isinstance(value, str)
+    if kind == "day":
+        return isinstance(value, str) and _DAY.fullmatch(value) is not None
+    if kind == "number":
+        return _count(value)
+    if kind == "yes_no":
+        return isinstance(value, bool)
+    if kind == "list":
+        return isinstance(value, list) and all(_scalar(v) for v in value)
+    if kind == "link":
+        return _web(value)
+    if kind == "links":
+        return isinstance(value, list) and all(_web(v) for v in value)
+    if kind == "point":
+        return isinstance(value, list) and len(value) == 2 and all(_count(v) for v in value)
+    if kind in ("proof", "ranges"):
+        return isinstance(value, list) and all(isinstance(v, dict) for v in value)
+    if kind == "groups":
+        return isinstance(value, list) and all(
+            isinstance(v, list) and all(_scalar(x) for x in v) for v in value
+        )
+    return False
 
 
 @dataclass(frozen=True)
@@ -186,6 +235,9 @@ class Property:
     definition: str = ""
     #: For a property of the core: what the platform does with it.
     used_for: str = ""
+    #: What the platform reads it as, beside showing it. ``event_day``: a day an event is dated
+    #: by, told in the property's own words ("listed on").
+    role: str = ""
 
 
 @dataclass(frozen=True)
@@ -299,6 +351,16 @@ class Registry:
             for p in self.properties.get(of, ()):
                 found.setdefault(p.name, p)
         return tuple(found.values())
+
+    def event_days(self, type_name: str) -> Tuple[Property, ...]:
+        """The properties an event of this type is dated by, in the order they are asked: the
+        core's first, then the type's own, then its module's for all its types."""
+        scopes = ["", type_name]
+        if "." in type_name:
+            scopes.append(f"{type_name.partition('.')[0]}.*")
+        return tuple(
+            p for of in scopes for p in self.properties.get(of, ()) if p.role == "event_day"
+        )
 
     def accepts(self, link: str, from_kind: str, to_kind: str) -> bool:
         """Whether a relationship of type ``link`` may run between entities of these types: by
@@ -416,8 +478,13 @@ def _properties(
     for module in modules:
         for p in module.properties:
             where = f"property {p.name!r} of {p.type or 'any type'} ({module.name})"
-            if not _WORD.fullmatch(p.name) or not p.label.strip():
+            if not _WORD.fullmatch(p.name) or not str(p.label).strip():
                 raise TypeRegistryError(f"{where} needs a name of small letters and a label")
+            if p.role not in PROPERTY_ROLES or (p.role == "event_day" and p.kind != "day"):
+                raise TypeRegistryError(
+                    f"{where}: its role is one of {', '.join(r for r in PROPERTY_ROLES if r)}, "
+                    "and a day an event is dated by is of the kind day"
+                )
             if p.kind not in PROPERTY_KINDS:
                 raise TypeRegistryError(f"{where}: its kind is one of {', '.join(PROPERTY_KINDS)}")
             if not p.type:
@@ -426,7 +493,9 @@ def _properties(
                 if not p.used_for.strip():
                     raise TypeRegistryError(f"{where} says what the platform uses it for")
             elif p.type.endswith(".*"):
-                if p.type[:-2] != module.name:
+                # Only the types of a vertical carry its name in front: the core's and the
+                # platform's do not, so "all of them" would name none.
+                if p.type[:-2] != module.name or module.name in (CORE, PLATFORM):
                     raise TypeRegistryError(f"{where}: a module declares those of its own types")
             elif p.type not in things and p.type not in links:
                 raise TypeRegistryError(f"{where}: no such entity type or relationship type")

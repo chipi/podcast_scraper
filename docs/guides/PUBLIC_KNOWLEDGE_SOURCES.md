@@ -289,6 +289,7 @@ map asks the server each time whether its copy of the outlines still holds.
 | --- | --- | --- |
 | `release.left_out` | empty, or a reason you expected | is the reader dropping something real? |
 | `release.properties_not_declared` | empty | a property no type declares is shown nowhere: declare it, or stop stating it |
+| `release.values_not_of_their_kind` | empty | a word where a day is declared: is the reader wrong, or the declaration? |
 | `release.days_old` | as fresh as the publisher promises | is the address an old copy? |
 | `whole.without_any_link` | few | what is the thing for, if nothing leads to it? |
 | `whole.same_kind_and_name` | none | two things, or one with two keys? |

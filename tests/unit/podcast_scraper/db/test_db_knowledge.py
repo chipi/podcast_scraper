@@ -455,11 +455,17 @@ def test_a_property_that_no_type_declares_is_kept_and_counted(conn: Connection) 
     """A publisher adds a field overnight. The load is not refused over it: the value is kept,
     no surface shows it, and the load says how many state it, until a module declares it."""
     odd = _thing("t1", props={"description": "known", "odd": "x", "platforms": ["Linux"]})
-    other = _thing("t2", props={"odd": "y"})
+    other = _thing("t2", props={"odd": "y", "first_seen": "last spring", "platforms": "Linux"})
     link = _uses("t1", "t2", props={"description": "how", "strange": 1})
     report = _load(conn, _release([odd, other], [link]))
     assert report.undeclared == {"security.technique.odd": 2, "security.uses.strange": 1}
     assert report.as_dict()["undeclared"] == report.undeclared
+    # A value that is not of the kind its property declares is kept as the source gives it, and
+    # counted: a word where a day is meant, a text where a list is.
+    assert report.unfit == {
+        "security.technique.first_seen": 1,
+        "security.technique.platforms": 1,
+    }
     kept = conn.execute(
         select(dataset_entities.c.props).where(dataset_entities.c.label == "t1")
     ).scalar_one()
@@ -467,6 +473,7 @@ def test_a_property_that_no_type_declares_is_kept_and_counted(conn: Connection) 
     _show(conn)
     assessed = knowledge_assess.assess(conn, SPEC.provider, SPEC.dataset_id)
     assert assessed["release"]["properties_not_declared"] == report.undeclared
+    assert assessed["release"]["values_not_of_their_kind"] == report.unfit
     # What every type declares, and what the core declares for any type, is not counted.
     plain = _release([A, B], [_uses("a", "b")], day=2)
     assert _load(conn, plain, raw="plain", allow_loss=True).undeclared == {}

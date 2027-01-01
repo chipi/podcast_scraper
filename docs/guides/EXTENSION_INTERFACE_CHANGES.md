@@ -69,11 +69,12 @@ Dates are the commit dates on `main`.
   [where the ontology lives](../architecture/corpus/ontology-design.md#where-the-ontology-lives)). A new
   list in a module's ontology file, `properties`: the type each is of (`security.group`, or `security.*` for
   all of the module's), its name, the words for it, the kind of its value and a definition. The core declares
-  sixteen for any type. `GET /api/knowledge/types` gives each type's properties, and Studio shows an
+  eighteen for any type. `GET /api/knowledge/types` gives each type's properties, and Studio shows an
   entity's and a relationship's properties by them: its own list of 22 property names is gone. An event's
   page (`GET /api/attacks/one`) has a new part, `stated`: every relationship of the event that no other part
   reads, in the type's own words. A property that no type declares is kept, not shown, and counted in the
-  load's report (`undeclared`). One more table, `ontology_properties`.
+  load's report (`undeclared`); a value that is not of its property's kind is kept and counted too (`unfit`).
+  `role: event_day` on a property says that an event of the type is dated by it. One more table, `ontology_properties`.
 - **A module's relationships are in the graph with no graph code**
   ([ADR-191](../adr/ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md), decision 10). The
   graph engine has one reference layer, the preset `slice.reference`: a catalogued entity with what

@@ -153,6 +153,30 @@ def describe(module: str, counted: Optional[Mapping[str, Any]] = None) -> str:
             for t in stated
         ],
     )
+    out += [
+        "## Properties",
+        "",
+        "What a source may say of an entity or of a relationship of these types. Every type also"
+        " carries the properties of the core ([ontology design](../ontology-design.md#where-the-"
+        "ontology-lives)). A property that no type declares is kept and shown nowhere.",
+        "",
+    ]
+    declared = [
+        (of, p) for of, ps in types.properties.items() if of.startswith(f"{module}.") for p in ps
+    ]
+    out += _table(
+        ["Of", "Property", "In words", "Kind", "Definition"],
+        [
+            [
+                "every type of the module" if of.endswith(".*") else f"`{of}`",
+                f"`{p.name}`",
+                p.label,
+                p.kind.replace("_", " "),
+                p.definition,
+            ]
+            for of, p in declared
+        ],
+    )
     out += ["## Sources", ""]
     sources = [s for s in knowledge_sources.listed() if names & set(s.asserts or ())]
     out += _table(
