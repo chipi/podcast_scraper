@@ -1,34 +1,22 @@
-# The settings of reference knowledge a person may change. Loaded into the database, which is
-# what the platform reads; this file is the seed, with each setting's meaning and default.
+# The settings of reference knowledge that a person may change. Loaded into the database, which is what the
+# platform reads; this file is the seed, with each setting's meaning and default.
 # `podcast_scraper knowledge settings set <name> <value> --by <who>` changes one.
 settings:
-  - name: assets.watch_km
-    kind: whole
-    default: 300
-    minimum: 1
-    maximum: 20000
-    about: "How far from a recorded place an event with a stated point still counts as near it, in kilometres."
-  - name: assets.max_shown_ranges
-    kind: whole
-    default: 8
-    minimum: 1
-    maximum: 200
-    about: "The most version ranges a finding spells out; the rest is counted."
-  - name: exposure.max_listed
-    kind: whole
-    default: 200
-    minimum: 1
-    maximum: 200
-    about: "The most events one page of the list of events holds. The interface asks for 200 at most."
-  - name: exposure.max_documented
-    kind: whole
-    default: 10
-    minimum: 1
-    maximum: 500
-    about: "The most documents an event's page names; the count says how many there are."
-  - name: exposure.max_mentions
-    kind: whole
-    default: 10
-    minimum: 1
-    maximum: 500
-    about: "The most items that name an entity of an event's page which the page lists."
+- name: exposure.max_listed
+  kind: whole
+  default: 200
+  minimum: 1
+  maximum: 200
+  about: The most events one page of the list of events holds. The interface asks for 200 at most.
+- name: exposure.max_documented
+  kind: whole
+  default: 10
+  minimum: 1
+  maximum: 500
+  about: The most documents an event's page names; the count says how many there are.
+- name: exposure.max_mentions
+  kind: whole
+  default: 10
+  minimum: 1
+  maximum: 500
+  about: The most items that name an entity of an event's page which the page lists.

@@ -9,9 +9,10 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
-from podcast_scraper import content_types as ct, threat_reports as reports
+from podcast_scraper import content_types as ct
+from podcast_scraper.modules.security import analyses as reports
+from podcast_scraper.modules.security.analyses import orkl
 from podcast_scraper.server.corpus_digest import diversify_types_rows, TYPE_ROWS
-from podcast_scraper.threat_reports import orkl
 from tests.unit.podcast_scraper._held_to_mapping import held_to_mapping  # noqa: F401
 
 pytestmark = pytest.mark.unit
@@ -143,7 +144,7 @@ def test_a_reports_details_say_what_its_library_allows_and_lead_to_the_catalogue
     assert terms is not None and "no licence" in terms.licence and terms.url == "https://orkl.eu"
     assert kind.terms_of("Another library") is None and kind.terms_of(None) is None
     # The number is the one the catalogue's reader gives the same report (report_knowledge).
-    from podcast_scraper import report_knowledge as rk
+    from podcast_scraper.modules.security import libraries as rk
 
     link = "https://www.lab.test/a/#top"
     thing = rk._report("h1", "orkl", "T", link, "2026-01-01", "", "")

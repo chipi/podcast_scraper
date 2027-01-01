@@ -133,7 +133,7 @@ def test_3_what_a_trade_rule_sets_rules_for(world: Connection) -> None:
 def test_every_question_is_proven_here_or_says_what_is_missing() -> None:
     questions = competency_questions()["event"]
     # As the shipped module of the ontology asks them: nothing here is declared in code.
-    module = next(m for m in ontology.shipped() if m.name == "event")
+    module = next(m for m in ontology.seed() if m.name == "event")
     assert questions == module.questions and len(questions) == 5
     assert [q.number for q in questions] == list(range(1, len(questions) + 1))
     for q in questions:

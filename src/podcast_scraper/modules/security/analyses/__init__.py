@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Tuple
 
-from ..content_types import (
+from podcast_scraper.content_types import (
     ContentType,
     IndexSpec,
     ItemContext,
@@ -19,6 +19,7 @@ from ..content_types import (
     WRITTEN,
     written_index_part,
 )
+
 from . import orkl
 
 NAME = "threat_report"
@@ -32,7 +33,7 @@ TERMS = {"ORKL": orkl.TERMS}
 
 def _number(link: str) -> Tuple[str, str]:
     """A report's public number in a catalogue of reports: its address (``report_knowledge``)."""
-    from ..report_knowledge import address
+    from podcast_scraper.modules.security.libraries import address
 
     return "url", address(link)
 

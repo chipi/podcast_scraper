@@ -8,21 +8,17 @@ from typing import Any
 
 import pytest
 
-from podcast_scraper import (
-    knowledge_mappings,
-    knowledge_types as kt,
-    ontology,
-    security_knowledge as security,
-)
+from podcast_scraper import knowledge_mappings, knowledge_types as kt, ontology
 from podcast_scraper.db import schema
 from podcast_scraper.knowledge_data import UnreadableDataset
+from podcast_scraper.modules.security import readers as security
 from tests.unit.podcast_scraper._held_to_mapping import held_to_mapping  # noqa: F401
 
 pytestmark = pytest.mark.unit
 
 #: The core and the platform's own types, which every other module stands on.
-BASE = [m for m in ontology.shipped() if m.name in (kt.CORE, kt.PLATFORM)]
-_SHIPPED = kt.build(ontology.shipped())
+BASE = [m for m in ontology.seed() if m.name in (kt.CORE, kt.PLATFORM)]
+_SHIPPED = kt.build(ontology.seed())
 GADGET = replace(_SHIPPED.entity_types["product"], name="shop.gadget")
 SELLS = replace(
     _SHIPPED.relationship_types["replaced_by"],
@@ -300,16 +296,21 @@ def test_the_core_is_asked_for_every_relationship_and_not_only_where_ends_are_de
     assert types.accepts("connected_to", "security.campaign", "country")
 
 
-def test_the_shipped_readers_are_extensions_and_the_types_are_not_theirs() -> None:
-    """The readers register through the extension interface, as an installed one does. The types
-    are the ontology's, which is data: no extension declares one, and taking every extension
-    away takes no type away."""
+def test_the_shipped_verticals_are_modules_that_bring_their_readers_and_their_data() -> None:
+    """A vertical is a module: it registers through the extension interface, as an installed one
+    does, and brings its readers as code and its ontology, mappings and sources as data files of
+    its own package. No module declares a type in code."""
     from podcast_scraper import extensions
 
     shipped = {e.name: e for e in extensions.load_extensions()}
-    vocabularies = ("security", "event", "report")
+    vocabularies = ("security", "event")
     assert set(vocabularies) <= set(shipped)
-    assert all(f"podcast_scraper.{n}_knowledge" in extensions._IN_TREE for n in vocabularies)
+    assert all(f"podcast_scraper.modules.{n}" in extensions._IN_TREE for n in vocabularies)
+    # Each brings its data as files of its own package: the platform ships none for it.
+    for n in vocabularies:
+        module = shipped[n]
+        assert len(module.ontology) == 1 and len(module.mappings) == 1 and len(module.sources) == 1
+    assert [m.name for m in ontology.shipped()] == ["core", "platform"]
     assert shipped["assets"].database is not None
     assert "cisa-kev" in shipped["security"].dataset_readers
     assert not any(hasattr(e, "entity_types") for e in shipped.values())
@@ -317,9 +318,14 @@ def test_the_shipped_readers_are_extensions_and_the_types_are_not_theirs() -> No
     before = kt.registry()
     assert "security.technique" in before.entity_types
     assert before.version == "core/1 platform/1 event/1 security/1"
+    # A vertical's types come with the vertical, as data: with no module installed, an
+    # installation that was never filled knows the core and the platform's own types only. (One
+    # that was filled keeps what its database holds.)
     with extensions.use_extensions([]):
         ontology.forget()
-        assert kt.registry() == before
+        bare = kt.registry()
+        assert set(bare.entity_types) == {"product", "company", "country"}
+        assert bare.version == "core/1 platform/1" and "exposure" in bare.rules
     ontology.forget()
 
 

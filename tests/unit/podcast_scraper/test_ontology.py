@@ -47,8 +47,11 @@ questions:
 
 
 def test_the_shipped_modules_are_the_core_the_platforms_own_and_one_for_each_vertical() -> None:
-    shipped = ontology.shipped()
-    assert [m.name for m in shipped] == ["core", "platform", "event", "report", "security"]
+    """The platform ships the core and its own types. Each vertical's module comes with the
+    vertical, from a file in its own package."""
+    assert [m.name for m in ontology.shipped()] == ["core", "platform"]
+    shipped = ontology.seed()
+    assert [m.name for m in shipped] == ["core", "platform", "event", "security"]
     core = shipped[0]
     assert len(core.core_types) == 9 and len(core.core_relationships) == 16
     assert not core.entity_types and not core.relationship_types
@@ -62,7 +65,7 @@ def test_the_shipped_modules_are_the_core_the_platforms_own_and_one_for_each_ver
     assert len(found.entity_types) == 21 and len(found.relationship_types) == 22
     assert found.version == "core/1 platform/1 event/1 security/1"
     assert sorted(found.questions) == ["event", "security"]
-    assert found.modules["report"] == "1"
+    assert found.modules == {"core": "1", "platform": "1", "event": "1", "security": "1"}
 
 
 def test_a_module_is_read_from_its_text_and_builds_on_the_core() -> None:
@@ -72,7 +75,7 @@ def test_a_module_is_read_from_its_text_and_builds_on_the_core() -> None:
     assert shop.entity_types[0].examples == ("a kettle", "a lamp")
     assert shop.questions[0].gap == "No source is read yet."
     assert shop.sha256 and shop.sha256 == ontology.parse(SHOP).sha256
-    found = kt.build([*ontology.shipped(), shop])
+    found = kt.build([*ontology.seed(), shop])
     assert found.accepts("shop.sells", "company", "shop.gadget")
     assert not found.accepts("shop.sells", "product", "shop.gadget")
     assert found.version == "core/1 platform/1 event/1 security/1 shop/1"
@@ -108,7 +111,7 @@ def test_a_module_that_says_what_it_may_not_is_refused_by_name(text: str, says: 
 
 def test_what_can_harm_and_what_it_bears_on_follow_from_the_core() -> None:
     """Change the core's word and the registry follows: nothing in code names the types."""
-    shipped = ontology.shipped()
+    shipped = ontology.seed()
     text = (Path(ontology.__file__).parent / "core.yaml").read_text("utf-8")
     assert text.count("harm_at: to") == 1
     calm = ontology.parse(text.replace("harm_at: to", "harm_at: ''"))
@@ -122,7 +125,7 @@ def test_what_can_harm_and_what_it_bears_on_follow_from_the_core() -> None:
 
 
 def test_a_module_is_given_once_and_stands_on_the_core() -> None:
-    shipped = ontology.shipped()
+    shipped = ontology.seed()
     with pytest.raises(kt.TypeRegistryError, match="given twice"):
         kt.build([*shipped, shipped[-1]])
     with pytest.raises(kt.TypeRegistryError, match="names no core type"):
@@ -138,7 +141,7 @@ def test_a_process_with_no_database_reads_what_an_installation_is_filled_from(
     first = ontology.current()
     assert first == kt.build(ontology.seed()) and ontology.current() is first and asked == [1]
     # What the database holds is what is read, once it holds something.
-    shop = kt.build([*ontology.shipped(), ontology.parse(SHOP)])
+    shop = kt.build([*ontology.seed(), ontology.parse(SHOP)])
     monkeypatch.setattr(ontology, "_from_database", lambda: shop)
     assert ontology.current() is first
     ontology.forget()
@@ -175,7 +178,7 @@ def test_a_whole_number_is_a_version_and_versions_are_ordered_as_numbers() -> No
 
 
 def test_no_second_module_redeclares_the_core_and_a_question_has_one_number() -> None:
-    shipped = ontology.shipped()
+    shipped = ontology.seed()
     again = "module: shop\nversion: 1\ncore_types:\n- name: event\n  definition: Ours.\n"
     with pytest.raises(kt.TypeRegistryError, match="core type 'event' is declared twice"):
         kt.build([*shipped, ontology.parse(again)])
@@ -189,7 +192,7 @@ def test_no_second_module_redeclares_the_core_and_a_question_has_one_number() ->
 
 def test_a_release_can_say_which_version_of_every_module_it_was_read_under() -> None:
     """The platform's own types are a module with a version of its own, and so are named."""
-    shipped = ontology.shipped()
+    shipped = ontology.seed()
     assert kt.build(shipped).version == "core/1 platform/1 event/1 security/1"
     later = [replace(m, version="2") if m.name == kt.PLATFORM else m for m in shipped]
     assert kt.build(later).version == "core/1 platform/2 event/1 security/1"
@@ -201,13 +204,12 @@ SHIPPED = {
     ("core", "1"): "01c57835d0946e3df78a51197a5c83fa7805afd0fe31e8a84035df3debf9ee1a",
     ("platform", "1"): "0ffc2120c877c07af5bdfdfc5a35f544f15718ec8eba61867cd70d7ee40e1c2f",
     ("event", "1"): "11a84547451b50745005abaf28d114c96dce7cab6962f69a61cca2f412d3614e",
-    ("report", "1"): "324de9c29ce3875744b32a0b3962ba062de170a002463a02ff61fc1338de0b66",
     ("security", "1"): "20ce2c3d3f9aeb2484805a3646ae086346d9524d99b43fb0553270ce50ddb076",
 }
 
 
 def test_a_shipped_module_that_changes_carries_a_new_version() -> None:
-    assert {(m.name, m.version): m.sha256 for m in ontology.shipped()} == SHIPPED
+    assert {(m.name, m.version): m.sha256 for m in ontology.seed()} == SHIPPED
 
 
 #: The first sixteen characters of what each shipped mapping says, by its version.
@@ -255,7 +257,7 @@ def test_an_extension_brings_its_module_as_a_file(tmp_path: Path) -> None:
     file.write_text(SHOP, "utf-8")
     with extensions.use_extensions([extensions.Extension(name="shop", ontology=(file,))]):
         names = [m.name for m in ontology.seed()]
-        assert names == ["core", "platform", "event", "report", "security", "shop"]
+        assert names == ["core", "platform", "shop"]
         assert "shop.gadget" in kt.build(ontology.seed()).entity_types
 
 
@@ -265,7 +267,7 @@ def test_a_database_that_cannot_be_read_keeps_the_ontology_it_gave_last(
     """A fault is no reason to swap an installation's ontology for the shipped one."""
     from podcast_scraper.db import engines
 
-    shop = kt.build([*ontology.shipped(), ontology.parse(SHOP)])
+    shop = kt.build([*ontology.seed(), ontology.parse(SHOP)])
 
     class Broken:
         def connect(self) -> None:
@@ -296,7 +298,7 @@ def test_a_database_that_cannot_be_read_keeps_the_ontology_it_gave_last(
 def test_a_write_reads_the_ontology_it_is_checked_against() -> None:
     """Inside a transaction that has just changed the ontology, another connection sees the old
     one: whoever writes names the registry, and everything it calls reads that one."""
-    shop = kt.build([*ontology.shipped(), ontology.parse(SHOP)])
+    shop = kt.build([*ontology.seed(), ontology.parse(SHOP)])
     before = kt.registry()
     with ontology.within(shop):
         assert kt.registry() is shop and ontology.current() is shop
@@ -310,7 +312,7 @@ def test_the_rule_exposure_is_declared_in_the_core_and_the_code_reads_it() -> No
     """Its levels and the core relationship each follows are data: the code names none."""
     from podcast_scraper.db import exposure
 
-    shipped = ontology.shipped()
+    shipped = ontology.seed()
     rule = kt.build(shipped).rules["exposure"]
     assert (rule.says, rule.steps) == ("potentially affects", 1)
     assert [(lv.name, lv.core) for lv in rule.levels] == [

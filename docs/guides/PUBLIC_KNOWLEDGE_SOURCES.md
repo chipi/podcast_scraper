@@ -21,7 +21,7 @@ ORKL, the export rules and GDACS nobody could say from their pages what is allow
 
 ## The default sources
 
-The list is `src/podcast_scraper/knowledge_sources.yaml`. Each row says what its publisher allows, in the publisher's own
+Each module brings its sources in a file of its own (`src/podcast_scraper/modules/<module>/sources.yaml`). Each row says what its publisher allows, in the publisher's own
 words, and when somebody last read them.
 
 | Name | What it brings | Kind of event |
@@ -263,15 +263,15 @@ map asks the server each time whether its copy of the outlines still holds.
 3. **Decide what a thing is.** A row is seldom one: FDA's 1,112 packages are 70 shortages. Use the publisher's permanent
    key, never the name.
 4. **Decide what it bears on.** An event needs a relationship to an entity that somebody can name: a product, a
-   company, a country. Its types go into the vertical's module of the ontology (`ontology/<module>.yaml`, with a
+   company, a country. Its types go into the vertical's module of the ontology (`modules/<module>/ontology.yaml`, with a
    new version): an entity type whose core type is `event` or `condition`, and a relationship type that extends
    the core's *affects* or *has condition*. The Risks page then has it.
-5. **Write the reader** in `event_knowledge.py` or `security_knowledge.py`: a function from bytes to a `Release`. Add
-   `gather` when the source has several pages or files. Refuse what is not whole. **Write its mapping** in
-   `knowledge_mappings.yaml`: what the source's words become, and every type the reader may state. A reader that
-   states more is refused.
-6. **Add the row** to the shipped list (`knowledge_sources.yaml`), with its terms, its authority, what it may
-   assert and what it is for. A fill puts it into the database.
+5. **Write the reader** in the module's `readers.py` (`src/podcast_scraper/modules/<module>/`): a function from
+   bytes to a `Release`. Add `gather` when the source has several pages or files. Refuse what is not whole.
+   **Write its mapping** in the module's `mappings.yaml`: what the source's words become, and every type the
+   reader may state. A reader that states more is refused.
+6. **Add the row** to the module's `sources.yaml`, with its terms, its authority, what it may assert and what
+   it is for. A fill puts it into the database.
 7. **Load and assess it** (below), look at it in Studio, and write down what you found.
 
 ## Assess a source

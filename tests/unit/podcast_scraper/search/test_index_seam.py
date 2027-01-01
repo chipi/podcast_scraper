@@ -59,10 +59,10 @@ def _run(**over: Any) -> two_tier_rows.IndexRun:
     return two_tier_rows.IndexRun(**fields)
 
 
-BUILT_IN = ["podcast_episode", "news_article", "threat_report"]
+BUILT_IN = ["podcast_episode", "news_article"]
 
 
-def test_podcast_news_and_reports_are_the_indexed_types() -> None:
+def test_podcast_and_news_are_the_indexed_types_of_the_platform_itself() -> None:
     with use_extensions([]):
         assert [t.name for t in ct.indexed_types()] == BUILT_IN
 
@@ -119,7 +119,6 @@ def test_each_part_runs_once_in_order_on_one_run_then_the_live_set_is_swept(
     assert calls == [
         ("podcast", "podcast_episode", None),
         ("news", "news_article", "backend"),
-        ("written", "threat_report", "backend"),
         ("filing", FILINGS, "backend"),
     ]
     assert swept == [("m", {("transcript", "a"), ("news", "n"), ("filing", "f")}, started)]
@@ -145,7 +144,7 @@ def test_a_limited_walk_leaves_no_live_set_and_nothing_is_swept(
         two_tier_rows.build_two_tier_index_from_rows(
             Path("."), Path("lance"), engine=object(), limit_episodes=1  # type: ignore[arg-type]
         )
-    assert seen == [1, None, None]
+    assert seen == [1, None]
 
 
 def test_the_podcast_walk_runs_once_a_build() -> None:

@@ -516,8 +516,10 @@ the shape of a declaration, the checks it must pass, and what follows from the c
 and which relationship types lead from what harms to what it bears on, are worked out from the core's two flags; a
 module cannot state them.
 
-An empty installation is filled from the modules the package ships, as YAML files a person can read and review
-(`src/podcast_scraper/ontology/*.yaml`). Filling happens before every command that writes reference knowledge, or
+An empty installation is filled from the modules the package ships, as YAML files a person can read and review:
+the core and the platform's own types (`src/podcast_scraper/ontology/`), and for each installed vertical the
+file its module brings (`src/podcast_scraper/modules/<module>/ontology.yaml`). A vertical's module brings its
+mappings and its sources the same way. Filling happens before every command that writes reference knowledge, or
 by `podcast_scraper knowledge ontology fill`. After that the database is the installation's own:
 
 - `knowledge ontology show` lists the modules it holds.

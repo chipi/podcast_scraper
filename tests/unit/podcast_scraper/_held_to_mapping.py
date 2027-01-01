@@ -12,11 +12,11 @@ from typing import Any
 
 import pytest
 
-from podcast_scraper import (
-    event_knowledge,
-    knowledge_mappings,
-    report_knowledge,
-    security_knowledge,
+from podcast_scraper import knowledge_mappings
+from podcast_scraper.modules.event import readers as event_knowledge
+from podcast_scraper.modules.security import (
+    libraries as report_knowledge,
+    readers as security_knowledge,
 )
 
 

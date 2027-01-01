@@ -26,4 +26,5 @@ EXTENSION = Extension(
     name=name,
     database=DbModule(name=name, scripts=Path(__file__).with_name("history"), metadata=metadata),
     routers=_routers,
+    settings=(Path(__file__).with_name("settings.yaml"),),
 )

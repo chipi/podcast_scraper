@@ -1,8 +1,9 @@
 """Which published datasets the platform keeps: a list in the database, not in code.
 
 The platform reads the table ``knowledge_sources`` (:func:`listed`). An empty installation is
-filled (:func:`ensure`) from ``knowledge_sources.yaml`` beside this module, the shipped list, and
-from a file of the deployment's own in the same form, named by ``PODCAST_KNOWLEDGE_SOURCES``::
+filled (:func:`ensure`) from the sources its modules bring (``sources.yaml`` in each module's
+package), the shipped list, and from a file of the deployment's own in the same form, named by
+``PODCAST_KNOWLEDGE_SOURCES``::
 
     without: [capec]             # shipped ones you do without; `defaults: false` for all
     sources:
@@ -41,7 +42,6 @@ from sqlalchemy.engine import Connection
 from podcast_scraper.knowledge_data import DatasetSpec, Reader
 
 ENV_SOURCES = "PODCAST_KNOWLEDGE_SOURCES"
-SHIPPED = Path(__file__).with_name("knowledge_sources.yaml")
 _VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 #: What a header that may carry a key holds: the name of a variable, after one word such as
 #: ``Bearer`` at most. Nothing else, so that no key is written into a file or the database.
@@ -231,12 +231,29 @@ class Seed:
         return [s for s, _ in self.sources if s.name not in self.without]
 
 
+def shipped() -> list[Source]:
+    """The sources the installed modules bring, module by module in the order they are loaded,
+    and within a module in the order its file lists them. The platform itself ships none: a
+    source belongs to the vertical whose reader reads it."""
+    from podcast_scraper.extensions import load_extensions
+
+    found: list[Source] = []
+    for extension in load_extensions():
+        for path in getattr(extension, "sources", ()):
+            found += _read(Path(path)).sources
+    names = [s.name for s in found]
+    twice = sorted({n for n in names if names.count(n) > 1})
+    if twice:
+        raise SourceError(f"a source is shipped twice: {', '.join(twice)}")
+    return found
+
+
 def seed(path: Optional[Path] = None) -> Seed:
     """The shipped list and, after it, the deployment's own file; refused where one does not
     read, names a shipped source that is not there, or the two name a source or a dataset twice."""
     named = os.environ.get(ENV_SOURCES, "").strip()
     chosen = path or (Path(named) if named else None)
-    defaults = _read(SHIPPED).sources
+    defaults = shipped()
     if chosen is None:
         return Seed(tuple((s, SHIPPED_FROM) for s in defaults), frozenset())
     own = _read(chosen)
@@ -724,5 +741,5 @@ def read_file(path: Path) -> tuple[list[Source], list[str]]:
     """The sources a file of this form writes, and the shipped ones it does without: those it
     names, or every one where it says ``defaults: false``."""
     own = _read(path)
-    without = list(own.without) if own.defaults else [s.name for s in _read(SHIPPED).sources]
+    without = list(own.without) if own.defaults else [s.name for s in shipped()]
     return list(own.sources), without

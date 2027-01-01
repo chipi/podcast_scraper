@@ -37,15 +37,25 @@ Not covered by this page: changes to modules an extension imports beyond the two
 
 Dates are the commit dates on `main`.
 
-### 2026-12-29
+### 2027-01-01
 
-- **An extension can declare kinds of things and links, and readers of datasets**
-  ([RFC-148](../rfc/RFC-148-typed-things-and-stored-links.md)). Three new fields on `Extension`, all
-  empty by default: `entity_types`, `relationship_types` and `dataset_readers`. Each kind and link type is
-  named with the extension's prefix (`security.technique`); an incomplete declaration, or a name
-  declared twice, stops the registry with its name. `podcast_scraper.security_knowledge` is an example.
-  The corpus schema gains nine tables and `entities.entity_type` (`db upgrade`). A dataset shows nothing
-  until an operator sets it: `podcast_scraper knowledge show <name> yes --by <who>`.
+- **A module brings a vertical: its data as files, its readers as code**
+  ([RFC-148](../rfc/RFC-148-typed-things-and-stored-links.md),
+  [ontology design](../architecture/corpus/ontology-design.md#where-the-ontology-lives)). Six new fields on
+  `Extension`, all empty by default:
+  - `ontology`: files of ontology modules (entity types, relationship types, questions), each name with
+    the module's prefix (`security.technique`);
+  - `mappings`: files of mappings, one mapping for each of its readers;
+  - `sources`: files of sources, in the form of a deployment's own list;
+  - `reference_lists`: lists of a form the platform can check, by name;
+  - `settings`: files of settings a person may change;
+  - `dataset_readers`: the readers of its sources' file formats, by a short name.
+
+  The five kinds of data are loaded into the database, which is what the platform reads; no type is
+  declared in code. `podcast_scraper.modules.security` is an example: it also brings a content type
+  through `content_types`, which is no longer a built-in of the platform. The corpus schema gains 25
+  tables and `entities.entity_type` (`db upgrade`). A dataset shows nothing until an operator sets it:
+  `podcast_scraper knowledge show <name> yes --by <who>`.
 - Studio's `graphTypeTraits.chrome` takes an optional `icon`, the address of an image shown in the
   panels in place of the type's letter. Its optional `iconOf(nodeId)` gives one node its own, before
   the type's.

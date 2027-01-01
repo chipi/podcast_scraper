@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import Engine
 
-from podcast_scraper import jobs_worker, knowledge_refresh as kr, security_knowledge as sk
+from podcast_scraper import jobs_worker, knowledge_refresh as kr
 from podcast_scraper.db import knowledge, knowledge_store as store, leases
 from podcast_scraper.db.schema import assertions, dataset_releases, datasets
 from podcast_scraper.db.settings import normalize_url
@@ -25,6 +25,7 @@ from podcast_scraper.knowledge_data import (
     Release,
     UnreadableDataset,
 )
+from podcast_scraper.modules.security import readers as sk
 from tests.unit.podcast_scraper.db.test_corpus_writer import _empty_corpus
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 

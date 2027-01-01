@@ -19,21 +19,21 @@ from podcast_scraper import version_ranges
 from podcast_scraper.db import exposure, knowledge
 from podcast_scraper.db.viewer import Viewer
 
-SHIPPED = "security_expected.yaml"
-
 
 class BadExpectation(ValueError):
     """A row of the file that asks nothing this module can answer."""
 
 
 def rows(path: Optional[Path] = None) -> list[dict[str, Any]]:
-    """The expectations of ``path``, or those the platform holds: the reference list
-    ``expected-security`` (``knowledge_reference``), which this package ships as a file."""
+    """The expectations of ``path``, or those the platform holds: the reference lists of the
+    form ``expected`` (``knowledge_reference``), one for each module that brings one."""
     if path is None:
-        from podcast_scraper import knowledge_reference
+        from podcast_scraper import knowledge_reference as kr
 
-        held = knowledge_reference.current(knowledge_reference.EXPECTED_SECURITY)
-        return list(held.document["expected"])
+        found: list[dict[str, Any]] = []
+        for name in kr.of_form("expected"):
+            found += list(kr.current(name).document["expected"])
+        return found
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as exc:
@@ -42,10 +42,10 @@ def rows(path: Optional[Path] = None) -> list[dict[str, Any]]:
         read = yaml.safe_load(text)
     except yaml.YAMLError as exc:
         raise BadExpectation(f"the file is not YAML: {exc}") from exc
-    found = read.get("expected") if isinstance(read, dict) else None
-    if not isinstance(found, list) or not all(isinstance(r, dict) for r in found):
+    given = read.get("expected") if isinstance(read, dict) else None
+    if not isinstance(given, list) or not all(isinstance(r, dict) for r in given):
         raise BadExpectation("the file has no list `expected` of rows")
-    return found
+    return given
 
 
 def _event(conn: Connection, row: dict[str, Any]) -> Optional[dict[str, Any]]:

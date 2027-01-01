@@ -5,8 +5,9 @@ relationship type its relationship words and reference fields become, which sche
 are of, which word of ours stands for a code of its own, and, in ``states``, every entity type
 and relationship type the reader may state at all. The reader is code: it knows the file format.
 What the file's words mean is here, in the database (``knowledge_mappings``), which is what the
-platform reads. ``knowledge_mappings.yaml`` beside this module is the seed an installation is
-filled from; an installation loads a mapping of its own, or a later version of one, by command.
+platform reads. Each module brings the mappings of its own readers as a file (``mappings.yaml``
+in its package): together they are the seed an installation is filled from. An installation
+loads a mapping of its own, or its own version of one, by command.
 
 What a reader states is checked against its mapping (:func:`check`): a type the mapping does not
 declare is refused, so the mapping is the whole truth about what a source can put into the
@@ -33,7 +34,6 @@ from sqlalchemy.engine import Connection
 
 logger = logging.getLogger(__name__)
 
-SHIPPED = Path(__file__).with_name("knowledge_mappings.yaml")
 #: The kinds of term a mapping holds, and what each maps to.
 ENTITY_TYPE, RELATIONSHIP_TYPE, REFERENCE = "entity_type", "relationship_type", "reference"
 IDENTIFIER_SCHEME, WORD = "identifier_scheme", "word"
@@ -223,10 +223,11 @@ def read(path: Path) -> list[SourceMapping]:
 
 
 def seed() -> list[SourceMapping]:
-    """What an installation is filled from: the shipped mappings, and those of its extensions."""
+    """What an installation is filled from: the mappings its modules bring, each for its own
+    readers. The platform itself ships none: it has no reader of its own."""
     from podcast_scraper.extensions import load_extensions
 
-    found = read(SHIPPED)
+    found: list[SourceMapping] = []
     for extension in sorted(load_extensions(), key=lambda e: e.name):
         for path in getattr(extension, "mappings", ()):
             found += read(Path(path))

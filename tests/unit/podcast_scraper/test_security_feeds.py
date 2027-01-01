@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from podcast_scraper import security_knowledge as sk
 from podcast_scraper.knowledge_data import BAD_ROW, DatasetSpec, UnreadableDataset
+from podcast_scraper.modules.security import readers as sk
 from tests.unit.podcast_scraper._held_to_mapping import held_to_mapping  # noqa: F401
 
 pytestmark = pytest.mark.unit

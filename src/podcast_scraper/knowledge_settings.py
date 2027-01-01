@@ -1,9 +1,10 @@
 """The settings of reference knowledge a person may change, as data in the database.
 
 A setting has a name, a kind (a number, a whole number, yes or no, or a text), the bounds it must
-stay in, and a default. ``knowledge_settings.yaml`` beside this module declares them: it is the
-seed. The database (``knowledge_settings``) holds each with its value, which is what the platform
-reads (:func:`value`). A person sets a value by command; what a person set stays through a fill,
+stay in, and a default. ``knowledge_settings.yaml`` beside this module declares the platform's own,
+and a module declares its own in a file it names: together they are the seed. The database
+(``knowledge_settings``) holds each with its value, which is what the platform reads
+(:func:`value`). A person sets a value by command; what a person set stays through a fill,
 and ``reset`` gives it back to the default. Only the settings declared here exist: code reads each
 by its name.
 """
@@ -15,6 +16,7 @@ import math
 import time
 from dataclasses import dataclass
 from importlib import resources
+from pathlib import Path
 from typing import Any, Optional, Union
 
 import yaml
@@ -79,21 +81,24 @@ _declared: Optional[dict[str, Setting]] = None
 
 
 def declared() -> dict[str, Setting]:
-    """Every setting there is, by name, as this package declares them."""
+    """Every setting there is, by name: the platform's own, and those the installed modules
+    declare."""
     global _declared
     if _declared is None:
-        text = (
-            resources.files("podcast_scraper")
-            .joinpath("knowledge_settings.yaml")
-            .read_text("utf-8")
-        )
+        from podcast_scraper.extensions import load_extensions
+
+        own = resources.files("podcast_scraper").joinpath("knowledge_settings.yaml")
+        texts = [own.read_text("utf-8")]
+        for extension in sorted(load_extensions(), key=lambda e: e.name):
+            texts += [Path(p).read_text("utf-8") for p in getattr(extension, "settings", ())]
         found: dict[str, Setting] = {}
-        for row in yaml.safe_load(text)["settings"]:
-            one = Setting(**row)
-            if one.kind not in KINDS or one.name in found:
-                raise SettingError(f"setting {one.name!r} is declared twice or has no kind")
-            one.checked(one.default)
-            found[one.name] = one
+        for text in texts:
+            for row in yaml.safe_load(text)["settings"]:
+                one = Setting(**row)
+                if one.kind not in KINDS or one.name in found:
+                    raise SettingError(f"setting {one.name!r} is declared twice or has no kind")
+                one.checked(one.default)
+                found[one.name] = one
         _declared = found
     return _declared
 

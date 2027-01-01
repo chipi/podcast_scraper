@@ -7,8 +7,8 @@ the answers a vertical is expected to give. Each is kept in the database
 this package ships are the seed an installation is filled from; a person loads a version of their
 own by command, and what a person loaded is theirs: a fill never replaces it.
 
-Only the lists named in :data:`LISTS` exist: code reads each by its name, and each has a form
-that is checked when it is loaded.
+Only the lists of :func:`lists` exist: the platform's own, and those the installed modules bring.
+Code reads each by its name, and each has a form that is checked when it is loaded.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from sqlalchemy.engine import Connection
 
 logger = logging.getLogger(__name__)
 
-COUNTRIES, OUTLINES, EXPECTED_SECURITY = "countries", "country-outlines", "expected-security"
+COUNTRIES, OUTLINES = "countries", "country-outlines"
 PLATFORM = "the platform"
 _VERSION = re.compile(r"\d+(\.\d+)*")
 
@@ -138,34 +138,52 @@ class Kind:
     """One reference list the code reads: where its seed is, and what form it must have."""
 
     name: str
-    file: str
+    #: Where the list is shipped: a path inside this package, or a file a module names.
+    file: Any
     about: str
     check: Callable[[Mapping[str, Any]], Optional[str]]
 
 
-LISTS: dict[str, Kind] = {
-    k.name: k
-    for k in (
-        Kind(
-            COUNTRIES,
-            "data/countries.json",
-            "Countries by their ISO 3166 code, with the names publishers write them by.",
-            _countries,
-        ),
-        Kind(
-            OUTLINES,
-            "data/country_outlines.json",
-            "Outlines of countries, for drawing a map and telling where a point is.",
-            _outlines,
-        ),
-        Kind(
-            EXPECTED_SECURITY,
-            "security_expected.yaml",
-            "What the cybersecurity vertical is expected to answer once its sources are loaded.",
-            _expected,
-        ),
-    )
+#: The forms a list may have, by name, each with its check. A module brings a list of one of them.
+FORMS: dict[str, tuple[str, Callable[[Mapping[str, Any]], Optional[str]]]] = {
+    "countries": (
+        "Countries by their ISO 3166 code, with the names publishers write them by.",
+        _countries,
+    ),
+    "outlines": (
+        "Outlines of countries, for drawing a map and telling where a point is.",
+        _outlines,
+    ),
+    "expected": ("What a vertical is expected to answer once its sources are loaded.", _expected),
 }
+
+#: The lists the platform itself ships: those no vertical owns.
+_CORE: tuple[Kind, ...] = (
+    Kind(COUNTRIES, "data/countries.json", FORMS["countries"][0], FORMS["countries"][1]),
+    Kind(OUTLINES, "data/country_outlines.json", FORMS["outlines"][0], FORMS["outlines"][1]),
+)
+
+
+def lists() -> dict[str, Kind]:
+    """Every list there is, by name: the platform's own, and those the installed modules bring,
+    each of a form the platform knows how to check."""
+    from podcast_scraper.extensions import load_extensions
+
+    found = {k.name: k for k in _CORE}
+    for extension in sorted(load_extensions(), key=lambda e: e.name):
+        for name, (form, path) in dict(getattr(extension, "reference_lists", {})).items():
+            if form not in FORMS or name in found:
+                raise ReferenceError_(
+                    f"the module {extension.name!r} brings a list {name!r} of an unknown form "
+                    f"{form!r}, or of a name that is taken"
+                )
+            found[name] = Kind(name, Path(path), FORMS[form][0], FORMS[form][1])
+    return found
+
+
+def of_form(form: str) -> list[str]:
+    """The names of the lists of this form, in their order."""
+    return sorted(n for n, k in lists().items() if k.check is FORMS[form][1])
 
 
 @dataclass(frozen=True)
@@ -182,9 +200,10 @@ def made(name: str, doc: Any, source: str = "") -> Document:
     """The list ``name`` of this content; refused where it is not one the code reads, names no
     version, or does not have the list's form."""
     where = source or f"the list {name}"
-    kind = LISTS.get(name)
+    known = lists()
+    kind = known.get(name)
     if kind is None:
-        raise ReferenceError_(f"no list is named {name!r}: there are {', '.join(sorted(LISTS))}")
+        raise ReferenceError_(f"no list is named {name!r}: there are {', '.join(sorted(known))}")
     if not isinstance(doc, dict):
         raise ReferenceError_(f"{where} is not a table of keys and values")
     version = doc.get("version")
@@ -221,10 +240,14 @@ _seeded: dict[str, Document] = {}
 def shipped(name: str) -> Document:
     """The list as this package ships it: what an installation is filled from."""
     if name not in _seeded:
-        kind = LISTS[name]
-        text = resources.files("podcast_scraper").joinpath(kind.file).read_text("utf-8")
-        doc = yaml.safe_load(text) if kind.file.endswith(".yaml") else json.loads(text)
-        _seeded[name] = made(name, doc, kind.file)
+        kind = lists()[name]
+        if isinstance(kind.file, Path):
+            text, said = kind.file.read_text("utf-8"), kind.file.name
+        else:
+            text = resources.files("podcast_scraper").joinpath(kind.file).read_text("utf-8")
+            said = str(kind.file)
+        doc = yaml.safe_load(text) if said.endswith((".yaml", ".yml")) else json.loads(text)
+        _seeded[name] = made(name, doc, said)
     return _seeded[name]
 
 
@@ -324,7 +347,7 @@ def _lacking(conn: Connection) -> list[Document]:
     have = held(conn)
     return [
         shipped(name)
-        for name in LISTS
+        for name in lists()
         if name not in have or (have[name][2] == PLATFORM and have[name][1] != shipped(name).sha256)
     ]
 
@@ -335,7 +358,7 @@ def kept(conn: Connection) -> list[str]:
     return sorted(
         n
         for n, (_v, sha, by) in have.items()
-        if n in LISTS and by != PLATFORM and sha != shipped(n).sha256
+        if n in lists() and by != PLATFORM and sha != shipped(n).sha256
     )
 
 
@@ -352,8 +375,8 @@ def reset(conn: Connection, name: str) -> bool:
     later builds again. Whether anything was written."""
     from podcast_scraper.db.schema import knowledge_reference as t
 
-    if name not in LISTS:
-        raise ReferenceError_(f"no list is named {name!r}: there are {', '.join(sorted(LISTS))}")
+    if name not in lists():
+        raise ReferenceError_(f"no list is named {name!r}: there are {', '.join(sorted(lists()))}")
     _alone(conn)
     before, doc = held(conn).get(name), shipped(name)
     if before is not None and before[1] == doc.sha256:

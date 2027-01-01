@@ -45,9 +45,9 @@ def _count(conn: Connection, table: Any) -> int:
 
 def test_an_empty_installation_is_filled_from_the_seed_once(conn: Connection) -> None:
     assert ontology.stored(conn) == []
-    assert ontology.ensure(conn) == ["core", "platform", "event", "report", "security"]
+    assert ontology.ensure(conn) == ["core", "platform", "event", "security"]
     assert ontology.ensure(conn) == []
-    assert _count(conn, t.ontology_modules) == 5 and _count(conn, t.ontology_versions) == 5
+    assert _count(conn, t.ontology_modules) == 4 and _count(conn, t.ontology_versions) == 4
     assert _count(conn, t.ontology_core_types) == 9
     assert _count(conn, t.ontology_core_relationships) == 16
     assert _count(conn, t.ontology_entity_types) == 21
@@ -60,9 +60,9 @@ def test_an_empty_installation_is_filled_from_the_seed_once(conn: Connection) ->
 def test_what_is_read_back_is_what_was_written(conn: Connection) -> None:
     """Every field of every type, and what follows from the core with it."""
     ontology.ensure(conn)
-    assert ontology.stored(conn) == ontology.shipped()
+    assert ontology.stored(conn) == ontology.seed()
     found = kt.build(ontology.stored(conn))
-    assert found == kt.build(ontology.shipped()) == ontology.for_writing(conn)
+    assert found == kt.build(ontology.seed()) == ontology.for_writing(conn)
     assert found.entity_types["security.weakness"].harmful
     assert found.relationship_types["security.weakness_in"].bears_on
     assert not found.relationship_types["connected_to"].core
@@ -121,12 +121,12 @@ def test_a_module_that_does_not_hold_together_changes_nothing(conn: Connection) 
 
 def test_a_later_version_in_the_database_is_the_installations_and_is_left(conn: Connection) -> None:
     ontology.ensure(conn)
-    report = next(m for m in ontology.shipped() if m.name == "report")
-    text = "module: report\nversion: '1.10'\ntitle: Reports, ours\n"
-    assert ontology.load(conn, ontology.parse(text), by="ada")
+    event = next(m for m in ontology.seed() if m.name == "event")
+    mine = replace(event, version="1.10", title="Events, ours", sha256="ours")
+    assert ontology.load(conn, mine, by="ada")
     assert ontology.ensure(conn) == []
-    assert {m.name: m.version for m in ontology.stored(conn)}["report"] == "1.10"
-    assert ontology._number("1.10") > ontology._number(report.version) > ontology._number("0.9")
+    assert {m.name: m.version for m in ontology.stored(conn)}["event"] == "1.10"
+    assert ontology._number("1.10") > ontology._number(event.version) > ontology._number("0.9")
 
 
 def test_a_type_that_a_dataset_states_something_of_cannot_be_taken_away(conn: Connection) -> None:
@@ -160,7 +160,7 @@ def test_a_module_is_taken_out_under_the_same_checks_and_its_versions_stay(
     stored_things._load(conn, release)
     with pytest.raises(kt.TypeRegistryError, match="stored entities are of: event.shortage"):
         ontology.remove(conn, "event")
-    assert len(ontology.stored(conn)) == 5
+    assert len(ontology.stored(conn)) == 4
 
 
 class _Engine:
@@ -206,7 +206,7 @@ def test_the_platform_reads_the_ontology_from_the_database(
 
 def test_a_fill_brings_an_earlier_version_up_to_the_shipped_one(conn: Connection) -> None:
     """The path of every later build: the database holds version 0 of a module, the seed 1."""
-    shipped = ontology.shipped()
+    shipped = ontology.seed()
     event = next(m for m in shipped if m.name == "event")
     old = replace(event, version="0", sha256="old", entity_types=event.entity_types[:2])
     older = [m for m in shipped if m.name in ("core", "platform")]
@@ -214,7 +214,7 @@ def test_a_fill_brings_an_earlier_version_up_to_the_shipped_one(conn: Connection
     for module in (*older, replace(old, relationship_types=())):
         ontology._write(conn, module, "the platform")
     assert {m.name: m.version for m in ontology.stored(conn)}["event"] == "0"
-    assert ontology.ensure(conn) == ["event", "report", "security"]
+    assert ontology.ensure(conn) == ["event", "security"]
     held = {m.name: m for m in ontology.stored(conn)}
     assert held["event"] == event and len(held["event"].entity_types) == 3
     by = dict(conn.execute(select(t.ontology_modules.c.name, t.ontology_modules.c.loaded_by)).all())
@@ -231,7 +231,7 @@ def test_a_fill_that_only_holds_together_as_a_whole_goes_in_as_a_whole(
     """A build ships two modules: one declares a core relationship, the other a type that extends
     it. The next build drops both. Module by module the first would be refused, since the old
     second module still needs it; a fill puts them in together."""
-    shipped = ontology.shipped()
+    shipped = ontology.seed()
     base = ontology.parse(
         "module: trade\nversion: 1\ncore_relationships:\n"
         "- {name: sells_to, from_types: [agent], to_types: [agent]}\n"
@@ -264,30 +264,30 @@ def test_what_a_person_loaded_is_theirs_and_a_later_build_never_stops_the_fill(
     text, and then a version 3. Neither replaces the person's, and neither is refused: a fill
     that tried to settle two texts of one number would stop every write."""
     ontology.ensure(conn)
-    shipped = ontology.shipped()
-    report = next(m for m in shipped if m.name == "report")
-    mine = ontology.parse("module: report\nversion: '2'\ntitle: Reports, ours\n")
+    shipped = ontology.seed()
+    report = next(m for m in shipped if m.name == "event")
+    mine = replace(report, version="2", title="Reports, ours", sha256="mine")
     assert ontology.load(conn, mine, by="ada")
     for version in ("2", "3"):
         theirs = replace(report, version=version, title="Reports, rewritten", sha256=f"b{version}")
-        rest = [m for m in shipped if m.name != "report"]
+        rest = [m for m in shipped if m.name != "event"]
         monkeypatch.setattr(ontology, "seed", lambda theirs=theirs, rest=rest: [*rest, theirs])
-        assert ontology.ensure(conn) == [] and ontology.kept(conn) == ["report"]
-        assert ontology.by_name(ontology.stored(conn), "report").title == "Reports, ours"
+        assert ontology.ensure(conn) == [] and ontology.kept(conn) == ["event"]
+        assert ontology.by_name(ontology.stored(conn), "event").title == "Reports, ours"
     # The person gives it back: the build's takes its place, and follows later builds again.
-    assert ontology.reset(conn, "report") and not ontology.reset(conn, "report")
-    assert ontology.by_name(ontology.stored(conn), "report").title == "Reports, rewritten"
-    assert ontology.owners(conn)["report"] == "the platform" and ontology.kept(conn) == []
+    assert ontology.reset(conn, "event") and not ontology.reset(conn, "event")
+    assert ontology.by_name(ontology.stored(conn), "event").title == "Reports, rewritten"
+    assert ontology.owners(conn)["event"] == "the platform" and ontology.kept(conn) == []
     with pytest.raises(kt.TypeRegistryError, match="ships no module 'shop'"):
         ontology.reset(conn, "shop")
     # The person's version 2 is history now. A build that later ships its own version 2 is not
     # refused for the number, and a person still picks a number of their own.
     second = replace(report, version="2", title="Reports, the build's second", sha256="build2")
-    rest = [m for m in shipped if m.name != "report"]
+    rest = [m for m in shipped if m.name != "event"]
     monkeypatch.setattr(ontology, "seed", lambda: [*rest, second])
-    assert ontology.ensure(conn) == ["report"]
-    assert ontology.by_name(ontology.stored(conn), "report").title == "Reports, the build's second"
-    again = ontology.parse("module: report\nversion: '2'\ntitle: Reports, ours again\n")
+    assert ontology.ensure(conn) == ["event"]
+    assert ontology.by_name(ontology.stored(conn), "event").title == "Reports, the build's second"
+    again = replace(report, version="2", title="Reports, ours again", sha256="again")
     with pytest.raises(kt.TypeRegistryError, match="still says version 2"):
         ontology.load(conn, again, by="ada")
 
@@ -300,7 +300,7 @@ def test_a_relationship_type_that_a_dataset_states_today_cannot_be_taken_away(
     ontology.ensure(conn)
     things = [stored_things._thing("g", entity_type="security.group"), stored_things._thing("t")]
     stored_things._load(conn, stored_things._release(things, [stored_things._uses("g", "t")]))
-    security = next(m for m in ontology.shipped() if m.name == "security")
+    security = next(m for m in ontology.seed() if m.name == "security")
     without = replace(
         security,
         version="2",
@@ -347,16 +347,20 @@ def test_a_version_names_one_text_for_ever(conn: Connection) -> None:
     assert conn.execute(kept.where(t.ontology_versions.c.module == "shop")).scalar_one() == 1
 
 
-def test_a_shipped_module_that_was_removed_comes_back_with_the_next_fill(conn: Connection) -> None:
+def test_a_shipped_module_that_was_removed_comes_back_with_the_next_fill(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    notes = ontology.parse("module: notes\nversion: 1\ntitle: Notes\n")
+    monkeypatch.setattr(ontology, "seed", lambda shipped=ontology.seed(): [*shipped, notes])
     ontology.ensure(conn)
-    assert ontology.remove(conn, "report")
-    assert ontology.ensure(conn) == ["report"]
+    assert ontology.remove(conn, "notes")
+    assert ontology.ensure(conn) == ["notes"]
 
 
 def test_a_load_of_a_dataset_fills_the_ontology_first(conn: Connection) -> None:
     assert ontology.stored(conn) == []
     found = ontology.for_writing(conn)
-    assert len(ontology.stored(conn)) == 5 and "security.technique" in found.entity_types
+    assert len(ontology.stored(conn)) == 4 and "security.technique" in found.entity_types
 
 
 # --- Through the command line and with real commits: each cleans up what it committed. ---
@@ -399,12 +403,12 @@ def test_the_commands_show_fill_load_and_remove(
     assert (code, out) == (0, "") and "holds no ontology yet" in err
     code, out, _ = run("fill")
     assert code == 0 and json.loads(out) == {
-        "loaded": ["core", "platform", "event", "report", "security"],
+        "loaded": ["core", "platform", "event", "security"],
         "kept": [],
     }
     assert json.loads(run("fill")[1]) == {"loaded": [], "kept": []}
     code, out, _ = run("show")
-    assert code == 0 and len(out.splitlines()) == 5
+    assert code == 0 and len(out.splitlines()) == 4
     assert "9 core types  16 core relationships" in out and "15 entity types" in out
     file = tmp_path / "shop.yaml"
     file.write_text(SHOP, "utf-8")
@@ -450,7 +454,7 @@ def test_a_command_that_writes_fills_the_ontology_before_it_reads_the_sources(
 
     monkeypatch.setattr(knowledge_cli, "known", known)
     assert run_knowledge_cli(parse_knowledge_argv(["undo", "test/nothing"]), log) == 1
-    assert seen == [5]
+    assert seen == [4]
     capsys.readouterr()
 
     def unfit() -> Any:
@@ -485,6 +489,6 @@ def test_two_processes_that_fill_at_once_fill_it_once(committed: Any) -> None:
     for thread in threads:
         thread.join(timeout=30)
     assert failed == []
-    assert sorted(loaded, key=len) == [[], ["core", "platform", "event", "report", "security"]]
+    assert sorted(loaded, key=len) == [[], ["core", "platform", "event", "security"]]
     with committed.connect() as c:
-        assert _count(c, t.ontology_modules) == 5 and _count(c, t.ontology_versions) == 5
+        assert _count(c, t.ontology_modules) == 4 and _count(c, t.ontology_versions) == 4

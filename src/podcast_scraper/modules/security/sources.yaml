@@ -1,9 +1,10 @@
-# The default sources: what `podcast_scraper knowledge refresh` fills an empty platform with, and
-# what the `knowledge` data job keeps up to date. docs/guides/PUBLIC_KNOWLEDGE_SOURCES.md describes
-# each. To add your own, or do without one of these, write a file of your own and name it in
-# PODCAST_KNOWLEDGE_SOURCES: do not edit this one.
+# The sources of the security module: what `podcast_scraper knowledge refresh` fills an empty
+# platform with when this module is installed. They are loaded into the database, which is what the
+# platform reads. docs/guides/PUBLIC_KNOWLEDGE_SOURCES.md describes each. To add your own, or do
+# without one of these, write a file of your own and name it in PODCAST_KNOWLEDGE_SOURCES, or use
+# `podcast_scraper knowledge sources`: do not edit this one.
 #
-# In order: a source whose links lead to another's things comes after it.
+# In order: a source whose relationships lead to another's entities comes after it.
 sources:
   - name: attack-enterprise
     authority: curator
@@ -327,116 +328,3 @@ sources:
       commercial: "unclear"
     keeps: true
     about: The threat reports of the last year, by title, publisher and address. Never their files or texts.
-  - name: fda-shortages
-    authority: curator
-    asserts: [event.short_of, makes]
-    covers: "Medicines in shortage in the United States, with who makes each."
-    lacks: "Who depends on a medicine; other countries."
-    reader: fda-shortages
-    provider: fda
-    dataset_id: drug-shortages
-    title: Drug shortages in the United States
-    url: https://api.fda.gov/drug/shortages.json?search=status:%22Current%22&limit=1000
-    landing_url: https://www.accessdata.fda.gov/scripts/drugshortages/
-    licence: CC0-1.0
-    licence_url: https://open.fda.gov/license/
-    credit: Data provided by the U.S. Food and Drug Administration (openFDA).
-    terms:
-      url: https://open.fda.gov/terms/
-      says: "You can copy, modify, distribute, and perform the work, even for commercial purposes, all without asking permission."
-      checked_on: 2026-12-30
-      show: "yes"
-      commercial: "yes"
-      train: "yes"
-    about: Medicines that are short now, who makes them and why they are short.
-  - name: us-export-rules
-    authority: curator
-    asserts: [event.limits]
-    covers: "Rules on exports from the United States, with the goods and countries their titles name."
-    lacks: "A rule's goods and destination as one statement; end users."
-    reader: us-export-rules
-    provider: us-bis
-    dataset_id: export-rules
-    title: Rules on exports from the United States
-    url: https://www.federalregister.gov/api/v1/documents.json?conditions[agencies][]=industry-and-security-bureau&conditions[type][]=RULE&per_page=100&order=newest&fields[]=document_number&fields[]=title&fields[]=abstract&fields[]=publication_date&fields[]=effective_on&fields[]=html_url&fields[]=action
-    landing_url: https://www.federalregister.gov/agencies/industry-and-security-bureau
-    licence: Not stated where it was read
-    credit: "Federal Register, rules of the Bureau of Industry and Security (BIS)."
-    terms:
-      url: https://www.federalregister.gov/reader-aids/policy/legal-status
-      checked_on: 2026-12-30
-      show: "unclear"
-      commercial: "unclear"
-    keeps: true
-    about: Who may be sold what, such as chips. The newest 100 rules; older ones stay once loaded.
-  - name: usgs-earthquakes
-    authority: curator
-    asserts: [event.hit]
-    covers: "Strong or harmful earthquakes, each with the country its place names and the point it was at."
-    lacks: "The area it reached."
-    reader: usgs-earthquakes
-    provider: usgs
-    dataset_id: earthquakes
-    title: Strong and harmful earthquakes
-    url: https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_month.geojson
-    landing_url: https://earthquake.usgs.gov/earthquakes/
-    licence: U.S. Public Domain
-    licence_url: https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
-    credit: "Credit: U.S. Geological Survey"
-    terms:
-      url: https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
-      says: "USGS-authored or produced data and information are considered to be in the U.S. Public Domain."
-      checked_on: 2026-12-30
-      show: "yes"
-      commercial: "unclear"
-    keeps: true
-    keep_days: 1095
-    matters_days: 90
-    about: Magnitude 6 and more, or with damage expected, of the last 30 days. A handful a month.
-  - name: gdacs
-    authority: curator
-    asserts: [event.hit]
-    covers: "Disasters worldwide rated orange or red, with the countries they struck and one point of each."
-    lacks: "The area it reached: for a drought or a storm the point is one of a wide area."
-    reader: gdacs
-    provider: gdacs
-    dataset_id: disasters
-    title: Disasters worldwide, rated orange or red
-    url: https://www.gdacs.org/xml/rss.xml
-    landing_url: https://www.gdacs.org/
-    licence: Not stated for its data
-    licence_url: https://www.gdacs.org/About/termofuse.aspx
-    credit: Global Disaster Alert and Coordination System (GDACS), United Nations and European Commission.
-    terms:
-      url: https://www.gdacs.org/About/termofuse.aspx
-      checked_on: 2026-12-30
-      show: "unclear"
-      commercial: "unclear"
-    keeps: true
-    keep_days: 1095
-    matters_days: 90
-    about: Floods, droughts, storms, fires, eruptions and earthquakes that can do harm, with their countries.
-  - name: nhc-storms
-    authority: curator
-    asserts: [event.hit]
-    covers: "Tropical storms active near the Americas."
-    lacks: "The countries on its path; storms elsewhere."
-    reader: nhc-storms
-    provider: noaa
-    dataset_id: tropical-storms
-    title: Active tropical storms near the Americas
-    url: https://www.nhc.noaa.gov/CurrentStorms.json
-    landing_url: https://www.nhc.noaa.gov/
-    licence: Public domain
-    licence_url: https://www.weather.gov/disclaimer
-    credit: NOAA, National Hurricane Center.
-    terms:
-      url: https://www.weather.gov/disclaimer
-      says: "are in the public domain, unless specifically noted otherwise, and may be used without charge for any lawful purpose"
-      checked_on: 2026-12-30
-      show: "yes"
-      commercial: "unclear"
-    keeps: true
-    keep_days: 1095
-    matters_days: 30
-    about: Hurricanes and storms as they are now. Empty out of season, from December to May.

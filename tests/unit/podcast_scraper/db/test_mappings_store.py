@@ -21,12 +21,12 @@ from podcast_scraper import (
     knowledge_refresh as kr,
     knowledge_types as kt,
     ontology,
-    security_knowledge as sk,
 )
 from podcast_scraper.db import schema as t
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.knowledge_cli import parse_knowledge_argv, run_knowledge_cli
 from podcast_scraper.knowledge_data import DatasetSpec, Reader
+from podcast_scraper.modules.security import readers as sk
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
 pytestmark = pytest.mark.unit
@@ -76,7 +76,8 @@ def _count(conn: Connection, table: Any) -> int:
 
 
 def test_every_shipped_reader_has_a_mapping_and_no_table_of_words_is_left_in_code() -> None:
-    from podcast_scraper import event_knowledge as ek, report_knowledge as rk
+    from podcast_scraper.modules.event import readers as ek
+    from podcast_scraper.modules.security import libraries as rk
 
     shipped = {m.name: m for m in km.seed()}
     assert len(shipped) == 14

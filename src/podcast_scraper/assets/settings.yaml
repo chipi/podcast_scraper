@@ -1,0 +1,16 @@
+# The settings of the asset inventory that a person may change. Loaded into the database, which is what the
+# platform reads; this file is the seed, with each setting's meaning and default.
+# `podcast_scraper knowledge settings set <name> <value> --by <who>` changes one.
+settings:
+- name: assets.watch_km
+  kind: whole
+  default: 300
+  minimum: 1
+  maximum: 20000
+  about: How far from a recorded place an event with a stated point still counts as near it, in kilometres.
+- name: assets.max_shown_ranges
+  kind: whole
+  default: 8
+  minimum: 1
+  maximum: 200
+  about: The most version ranges a finding spells out; the rest is counted.

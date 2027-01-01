@@ -151,7 +151,7 @@ Counted on 2026-12-29 on MITRE ATT&CK's public STIX 2.1 files. They shape severa
 - Only `pipeline_rw` writes corpus tables; reads use `corpus_ro`.
 - An id already served never changes.
 - Names of private modules and their kinds do not appear in the platform's schema or code. The security
-  vocabulary (`podcast_scraper.security_knowledge`) is public and ships with the platform.
+  vocabulary (`podcast_scraper.modules.security`) is public and ships with the platform.
 - Assumption: a reference dataset can name each of its things by a key that is stable across releases.
   A dataset that cannot is not loadable by this design.
 

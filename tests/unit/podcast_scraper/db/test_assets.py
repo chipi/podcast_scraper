@@ -15,11 +15,11 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.engine import Connection
 
-from podcast_scraper import security_knowledge as sk
 from podcast_scraper.assets import findings as af, store
 from podcast_scraper.assets.tables import statuses
 from podcast_scraper.db import rw_engine
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.modules.security import readers as sk
 from tests._database import worker_database_url
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_knowledge import _load, _show, SPEC

@@ -1,6 +1,0 @@
-# The vocabulary of the vertical 'report'. Loaded into the database, which is what the platform reads.
-module: report
-version: '1'
-title: Reports
-entity_types: []
-relationship_types: []

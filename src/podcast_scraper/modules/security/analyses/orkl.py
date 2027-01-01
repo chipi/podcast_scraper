@@ -16,9 +16,9 @@ from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlencode
 
-from ..config import DEFAULT_USER_AGENT
-from ..content_types import SourceItem, SourceTerms, Transport
-from ..rss import downloader
+from podcast_scraper.config import DEFAULT_USER_AGENT
+from podcast_scraper.content_types import SourceItem, SourceTerms, Transport
+from podcast_scraper.rss import downloader
 
 logger = logging.getLogger(__name__)
 

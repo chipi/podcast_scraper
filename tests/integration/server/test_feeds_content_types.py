@@ -31,16 +31,16 @@ def _feeds(tmp_path: Path) -> dict:
     return body
 
 
-def test_a_public_server_offers_podcasts_news_and_reports(tmp_path: Path) -> None:
-    """The built-in types: podcasts over RSS enclosures, news over RSS, threat reports from ORKL."""
+def test_a_public_server_offers_podcasts_and_news(tmp_path: Path) -> None:
+    """The built-in types: podcasts over RSS enclosures and news over RSS. A vertical's type,
+    such as the security module's, is offered when the module is installed."""
     with use_extensions([]):
         body = _feeds(tmp_path)
     assert body["content_types"] == [
         {"name": "podcast_episode", "default_transport": "rss_enclosure", "source_kind": "podcast"},
         {"name": "news_article", "default_transport": "rss", "source_kind": "news"},
-        {"name": "threat_report", "default_transport": "orkl", "source_kind": "report"},
     ]
-    assert body["transports"] == ["guardian", "hn", "orkl", "rss", "rss_enclosure"]
+    assert body["transports"] == ["guardian", "hn", "rss", "rss_enclosure"]
 
 
 def test_a_type_an_extension_registers_is_offered_with_its_transport(tmp_path: Path) -> None:
@@ -53,11 +53,4 @@ def test_a_type_an_extension_registers_is_offered_with_its_transport(tmp_path: P
         "default_transport": "report_api",
         "source_kind": "report",
     }
-    assert body["transports"] == [
-        "guardian",
-        "hn",
-        "orkl",
-        "report_api",
-        "rss",
-        "rss_enclosure",
-    ]
+    assert body["transports"] == ["guardian", "hn", "report_api", "rss", "rss_enclosure"]

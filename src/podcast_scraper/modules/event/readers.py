@@ -15,7 +15,6 @@ from typing import Any, Callable, Mapping, Sequence
 
 from podcast_scraper import knowledge_mappings
 from podcast_scraper.countries import named_in, names as country_names
-from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
     Entity,
@@ -463,6 +462,3 @@ dataset_readers: Mapping[str, Reader] = {
     "nhc-storms": Reader(read=read_nhc, version="2"),
     "us-export-rules": Reader(read=read_bis),
 }
-
-
-EXTENSION = Extension(name=name, dataset_readers=dataset_readers)

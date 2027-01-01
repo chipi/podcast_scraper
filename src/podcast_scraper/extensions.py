@@ -155,9 +155,8 @@ EngagementSeries = Callable[[Path, "str | None", "dict[str, int] | None"], dict[
 #: installed packages now (ADR-170); these three are the vocabularies of reference knowledge that
 #: ship with the platform, registered through the interface as an installed one would be.
 _IN_TREE: tuple[str, ...] = (
-    "podcast_scraper.security_knowledge",
-    "podcast_scraper.event_knowledge",
-    "podcast_scraper.report_knowledge",
+    "podcast_scraper.modules.security",
+    "podcast_scraper.modules.event",
     "podcast_scraper.assets",
 )
 
@@ -362,6 +361,15 @@ class Extension:
     #: Files of mappings for the extension's readers (``podcast_scraper.knowledge_mappings``):
     #: how each reads its source's own words in the ontology's terms. Data, as the ontology is.
     mappings: Sequence[Any] = ()
+    #: Files of sources the extension brings (``podcast_scraper.knowledge_sources``): where its
+    #: datasets are fetched from, on what ground each may assert, what its publisher allows.
+    sources: Sequence[Any] = ()
+    #: Reference lists the extension brings (``podcast_scraper.knowledge_reference``), by name:
+    #: ``(form, file)``, the form being one the platform knows how to check, such as ``expected``.
+    reference_lists: Mapping[str, Any] = field(default_factory=dict)
+    #: Files of settings the extension declares (``podcast_scraper.knowledge_settings``): values
+    #: a person may change, each with its kind, bounds and default.
+    settings: Sequence[Any] = ()
     #: Dataset readers by name (``podcast_scraper.knowledge_data.Reader``): what
     #: ``podcast_scraper knowledge load`` turns a dataset's file into a release with.
     dataset_readers: Mapping[str, Any] = field(default_factory=dict)

@@ -13,7 +13,6 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping, Optional
 
 from podcast_scraper import knowledge_mappings
-from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
     Entity,
@@ -251,6 +250,3 @@ dataset_readers: Mapping[str, Reader] = {
     "malpedia": Reader(read=read_malpedia, gather=gather_malpedia),
     "orkl": Reader(read=read_orkl, gather=gather_orkl),
 }
-
-
-EXTENSION = Extension(name=name, dataset_readers=dataset_readers)

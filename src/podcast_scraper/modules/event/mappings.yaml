@@ -1,0 +1,61 @@
+# How the sources of the event module are read in the ontology's terms: a mapping for each of its
+# readers. Loaded into the database, which is what the platform reads; this file is the seed.
+# docs/guides/PUBLIC_KNOWLEDGE_SOURCES.md says how to load a mapping of your own.
+#
+# `states` lists every entity type and relationship type a reader may state beside those its
+# tables map to. What a reader states and its mapping does not declare is refused.
+mappings:
+- name: fda-shortages
+  version: '1'
+  about: 'FDA''s list of drug shortages: a shortage, the product it is of, and its makers.'
+  states:
+    entity_types:
+    - company
+    - event.shortage
+    - product
+    relationship_types:
+    - event.short_of
+    - makes
+- name: usgs-earthquakes
+  version: '1'
+  about: 'USGS''s significant earthquakes: an earthquake and the countries it hit.'
+  states:
+    entity_types:
+    - country
+    - event.disaster
+    relationship_types:
+    - event.hit
+- name: gdacs
+  version: '1'
+  about: 'GDACS''s alerts: a disaster and the countries it hit.'
+  words:
+    EQ: Earthquake
+    TC: Tropical storm
+    FL: Flood
+    VO: Eruption
+    DR: Drought
+    WF: Wildfire
+  states:
+    entity_types:
+    - country
+    - event.disaster
+    relationship_types:
+    - event.hit
+- name: nhc-storms
+  version: '1'
+  about: The US National Hurricane Center's active storms.
+  states:
+    entity_types:
+    - event.disaster
+    relationship_types:
+    - event.hit
+- name: us-export-rules
+  version: '1'
+  about: 'Rules of the US Bureau of Industry and Security: a rule, the goods and the countries it limits.'
+  states:
+    entity_types:
+    - country
+    - event.rule
+    - product
+    relationship_types:
+    - event.limits

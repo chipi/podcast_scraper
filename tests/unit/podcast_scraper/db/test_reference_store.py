@@ -64,7 +64,7 @@ SHIPPED = {
 
 
 def test_the_shipped_lists_and_no_list_left_in_code() -> None:
-    assert {(n, kr.shipped(n).version): kr.shipped(n).sha256[:16] for n in kr.LISTS} == SHIPPED
+    assert {(n, kr.shipped(n).version): kr.shipped(n).sha256[:16] for n in kr.lists()} == SHIPPED
     assert len(kr.shipped("countries").document["names"]) == 249
     assert len(kr.shipped("country-outlines").document["outlines"]) == 240
     assert len(kr.shipped("expected-security").document["expected"]) == 33
@@ -113,7 +113,7 @@ def test_an_empty_installation_is_filled_and_reads_back_what_was_written(conn: C
     assert kr.held(conn) == {} and kr.stored(conn, "countries") is None
     assert kr.ensure(conn) == ["countries", "country-outlines", "expected-security"]
     assert kr.ensure(conn) == []
-    for name in kr.LISTS:
+    for name in kr.lists():
         got = kr.stored(conn, name)
         assert got is not None and got.document == kr.shipped(name).document
         assert got.sha256 == kr.shipped(name).sha256

@@ -541,11 +541,12 @@ def _from_extensions() -> Tuple[List[ContentType], List[Transport]]:
 
 
 def _public_builtins() -> Tuple[List[ContentType], List[Transport]]:
-    """Public's built-in types after podcast: news (ADR-177 decision 5) and threat reports. Imported
-    here, not at module load, because both packages import this module."""
-    from . import news, threat_reports
+    """Public's built-in type after podcast: news (ADR-177 decision 5). Imported here, not at
+    module load, because the package imports this module. A vertical's own type, such as the
+    security module's threat analysis, comes through the extension interface."""
+    from . import news
 
-    return [*news.TYPES, *threat_reports.TYPES], [*news.TRANSPORTS, *threat_reports.TRANSPORTS]
+    return [*news.TYPES], [*news.TRANSPORTS]
 
 
 def registry() -> Tuple[Dict[str, ContentType], Dict[str, Transport]]:

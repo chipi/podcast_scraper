@@ -529,7 +529,7 @@ def test_a_command_that_writes_fills_the_list_first_and_reads_it_from_the_databa
     log = logging.getLogger("test")
     assert run_knowledge_cli(parse_knowledge_argv(["undo", "test/nothing"]), log) == 1
     with committed.connect() as c:
-        assert len(ks.stored(c)) == 20 and len(ontology.stored(c)) == 5
+        assert len(ks.stored(c)) == 20 and len(ontology.stored(c)) == 4
     capsys.readouterr()
     with committed.begin() as c:
         ks.enable(c, "capec", False, by="ada")

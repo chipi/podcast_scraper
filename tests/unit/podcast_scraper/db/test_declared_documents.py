@@ -62,10 +62,12 @@ def test_podcast_and_news_declare_what_the_fixed_lists_said() -> None:
     ``documents_kind_check``) and the version policy (``corpus_writer.DOCUMENT_VERSIONS``)."""
     with use_extensions([]):
         assert ct.gi_content_types() == ("podcast_episode", "news_article")
-        assert ct.document_kinds() == frozenset({"transcript", "article", "report"})
+        assert ct.document_kinds() == frozenset({"transcript", "article"})
         types = ct.registry()[0]
     policy = {name: t.keeps_versions for name, t in types.items()}
-    assert policy == {"podcast_episode": False, "news_article": True, "threat_report": False}
+    assert policy == {"podcast_episode": False, "news_article": True}
+    # A module's type declares its own kind of document, and it is known when the module is.
+    assert "report" in ct.document_kinds()
     assert types["podcast_episode"].text_shape == ct.TIMED
     assert types["news_article"].text_shape == ct.WRITTEN
 

@@ -8,12 +8,9 @@ from typing import Any, Optional
 
 import pytest
 
-from podcast_scraper import (
-    knowledge_refresh as kr,
-    knowledge_sources as ks,
-    security_knowledge as sk,
-)
+from podcast_scraper import knowledge_refresh as kr, knowledge_sources as ks
 from podcast_scraper.knowledge_data import DatasetSpec, UnreadableDataset
+from podcast_scraper.modules.security import readers as sk
 
 pytestmark = pytest.mark.unit
 

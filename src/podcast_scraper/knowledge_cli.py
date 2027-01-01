@@ -408,7 +408,8 @@ def _reference(args: argparse.Namespace) -> int:
                 print(json.dumps(whole.document, ensure_ascii=False, indent=1))
                 return 0
             for name, (version, _sha, loaded_by) in sorted(have.items()):
-                about = kr.LISTS[name].about if name in kr.LISTS else ""
+                known = kr.lists()
+                about = known[name].about if name in known else ""
                 print(f"{name:20} {version:6} loaded by {loaded_by}  {about}")
             if not have:
                 print(

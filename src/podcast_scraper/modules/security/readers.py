@@ -17,7 +17,6 @@ from typing import Any, Callable, Mapping, Optional, Sequence
 from urllib.parse import quote
 
 from podcast_scraper import cpe_names, knowledge_mappings, purl_names
-from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
     Entity,
@@ -1084,6 +1083,3 @@ dataset_readers: Mapping[str, Reader] = {
     "misp-actors": Reader(read_misp_actors),
     "attack-flow": Reader(read_flows, gather=gather_flows),
 }
-
-
-EXTENSION = Extension(name=name, dataset_readers=dataset_readers)

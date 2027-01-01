@@ -106,7 +106,7 @@ If you are unsure whether a specific use is allowed, seek legal advice or reques
 - **The platform is shipped empty.** This repository holds code and the names and addresses of the sources it
   can read, and none of their data. Whoever installs it fetches the data themselves, under each source's own
   terms. Some do not allow commercial use: the list names the terms of each
-  (`src/podcast_scraper/knowledge_sources.yaml`), and a source can be left out.
+  (`sources.yaml` in each module under `src/podcast_scraper/modules/`), and a source can be left out.
 - **Reference datasets** (`podcast_scraper knowledge known`) are not in this repository. Each is loaded
   from its publisher, keeps its publisher's licence, and is shown with its credit line. Whoever runs a
   deployment decides whether it may be shown there.
