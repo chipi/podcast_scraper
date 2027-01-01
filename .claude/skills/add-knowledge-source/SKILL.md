@@ -31,7 +31,7 @@ One source at a time, to the end. The mistakes show only when it is loaded besid
 9. **Studio:** restart its API first, then
    `node .claude/skills/add-knowledge-source/scripts/look.mjs "<event>" "<thing>" <dir>` prints what the list, the details,
    the chain, the search and the panel say, and saves four pictures. Look at `chain.png`: can a person read the story from
-   the event to who needs what it struck? A new kind gets its look in `web/workbench/src/knowledge/kinds.ts`: an icon
+   the event to who needs what it struck? A new kind gets its look in the module's ontology file, under `looks` (the icon's file goes beside it, with its licence): an icon
    (the publisher's own first: for a STIX type the one OASIS shows for it; for what nobody has drawn, Tabler's, under MIT), a shape for its family (events are octagons) and a size. A link's name reads as a sentence
    from the first thing to the second. Then `look.mjs kinds`: one thing of every kind, its details and links.
 10. **Fit.** Which facts, companies or other sources does it meet? None is a finding: write what is missing.

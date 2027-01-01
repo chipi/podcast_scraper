@@ -510,6 +510,7 @@ The ontology is data in the database. No program file declares a type.
 | the **core** | `ontology_core_types`, `ontology_core_relationships` | the nine core entity types, with which of them can harm; the sixteen core relationship types, with the core types at their ends and the end that harms |
 | **entity types** and **relationship types** | `ontology_entity_types`, `ontology_relationship_types` | every field of a type's definition, and the core type or core parent it extends |
 | **competency questions** | `ontology_questions` | each question a module must answer, with the test that proves it or what is missing |
+| **looks** | `ontology_looks` | how the entities of a type are drawn: a colour, a shape, a size and an icon, whose file is held here; and the looks by what an id begins with |
 | **properties** | `ontology_properties` | what a source may say of an entity or of a relationship of a type: the property's name, the words for it, the kind of its value and a definition |
 
 The platform reads these tables: the registry that every load, read and rule asks is built from them. Code holds
@@ -559,6 +560,16 @@ A property that a source states and no type declares is kept in the database and
 such properties by type and name (`undeclared`), and so it counts values that are not of their property's kind,
 such as a word where a day is declared (`unfit`). `knowledge assess` lists both against the ontology as it is
 now. So a publisher's new field is seen and declared, and never stops an update.
+
+**Looks.** How a type is drawn is declared with the type too (`looks:`): a colour, a border, a shape, a size
+and an icon. The icon is a file beside the module's file (a PNG or an SVG of at most 256 KB, with its licence
+in the same folder); it is read into the module, so the database holds it and a module's hash covers it. An
+icon says its form: complete in itself, lines that a surface draws in white on the type's colour, or a
+drawing that is laid on a disc. A look may also be for the entities whose id begins with a given text,
+whatever their type: a source has types of its own, finer than ours, and its publisher has an icon for each
+(an entity read from STIX shows the icon OASIS has for its STIX type). `GET /api/knowledge/types` gives the
+looks, and `GET /api/knowledge/icons/<id>` the file of an icon by the hash of its content. Studio keeps no
+table of looks and no folder of icons; a type that declares no look gets a spare colour and shows its letter.
 
 **How a process reads it.** A process reads the ontology again every 30 seconds, so a running server sees a
 loaded module after at most that long. A command that writes names the ontology it checked against, and

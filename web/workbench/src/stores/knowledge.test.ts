@@ -13,7 +13,7 @@ vi.mock('../api/knowledgeApi', () => api)
 
 import { artifactTransforms, graphStylesheet, graphTypeTraits } from '../extensions'
 import '../knowledge/register'
-import { iconOf, KIND_LOOKS } from '../knowledge/kinds'
+import { BY_ID, iconOf, learnKinds, LOOKS } from '../knowledge/kinds'
 import { graphNodeFill, GRAPH_NODE_UNKNOWN_FILL } from '../utils/colors'
 import { graphTypeAvatarLetter, graphTypeIcon } from '../utils/graphTypeAvatar'
 import { toCytoElements } from '../utils/parsing'
@@ -115,60 +115,119 @@ describe('useKnowledgeStore', () => {
     expect((rule?.style as Record<string, unknown>).label).toBe('uses')
   })
 
-  it('gives every kind a colour of its own table and an icon or a letter', () => {
+  /** The looks as modules declare them and the server gives them: nothing of them is in the viewer. */
+  const LINES = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="currentColor"><path d="M1 1h2"/></svg>'
+  const HOLES = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 85 85"><path d="M1 1h2"/></svg>'
+  const lines = { form: 'lines', media: 'image/svg+xml', sha: 'lines', svg: LINES }
+  const whole = (sha: string) => ({ form: 'whole', media: 'image/png', sha })
+  const disc = (at: string) => ({ form: 'on_disc', media: 'image/svg+xml', sha: `disc-${at}`, disc: at, svg: HOLES })
+  const kind = (name: string, look?: object, event = false) => ({
+    name,
+    label: name.split('.').pop()!,
+    plural: name,
+    definition: '',
+    is_not: '',
+    event,
+    look: look ?? null,
+  })
+  const drawn = (colour: string, shape: string, size: number, icon?: object) => ({ colour, border: '#111111', shape, size, icon })
+  const DECLARED = {
+    entity_types: [
+      kind('product', drawn('#2f7d8c', 'round-hexagon', 34, lines)),
+      kind('company', drawn('#5b6f2a', 'round-rectangle', 36, lines)),
+      kind('country', drawn('#3f6fa8', 'ellipse', 32, lines)),
+      kind('event.rule', drawn('#73539c', 'round-octagon', 44, lines), true),
+      kind('security.group', drawn('#8c2f5b', 'ellipse', 38, whole('intrusion-set'))),
+      kind('security.technique', drawn('#a8601f', 'ellipse', 26, whole('attack-pattern'))),
+      kind('security.detection', drawn('#4a6aa5', 'ellipse', 24, disc('42.5'))),
+      // A module that declares no look for its types: they are told apart all the same.
+      kind('shop.gadget'),
+      kind('shop.sale', undefined, true),
+    ],
+    relationship_types: [],
+    looks_by_id: [
+      { id_prefix: 'object:stix:x-mitre-tactic--', icon: whole('tactic'), shape: 'round-rectangle' },
+      { id_prefix: 'object:stix:intrusion-set--', icon: whole('intrusion-set') },
+      { id_prefix: 'object:stix:threat-actor--', icon: whole('threat-actor') },
+      { id_prefix: 'object:stix:', icon: disc('90') },
+      // A beginning that would break out of the graph's selector is not taken.
+      { id_prefix: 'object:"x', icon: whole('odd') },
+    ],
+  }
+  const rules = () => graphStylesheet.list().flatMap((s) => s.rules({ compact: false }))
+
+  it('draws every kind as its module declares it, and gives a spare colour to one that declares none', async () => {
+    api.fetchKnowledgeTypes.mockResolvedValue(DECLARED)
+    await useKnowledgeStore().hydrate()
     expect(graphTypeTraits.list().some((t) => t.id === 'knowledge')).toBe(true)
-    for (const kind of Object.keys(KIND_LOOKS)) {
-      expect(graphNodeFill(kind), kind).not.toBe(GRAPH_NODE_UNKNOWN_FILL)
-      expect(graphTypeIcon(kind) ?? graphTypeAvatarLetter(kind), kind).toBeTruthy()
+    expect(Object.keys(LOOKS).sort()).toEqual(DECLARED.entity_types.map((k) => k.name).sort())
+    for (const k of Object.keys(LOOKS)) {
+      expect(graphNodeFill(k), k).not.toBe(GRAPH_NODE_UNKNOWN_FILL)
+      expect(graphTypeIcon(k) ?? graphTypeAvatarLetter(k), k).toBeTruthy()
     }
-    expect(graphTypeAvatarLetter('security.tactic')).toBe('T')
+    expect(LOOKS['security.group']).toMatchObject({ background: '#8c2f5b', border: '#111111', shape: 'ellipse', size: 38 })
+    // No look declared: a colour of its own, its letter, and an octagon when it is an event.
+    expect(LOOKS['shop.gadget']!.icon).toBeUndefined()
+    expect(LOOKS['shop.gadget']!.background).not.toBe(LOOKS['shop.sale']!.background)
+    expect([LOOKS['shop.gadget']!.shape, LOOKS['shop.sale']!.shape]).toEqual(['round-rectangle', 'round-octagon'])
+    expect(graphTypeAvatarLetter('shop.gadget')).toBe('G')
     expect(graphTypeIcon('Topic')).toBeNull()
+    // Another answer of the server replaces what was learned: nothing of the old one stays.
+    learnKinds([kind('product', drawn('#000000', 'ellipse', 10))])
+    expect(Object.keys(LOOKS)).toEqual(['product'])
+    expect(BY_ID).toEqual([])
   })
 
-  it('tells events, goods, companies and places apart by shape, and events by size', () => {
-    const rules = graphStylesheet.list().flatMap((s) => s.rules({ compact: false }))
-    const style = (kind: string) =>
-      rules.find((r) => r.selector === `node[type = "${kind}"]`)?.style as Record<string, unknown>
+  it('tells events, goods, companies and places apart by shape, and events by size', async () => {
+    api.fetchKnowledgeTypes.mockResolvedValue(DECLARED)
+    await useKnowledgeStore().hydrate()
+    const style = (k: string) =>
+      rules().find((r) => r.selector === `node[type = "${k}"]`)?.style as Record<string, unknown>
     const kinds = ['event.rule', 'product', 'company', 'country']
     expect(new Set(kinds.map((k) => style(k).shape)).size).toBe(kinds.length)
     for (const other of ['product', 'company', 'country', 'security.technique']) {
       expect(style('event.rule').width, other).toBeGreaterThan(style(other).width as number)
     }
-    for (const [kind, k] of Object.entries(KIND_LOOKS)) {
-      expect(k.icon, kind).toMatch(/^data:image|\.png/)
-      expect(style(kind)['background-image'], kind).toBe(k.glyph ?? k.icon)
+    for (const [k, look] of Object.entries(LOOKS)) {
+      if (look.icon) expect(style(k)['background-image'], k).toBe(look.glyph ?? look.icon)
     }
-    const svg = decodeURIComponent(KIND_LOOKS.product!.glyph!)
-    expect(svg).toMatch(/<svg [^>]*stroke="#ffffff"[^>]*>\s*<path/)
-    expect(svg).not.toContain('currentColor')
+    // Lines are drawn in white, alone for the graph and on a tile of the kind's colour for lists.
+    const glyph = decodeURIComponent(LOOKS.product!.glyph!)
+    expect(glyph).toMatch(/<svg [^>]*stroke="#ffffff"[^>]*>\s*<path/)
+    expect(glyph).not.toContain('currentColor')
+    expect(decodeURIComponent(LOOKS.product!.icon!)).toContain('fill="#2f7d8c"')
+    // An icon that is complete in itself is asked for from the platform, by its content.
+    expect(LOOKS['security.group']!.icon).toBe('/api/knowledge/icons/intrusion-set')
+    expect(LOOKS['security.group']!.glyph).toBeUndefined()
+    // A drawing with holes is laid on a white disc, around the middle its module names.
+    expect(decodeURIComponent(LOOKS['security.detection']!.icon!)).toContain('<circle cx="42.5" cy="42.5"')
   })
 
-  it('gives what comes from STIX the icon of its STIX type, and of no other', () => {
+  it('gives an entity the icon of what its id begins with, when a module says so', async () => {
+    api.fetchKnowledgeTypes.mockResolvedValue(DECLARED)
+    await useKnowledgeStore().hydrate()
     const id = (type: string) => `object:stix:${type}--1`
-    // Two types of one kind: the kind alone would give them one icon.
-    expect(iconOf(id('threat-actor'), 'security.group')).toMatch(/threat-actor/)
-    expect(iconOf(id('intrusion-set'), 'security.group')).toMatch(/intrusion-set/)
-    expect(iconOf(id('grouping'), 'security.analysis')).toMatch(/grouping/)
-    expect(iconOf('object:misp:x', 'security.group')).toMatch(/intrusion-set/)
-    // MITRE's own types have an icon each; what neither knows has the one for custom objects.
-    const mitre = ['tactic', 'asset', 'analytic', 'data-source', 'data-component'].map((t) =>
-      iconOf(id(`x-mitre-${t}`), 'security.detection'),
-    )
-    const custom = iconOf(id('x-somebody-thing'), 'security.asset')
-    expect(custom).toMatch(/^data:image\/svg/)
-    expect(new Set([...mitre, custom]).size).toBe(mitre.length + 1)
-    expect(graphTypeIcon('security.group', id('threat-actor'))).toMatch(/threat-actor/)
-    // The canvas: the last rule that fits a node wins.
-    const drawn = (type: string) =>
-      graphStylesheet
-        .list()
-        .flatMap((s) => s.rules({ compact: false }))
+    // Two of a source's types in one kind: the kind alone would give them one icon.
+    expect(iconOf(id('threat-actor'), 'security.group')).toBe('/api/knowledge/icons/threat-actor')
+    expect(iconOf(id('intrusion-set'), 'security.group')).toBe('/api/knowledge/icons/intrusion-set')
+    // What no beginning fits has the icon of its kind.
+    expect(iconOf('object:misp:x', 'security.group')).toBe('/api/knowledge/icons/intrusion-set')
+    expect(iconOf('object:misp:x', 'shop.gadget')).toBeNull()
+    // The longest beginning that fits is the one: any other STIX type has the general icon.
+    const general = iconOf(id('x-somebody-thing'), 'security.technique')
+    expect(decodeURIComponent(general!)).toContain('<circle cx="90" cy="90"')
+    expect(graphTypeIcon('security.group', id('threat-actor'))).toBe('/api/knowledge/icons/threat-actor')
+    expect(BY_ID.map((b) => b.prefix)).not.toContain('object:"x')
+    // The canvas: the last rule that fits a node wins, and it is the same icon.
+    const onCanvas = (type: string) =>
+      rules()
         .filter((r) => id(type).startsWith(/id \^= "([^"]+)"/.exec(r.selector)?.[1] ?? '\0'))
-        .map((r) => (r.style as Record<string, unknown>)['background-image'])
+        .map((r) => r.style as Record<string, unknown>)
         .at(-1)
-    for (const type of ['threat-actor', 'grouping', 'file', 'x-mitre-analytic', 'x-else']) {
-      expect(drawn(type), type).toBe(iconOf(id(type)))
+    for (const type of ['threat-actor', 'intrusion-set', 'x-mitre-tactic', 'x-else']) {
+      expect(onCanvas(type)!['background-image'], type).toBe(iconOf(id(type)))
     }
+    expect(onCanvas('x-mitre-tactic')!.shape).toBe('round-rectangle')
   })
 
   it('draws a link of two equal names once, whichever end was opened first', async () => {

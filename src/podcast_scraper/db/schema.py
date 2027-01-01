@@ -2879,6 +2879,32 @@ ontology_properties = Table(
     Index("ontology_properties_module_idx", "module"),
 )
 
+# How the entities of a type are drawn, as its module declares it: a colour, a shape, a size and
+# an icon, whose file is held here in base64. With ``id_prefix`` it is the look of the entities
+# whose id begins so, for a source that has types of its own with an icon each.
+ontology_looks = Table(
+    "ontology_looks",
+    corpus_metadata,
+    Column("type", Text, primary_key=True),
+    Column("id_prefix", Text, primary_key=True, server_default=""),
+    Column("module", Text, nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("colour", Text, nullable=False, server_default=""),
+    Column("border", Text, nullable=False, server_default=""),
+    Column("shape", Text, nullable=False, server_default=""),
+    Column("size", Integer, nullable=False, server_default="0"),
+    Column("icon", Text, nullable=False, server_default=""),
+    Column("icon_form", Text, nullable=False, server_default=""),
+    Column("icon_disc", Text, nullable=False, server_default=""),
+    Column("icon_media", Text, nullable=False, server_default=""),
+    Column("icon_data", Text, nullable=False, server_default=""),
+    Column("icon_sha", Text, nullable=False, server_default=""),
+    ForeignKeyConstraint(
+        ["module"], ["ontology_modules.name"], name="ontology_looks_fkey", ondelete="CASCADE"
+    ),
+    Index("ontology_looks_module_idx", "module"),
+)
+
 # The rules of inference a module declares: what each derives, in which words, and its levels with
 # the core relationship each follows. The code that works a rule out reads these.
 ontology_rules = Table(

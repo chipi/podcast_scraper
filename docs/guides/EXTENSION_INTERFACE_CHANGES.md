@@ -53,7 +53,7 @@ Dates are the commit dates on `main`.
 
   The five kinds of data are loaded into the database, which is what the platform reads; no type is
   declared in code. `podcast_scraper.modules.security` is an example: it also brings a content type
-  through `content_types`, which is no longer a built-in of the platform. The corpus schema gains 27
+  through `content_types`, which is no longer a built-in of the platform. The corpus schema gains 28
   tables and `entities.entity_type` (`db upgrade`). A dataset shows nothing until an operator sets it:
   `podcast_scraper knowledge show <name> yes --by <who>`.
 - **The kinds of source are an open list.** `ContentType.source_kind` was checked against a fixed list in
@@ -75,6 +75,14 @@ Dates are the commit dates on `main`.
   reads, in the type's own words. A property that no type declares is kept, not shown, and counted in the
   load's report (`undeclared`); a value that is not of its property's kind is kept and counted too (`unfit`).
   `role: event_day` on a property says that an event of the type is dated by it. One more table, `ontology_properties`.
+- **A module declares how its types are drawn, and brings the icons.** A new list in a module's ontology
+  file, `looks`: for an entity type a colour, a border, a shape, a size and an icon; or, for all of a
+  vertical's types, the icon of the entities whose id begins with a given text. An icon is a PNG or SVG file
+  beside the module's file and says its form (`whole`, `lines` or `on_disc`). It is stored with the ontology
+  (`ontology_looks`), and a module's hash covers its icons. `GET /api/knowledge/types` gives each type's
+  `look` and the `looks_by_id`; `GET /api/knowledge/icons/<id>` gives an icon's file. Studio's table of 18
+  module types and its icon folders are gone: the icons moved into the modules that own them, with their
+  licences.
 - **A module's relationships are in the graph with no graph code**
   ([ADR-191](../adr/ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md), decision 10). The
   graph engine has one reference layer, the preset `slice.reference`: a catalogued entity with what

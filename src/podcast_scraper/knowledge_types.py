@@ -240,6 +240,42 @@ class Property:
     role: str = ""
 
 
+#: The shapes a surface can draw an entity in, and the forms an icon comes in: complete in
+#: itself; bare lines, drawn in white on the type's colour; or a drawing with holes, laid on a disc.
+LOOK_SHAPES = ("ellipse", "round-rectangle", "round-hexagon", "round-octagon")
+ICON_FORMS = ("", "whole", "lines", "on_disc")
+_COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+@dataclass(frozen=True)
+class Look:
+    """How the entities of a type are drawn: a colour, a shape, a size and an icon. A module
+    declares the look of its own types, with the icon as a file beside its ontology file, so
+    that a surface draws them without a table of its own.
+
+    With ``id_prefix`` it is the look of the entities whose id begins so, whatever their type:
+    a source has its own types, finer than ours, and its publisher has an icon for each."""
+
+    #: The entity type; ``<module>.*`` for a look by ``id_prefix``.
+    type: str
+    id_prefix: str = ""
+    colour: str = ""
+    border: str = ""
+    shape: str = ""
+    #: Its height on a graph: what a story starts from is large, a detail of it small.
+    size: int = 0
+    #: The icon's file, beside the module's file. Its content is read into ``icon_data``.
+    icon: str = ""
+    icon_form: str = ""
+    #: For ``on_disc``: the middle of the drawing, in the drawing's own units.
+    icon_disc: str = ""
+    icon_media: str = ""
+    #: The file itself, in base64: what the database holds and a surface is given.
+    icon_data: str = ""
+    #: The SHA-256 of the file, which a surface asks for it by: another picture, another name.
+    icon_sha: str = ""
+
+
 @dataclass(frozen=True)
 class SourceKind:
     """A kind of source that content comes from: a podcast, a news outlet, a publisher of
@@ -309,6 +345,7 @@ class Module:
     rules: Tuple[Rule, ...] = ()
     source_kinds: Tuple[SourceKind, ...] = ()
     properties: Tuple[Property, ...] = ()
+    looks: Tuple[Look, ...] = ()
     #: Of the text it was read from, so that the same text is not loaded twice.
     sha256: str = field(default="", compare=False)
 
@@ -337,6 +374,10 @@ class Registry:
     source_kinds: Mapping[str, SourceKind] = field(default_factory=dict)
     #: The properties the modules declare, by the type they are of; the core's under "".
     properties: Mapping[str, Tuple[Property, ...]] = field(default_factory=dict)
+    #: The look of each entity type that declares one, and the looks by the beginning of an id,
+    #: the longest beginning first.
+    looks: Mapping[str, Look] = field(default_factory=dict)
+    looks_by_id: Tuple[Look, ...] = ()
 
     def properties_of(self, type_name: str) -> Tuple[Property, ...]:
         """The properties an entity or a relationship of ``type_name`` may carry: those its type
@@ -464,6 +505,51 @@ def _check_ends(
             f"relationship type {t.name!r}: {t.core} does not run between these core types: "
             f"{wrong}"
         )
+
+
+def _looks(
+    modules: Sequence[Module], things: Mapping[str, EntityType]
+) -> tuple[dict[str, Look], Tuple[Look, ...]]:
+    """The declared looks, checked: the look of a type names an entity type of the module that
+    declares it, with a colour, a border, a shape and a size; a look by the beginning of an id
+    is for all of a vertical's types; no type and no beginning has two; an icon says its form."""
+    by_type: dict[str, Look] = {}
+    by_id: dict[str, Look] = {}
+    for module in modules:
+        for look in module.looks:
+            where = f"look of {look.type}{' ' + look.id_prefix if look.id_prefix else ''}"
+            for colour in (look.colour, look.border):
+                if colour and not _COLOUR.fullmatch(colour):
+                    raise TypeRegistryError(f"{where}: a colour is written #rrggbb")
+            if look.shape and look.shape not in LOOK_SHAPES:
+                raise TypeRegistryError(f"{where}: its shape is one of {', '.join(LOOK_SHAPES)}")
+            if look.icon_form not in ICON_FORMS or bool(look.icon or look.icon_data) != bool(
+                look.icon_form
+            ):
+                raise TypeRegistryError(
+                    f"{where}: an icon says its form, one of "
+                    f"{', '.join(f for f in ICON_FORMS if f)}, and a form has an icon"
+                )
+            if look.id_prefix:
+                if look.type != f"{module.name}.*" or module.name in (CORE, PLATFORM):
+                    raise TypeRegistryError(
+                        f"{where}: a look by the beginning of an id is of all the types of the "
+                        "vertical that declares it"
+                    )
+                if look.id_prefix in by_id:
+                    raise TypeRegistryError(f"{where} is declared twice")
+                by_id[look.id_prefix] = look
+                continue
+            prefix = look.type.partition(".")[0] if "." in look.type else PLATFORM
+            if look.type not in things or prefix != module.name:
+                raise TypeRegistryError(f"{where}: a module declares the look of its own types")
+            if not (look.colour and look.border and look.shape and look.size > 0):
+                raise TypeRegistryError(f"{where} needs a colour, a border, a shape and a size")
+            if look.type in by_type:
+                raise TypeRegistryError(f"{where} is declared twice")
+            by_type[look.type] = look
+    longest_first = sorted(by_id.values(), key=lambda k: (-len(k.id_prefix), k.id_prefix))
+    return by_type, tuple(longest_first)
 
 
 def _properties(
@@ -608,6 +694,7 @@ def build(modules: Iterable[Module]) -> Registry:
         rules,
         kinds,
         _properties(given, things, links),
+        *_looks(given, things),
     )
 
 

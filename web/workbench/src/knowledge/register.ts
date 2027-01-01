@@ -11,7 +11,7 @@ import { useKnowledgeStore } from '../stores/knowledge'
 import type { GraphNeighborRow } from '../utils/graphNeighbors'
 import { cytoscapeNodeLabelColorFromTheme } from '../utils/cyGraphStylesheet'
 import { canonicalArtifactEdgeType } from '../utils/parsing'
-import { CHROME, DERIVED, HINTS, iconOf, LINK_LAYOUT, LOOKS, STIX_NODES } from './kinds'
+import { BY_ID, CHROME, DERIVED, HINTS, iconOf, LINK_LAYOUT, LOOKS } from './kinds'
 import KnowledgePanel from './KnowledgePanel.vue'
 import KnowledgePossibly from './KnowledgePossibly.vue'
 import KnowledgeSection from './KnowledgeSection.vue'
@@ -61,8 +61,9 @@ graphStylesheet.register({
             : {}),
       },
     }))
-    const stix = STIX_NODES.map(({ selector, icon, shape }) => ({
-      selector,
+    // By what an id begins with, the shortest beginning first: the last rule that fits wins.
+    const byId = [...BY_ID].reverse().map(({ prefix, icon, shape }) => ({
+      selector: `node[id ^= "${prefix}"]`,
       style: { ...DISC, ...(shape ? { shape } : {}), 'background-image': icon },
     }))
     const edges = Object.keys(store.linkTypes).map((type) => ({
@@ -79,7 +80,7 @@ graphStylesheet.register({
         ...(DERIVED.has(type) ? { 'line-style': 'dotted' } : {}),
       },
     }))
-    return [...nodes, ...stix, ...edges]
+    return [...nodes, ...byId, ...edges]
   },
 })
 

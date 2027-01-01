@@ -92,14 +92,14 @@ If you are unsure whether a specific use is allowed, seek legal advice or reques
 
 ## Icons and reference datasets
 
-- **STIX icons** in `web/workbench/src/assets/stix/` are by Bret Jordan
+- **STIX icons** in `src/podcast_scraper/modules/security/icons/stix/` are by Bret Jordan
   ([stix2-graphics](https://github.com/freetaxii/stix2-graphics)), under the
   [Creative Commons Attribution-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/),
   scaled to 128 pixels, and four from the
   [OASIS visualization tool](https://github.com/oasis-open/cti-stix-visualization). They are not under this repository's licence.
-- **Icons of MITRE ATT&CK's own types** in `web/workbench/src/assets/mitre/` are by The MITRE Corporation
+- **Icons of MITRE ATT&CK's own types** in `src/podcast_scraper/modules/security/icons/mitre/` are by The MITRE Corporation
   and by [stix2icons](https://github.com/muchdogesec/stix2icons), under the Apache License 2.0.
-- **Tabler icons** in `web/workbench/src/assets/tabler/` are by Paweł Kuna
+- **Tabler icons** in `src/podcast_scraper/ontology/icons/tabler/` and `src/podcast_scraper/modules/event/icons/tabler/` are by Paweł Kuna
   ([tabler-icons](https://github.com/tabler/tabler-icons)), under the MIT licence.
 - **Country names** in `src/podcast_scraper/data/countries.json` are from the Unicode CLDR, under the
   [Unicode licence](https://www.unicode.org/license.txt), with our own additions beside them.

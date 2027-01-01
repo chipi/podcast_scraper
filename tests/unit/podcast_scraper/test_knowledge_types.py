@@ -374,3 +374,49 @@ def test_the_types_route_says_which_properties_each_type_carries() -> None:
     assert "properties" not in next(
         t for t in got["relationship_types"] if t["name"] == "potentially_affects"
     )
+
+
+def test_the_types_route_says_how_each_type_is_drawn_and_gives_its_icon() -> None:
+    """Studio keeps no table of looks and no folder of icons: the route says each type's look as
+    its module declares it. A drawing comes with the look, for the viewer to colour; a picture
+    that is complete in itself is asked for by the hash of its content, and kept for good."""
+    import hashlib
+
+    from fastapi import HTTPException
+
+    from podcast_scraper.db.viewer import Viewer
+    from podcast_scraper.server.routes.knowledge import knowledge_icon, knowledge_types
+
+    ontology.forget()
+    got = knowledge_types(_viewer=Viewer.ADMIN)
+    looks = {t["name"]: t["look"] for t in got["entity_types"]}
+    assert all(looks.values())
+    group = looks["security.group"]
+    assert {k: group[k] for k in ("colour", "border", "shape", "size")} == {
+        "colour": "#8c2f5b",
+        "border": "#591a38",
+        "shape": "ellipse",
+        "size": 38,
+    }
+    assert group["icon"]["form"] == "whole" and group["icon"]["media"] == "image/png"
+    assert "svg" not in group["icon"]
+    answer = knowledge_icon(group["icon"]["sha"], _viewer=Viewer.ADMIN)
+    assert answer.media_type == "image/png" and answer.body[:4] == b"\x89PNG"
+    assert hashlib.sha256(answer.body).hexdigest() == group["icon"]["sha"]
+    assert answer.headers["cache-control"] == "private, max-age=31536000, immutable"
+    assert answer.headers["content-security-policy"].startswith("default-src 'none'")
+    # Lines are given as the drawing itself.
+    disaster = looks["event.disaster"]["icon"]
+    assert disaster["form"] == "lines" and disaster["svg"].lstrip().startswith("<")
+    assert looks["security.detection"]["icon"] == {
+        **looks["security.detection"]["icon"],
+        "form": "on_disc",
+        "disc": "42.5",
+    }
+    by_id = got["looks_by_id"]
+    assert by_id[-1]["id_prefix"] == "object:stix:" and len(by_id) == 28
+    tactic = next(b for b in by_id if b["id_prefix"] == "object:stix:x-mitre-tactic--")
+    assert tactic["shape"] == "round-rectangle" and tactic["icon"]["form"] == "whole"
+    with pytest.raises(HTTPException) as refused:
+        knowledge_icon("0" * 64, _viewer=Viewer.ADMIN)
+    assert refused.value.status_code == 404

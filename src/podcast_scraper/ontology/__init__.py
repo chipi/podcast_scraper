@@ -12,6 +12,7 @@ that what a release was read under can be looked up.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import logging
@@ -19,7 +20,7 @@ import re
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import asdict, fields
+from dataclasses import asdict, fields, replace
 from pathlib import Path
 from typing import Any, Iterator, Mapping, Optional, Sequence
 
@@ -34,6 +35,7 @@ from podcast_scraper.knowledge_types import (
     CoreRelationship,
     CoreType,
     EntityType,
+    Look,
     Module,
     PLATFORM,
     Property,
@@ -130,6 +132,7 @@ def parse(text: str, source: str = "") -> Module:
         "rules",
         "source_kinds",
         "properties",
+        "looks",
     }
     unknown = sorted(set(doc) - known)
     if unknown:
@@ -171,13 +174,53 @@ def parse(text: str, source: str = "") -> Module:
         rules=tuple(rules),
         source_kinds=each("source_kinds", SourceKind),
         properties=each("properties", Property),
+        looks=each("looks", Look),
         sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
     )
 
 
+#: The kinds of file an icon may be, and the most one may weigh.
+_ICON_MEDIA = {".png": "image/png", ".svg": "image/svg+xml"}
+_ICON_BYTES = 256 * 1024
+
+
 def read(path: Path) -> Module:
-    """The module a file holds."""
-    return parse(path.read_text("utf-8"), path.name)
+    """The module a file holds, with the icons its looks name: each is a file beside the
+    module's, read into the look itself, so that the database holds the whole of a module. The
+    module's hash covers its icons too: a changed picture is a changed module."""
+    text = path.read_text("utf-8")
+    module = parse(text, path.name)
+    if not any(look.icon and not look.icon_data for look in module.looks):
+        return module
+    home = path.parent.resolve()
+    whole = hashlib.sha256(text.encode("utf-8"))
+    looks = []
+    for look in module.looks:
+        if look.icon and not look.icon_data:
+            file = (home / look.icon).resolve()
+            media = _ICON_MEDIA.get(file.suffix.lower())
+            if home not in file.parents or media is None:
+                raise TypeRegistryError(
+                    f"{path.name}: the icon {look.icon!r} is a .png or .svg file beside the module"
+                )
+            try:
+                raw = file.read_bytes()
+            except OSError as exc:
+                raise TypeRegistryError(f"{path.name}: the icon {look.icon!r}: {exc}") from exc
+            if not raw or len(raw) > _ICON_BYTES:
+                raise TypeRegistryError(
+                    f"{path.name}: the icon {look.icon!r} is empty or over {_ICON_BYTES} bytes"
+                )
+            named = hashlib.sha256(raw)
+            whole.update(named.digest())
+            look = replace(
+                look,
+                icon_media=media,
+                icon_data=base64.b64encode(raw).decode("ascii"),
+                icon_sha=named.hexdigest(),
+            )
+        looks.append(look)
+    return replace(module, looks=tuple(looks), sha256=whole.hexdigest())
 
 
 def shipped() -> list[Module]:
@@ -251,6 +294,7 @@ def stored(conn: Connection) -> list[Module]:
     asked = of(t.ontology_questions, CompetencyQuestion, "number")
     kinds = of(t.ontology_source_kinds, SourceKind)
     said = of(t.ontology_properties, Property)
+    drawn = of(t.ontology_looks, Look)
     rules: dict[str, list[Rule]] = {}
     held = select(t.ontology_rules).order_by(t.ontology_rules.c.position)
     for row in conn.execute(held).mappings():
@@ -274,6 +318,7 @@ def stored(conn: Connection) -> list[Module]:
                 rules=tuple(rules.get(row["name"], ())),
                 source_kinds=tuple(kinds.get(row["name"], ())),
                 properties=tuple(said.get(row["name"], ())),
+                looks=tuple(drawn.get(row["name"], ())),
                 sha256=row["sha256"],
             )
             for row in rows
@@ -420,6 +465,7 @@ def _write(conn: Connection, module: Module, by: str) -> None:
         (t.ontology_relationship_types, module.relationship_types),
         (t.ontology_source_kinds, module.source_kinds),
         (t.ontology_properties, module.properties),
+        (t.ontology_looks, module.looks),
     ):
         if things:
             conn.execute(insert(table), _rows(module, things))

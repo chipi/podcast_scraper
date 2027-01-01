@@ -14,9 +14,11 @@ Only datasets an operator cleared are read (``db.knowledge``).
 
 from __future__ import annotations
 
+import base64
+import hashlib
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.viewer_access import operator_viewer
@@ -40,6 +42,63 @@ def _properties(found: Any, type_name: str) -> list[dict[str, str]]:
     ]
 
 
+def _icon(look: Any) -> tuple[str, bytes]:
+    """An icon's file and the hash it is asked for by: its content names it, so a surface keeps
+    it for good and asks again only for another picture. The hash is stored with the look when
+    its file was read; a look that was loaded with its picture written out has it worked out."""
+    raw = base64.b64decode(look.icon_data)
+    return look.icon_sha or hashlib.sha256(raw).hexdigest(), raw
+
+
+def _look(look: Any) -> Optional[dict[str, Any]]:
+    """How a type is drawn, as its module declares it, for a surface that keeps no table of
+    looks. An icon of lines or on a disc comes as its drawing, which the surface colours; one
+    that is complete in itself is asked for at ``/api/knowledge/icons/<id>``, its hash."""
+    if look is None:
+        return None
+    out: dict[str, Any] = {
+        k: v
+        for k, v in (
+            ("colour", look.colour),
+            ("border", look.border),
+            ("shape", look.shape),
+            ("size", look.size),
+        )
+        if v
+    }
+    if look.icon_data:
+        sha, raw = _icon(look)
+        icon: dict[str, Any] = {"form": look.icon_form, "media": look.icon_media, "sha": sha}
+        if look.icon_disc:
+            icon["disc"] = look.icon_disc
+        if look.icon_media == "image/svg+xml":
+            icon["svg"] = raw.decode("utf-8", "replace")
+        out["icon"] = icon
+    return out
+
+
+@router.get("/knowledge/icons/{id}")
+def knowledge_icon(id: str, _viewer: Viewer = Depends(operator_viewer)) -> Response:
+    """The file of an icon that a loaded module declares. Its id is the hash of its content."""
+    from podcast_scraper.knowledge_types import registry
+
+    found = registry()
+    for look in (*found.looks.values(), *found.looks_by_id):
+        if look.icon_data and (look.icon_sha or _icon(look)[0]) == id:
+            return Response(
+                content=_icon(look)[1],
+                media_type=look.icon_media,
+                headers={
+                    # Named by its content: another picture has another address.
+                    "Cache-Control": "private, max-age=31536000, immutable",
+                    # A drawing is shown as a picture and nothing in it is run.
+                    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+    raise HTTPException(status_code=404, detail="no loaded module declares this icon")
+
+
 @router.get("/knowledge/types")
 def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any]:
     """The registry: what each kind and link type is, and what it is not."""
@@ -58,8 +117,14 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "event": t.harmful,
                 "core": t.core,
                 "properties": _properties(found, t.name),
+                "look": _look(found.looks.get(t.name)),
             }
             for t in found.entity_types.values()
+        ],
+        # The look of an entity by the beginning of its id, the longest beginning first: a
+        # source's own types, each with its publisher's icon.
+        "looks_by_id": [
+            {"id_prefix": look.id_prefix, **(_look(look) or {})} for look in found.looks_by_id
         ],
         "relationship_types": [
             {

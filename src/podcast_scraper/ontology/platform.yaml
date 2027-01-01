@@ -127,3 +127,8 @@ properties:
 - {type: product, name: name, label: Package name, kind: text, definition: "Its name in that registry."}
 - {type: product, name: used_in, label: Used in, kind: list, definition: "What a source says it is used in."}
 - {type: needs, name: impact, label: What it would mean, kind: text, definition: "What the one who depends says would follow if it failed."}
+# How the platform's own types are drawn. The icons are Tabler's (icons/tabler/LICENSE.md).
+looks:
+- {type: product, colour: '#2f7d8c', border: '#1b4e58', shape: round-hexagon, size: 34, icon: icons/tabler/package.svg, icon_form: lines}
+- {type: company, colour: '#5b6f2a', border: '#3a471a', shape: round-rectangle, size: 36, icon: icons/tabler/building-skyscraper.svg, icon_form: lines}
+- {type: country, colour: '#3f6fa8', border: '#26456a', shape: ellipse, size: 32, icon: icons/tabler/world.svg, icon_form: lines}

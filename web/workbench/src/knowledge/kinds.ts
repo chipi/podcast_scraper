@@ -1,45 +1,11 @@
 /**
  * How the kinds of things datasets state look: a colour, a shape and a size each, and an icon.
- * What comes from STIX has the icon OASIS shows for its STIX type and no other
- * (`assets/stix/LICENSE.md`); a type MITRE adds has MITRE's own, or else one made for that type
- * (`assets/mitre/LICENSE.md`). Only a kind STIX does not know has one of Tabler's
- * (`assets/tabler/LICENSE.md`). A kind a module declares and this file does not name shows its
+ * Nothing of it is written here. A module declares the look of its own types, with its icons,
+ * in its part of the ontology; the platform keeps them in the database and gives them with the
+ * types (`/api/knowledge/types`). A type that declares no look gets a spare colour and shows its
  * letter, as any other node type does.
  */
-import analytic from '../assets/mitre/x-mitre-analytic.svg?raw'
-import asset from '../assets/mitre/x-mitre-asset.svg?raw'
-import dataComponent from '../assets/mitre/x-mitre-data-component.svg?raw'
-import dataSource from '../assets/mitre/x-mitre-data-source.svg?raw'
-import detectionStrategy from '../assets/mitre/x-mitre-detection-strategy.svg?raw'
-import tactic from '../assets/mitre/x-mitre-tactic.png'
-import attackPattern from '../assets/stix/attack-pattern.png'
-import campaign from '../assets/stix/campaign.png'
-import coa from '../assets/stix/coa.png'
-import customObject from '../assets/stix/custom-object.svg?raw'
-import domainName from '../assets/stix/domain-name.png'
-import file from '../assets/stix/file.png'
-import grouping from '../assets/stix/grouping.png'
-import identity from '../assets/stix/identity.png'
-import indicator from '../assets/stix/indicator.png'
-import infrastructure from '../assets/stix/infrastructure.png'
-import intrusionSet from '../assets/stix/intrusion-set.png'
-import ipv4Addr from '../assets/stix/ipv4-addr.png'
-import location from '../assets/stix/location.png'
-import malware from '../assets/stix/malware.png'
-import observedData from '../assets/stix/observed-data.png'
-import report from '../assets/stix/report.png'
-import sighting from '../assets/stix/sighting.png'
-import threatActor from '../assets/stix/threat-actor.png'
-import tool from '../assets/stix/tool.png'
-import url from '../assets/stix/url.png'
-import vulnerability from '../assets/stix/vulnerability.png'
-import windowsRegistryKey from '../assets/stix/windows-registry-key.png'
-import alertIcon from '../assets/tabler/alert-triangle.svg?raw'
-import building from '../assets/tabler/building-skyscraper.svg?raw'
-import gavel from '../assets/tabler/gavel.svg?raw'
-import packageIcon from '../assets/tabler/package.svg?raw'
-import packageOff from '../assets/tabler/package-off.svg?raw'
-import world from '../assets/tabler/world.svg?raw'
+import type { KnowledgeIcon, KnowledgeLook } from '../api/knowledgeApi'
 
 /** What tells the families apart without their colours: what happened, who, what and where. */
 export type KindShape =
@@ -65,7 +31,7 @@ export interface KindLook {
 
 const uri = (svg: string): string => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 
-/** The lines of a Tabler icon in white: alone, and on a tile of the kind's colour. */
+/** The lines of an icon in white: alone, and on a tile of the kind's colour. */
 function drawn(svg: string, background: string): { icon: string; glyph: string } {
   const lines = svg.slice(svg.indexOf('>', svg.indexOf('<svg')) + 1, svg.lastIndexOf('</svg>'))
   const open = (box: string) =>
@@ -78,24 +44,6 @@ function drawn(svg: string, background: string): { icon: string; glyph: string }
   }
 }
 
-function look(
-  label: string,
-  background: string,
-  border: string,
-  size: number,
-  shape: KindShape,
-  svg?: string,
-): KindLook {
-  const icons = svg ? drawn(svg, background) : {}
-  return { label, background, border, labelColor: '#ffffff', shape, size, ...icons }
-}
-
-/** A kind with a STIX icon: a disc of its own, so only its size is chosen here. */
-const stix = (label: string, background: string, border: string, size: number, icon: string) => ({
-  ...look(label, background, border, size, 'ellipse'),
-  icon,
-})
-
 /** An icon with holes or bare lines, on a white disc: it shows on any background. */
 const onDisc = (svg: string, middle: number) =>
   uri(
@@ -104,87 +52,25 @@ const onDisc = (svg: string, middle: number) =>
       `<circle cx="${middle}" cy="${middle}" r="${middle * 0.97}" fill="#ffffff"/><path`,
     ),
   )
-const custom = onDisc(customObject, 90)
 
-/** The icon of each STIX type, and of those MITRE adds. Any other is outside both: `custom`. */
-const STIX_ICONS: Readonly<Record<string, string>> = Object.freeze({
-  'attack-pattern': attackPattern,
-  campaign,
-  'course-of-action': coa,
-  'domain-name': domainName,
-  file,
-  grouping,
-  identity,
-  indicator,
-  infrastructure,
-  'intrusion-set': intrusionSet,
-  'ipv4-addr': ipv4Addr,
-  location,
-  malware,
-  'observed-data': observedData,
-  report,
-  sighting,
-  'threat-actor': threatActor,
-  tool,
-  url,
-  vulnerability,
-  'windows-registry-key': windowsRegistryKey,
-  'x-mitre-analytic': onDisc(analytic, 42.5),
-  'x-mitre-asset': onDisc(asset, 42.5),
-  'x-mitre-data-component': onDisc(dataComponent, 42.5),
-  'x-mitre-data-source': onDisc(dataSource, 42.5),
-  'x-mitre-detection-strategy': onDisc(detectionStrategy, 42.5),
-  'x-mitre-tactic': tactic,
-})
+/** Where the platform gives the file of an icon that is complete in itself. */
+export const iconAddress = (sha: string): string => `/api/knowledge/icons/${sha}`
 
-/** A thing of a STIX file is known by its STIX id, which begins with its type. */
-const STIX_ID = /^object:stix:([a-z0-9-]+)--/
-
-/** The icon of a thing: of its STIX type when it comes from STIX, else of its kind. */
-export function iconOf(id: string, kind?: string): string | null {
-  const type = STIX_ID.exec(id)?.[1]
-  if (type) return STIX_ICONS[type] ?? custom
-  return (kind && LOOKS[kind]?.icon) || null
+/**
+ * An icon as it is shown, by the form its module says it has: lines are drawn in white on the
+ * kind's colour, a drawing with holes is laid on a white disc, and one that is complete in
+ * itself is shown as it is.
+ */
+function shown(icon: KnowledgeIcon, background: string): { icon: string; glyph?: string } {
+  if (icon.form === 'lines' && icon.svg) return drawn(icon.svg, background)
+  if (icon.form === 'on_disc' && icon.svg) return { icon: onDisc(icon.svg, Number(icon.disc) || 12) }
+  return { icon: icon.svg ? uri(icon.svg) : iconAddress(icon.sha) }
 }
 
-/** What draws each STIX type on the graph: a selector for its ids, and its icon. */
-export const STIX_NODES: readonly { selector: string; icon: string; shape?: KindShape }[] = [
-  { selector: 'node[id ^= "object:stix:"]', icon: custom },
-  ...Object.entries(STIX_ICONS).map(([type, icon]) => ({
-    selector: `node[id ^= "object:stix:${type}--"]`,
-    icon,
-    // MITRE draws it as a square.
-    ...(type === 'x-mitre-tactic' ? { shape: 'round-rectangle' as const } : {}),
-  })),
-]
-
+const SHAPES: readonly KindShape[] = ['ellipse', 'round-rectangle', 'round-hexagon', 'round-octagon']
 const EVENT_SIZE = 44
 
-export const KIND_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({
-  product: look('Product', '#2f7d8c', '#1b4e58', 34, 'round-hexagon', packageIcon),
-  company: look('Company', '#5b6f2a', '#3a471a', 36, 'round-rectangle', building),
-  country: look('Country', '#3f6fa8', '#26456a', 32, 'ellipse', world),
-  'event.disaster': look('Disaster', '#a8452a', '#6c2a18', EVENT_SIZE, 'round-octagon', alertIcon),
-  'event.shortage': look('Shortage', '#94591c', '#5e3810', EVENT_SIZE, 'round-octagon', packageOff),
-  'event.rule': look('Trade rule', '#73539c', '#483364', EVENT_SIZE, 'round-octagon', gavel),
-  'security.campaign': stix('Campaign', '#a0457f', '#672a51', EVENT_SIZE, campaign),
-  'security.group': stix('Threat group', '#8c2f5b', '#591a38', 38, intrusionSet),
-  'security.weakness': stix('Weakness', '#b5552f', '#76331a', 36, vulnerability),
-  'security.malware': stix('Malware', '#a83a3a', '#6e2020', 34, malware),
-  'security.analysis': stix('Analysis', '#55608f', '#343c5c', 34, report),
-  'security.tool': stix('Tool', '#6a6f2f', '#43471a', 30, tool),
-  'security.identity': stix('Party', '#4f7078', '#3a5156', 30, identity),
-  'security.asset': stix('Asset', '#4c6272', '#2d3c47', 30, infrastructure),
-  'security.location': stix('Location', '#3f7563', '#2e564a', 28, location),
-  'security.tactic': stix('Tactic', '#7a4b1e', '#4d2d0f', 32, tactic),
-  'security.technique': stix('Technique', '#a8601f', '#6e3c0f', 26, attackPattern),
-  'security.mitigation': stix('Mitigation', '#3d7f4e', '#24502f', 24, coa),
-  'security.detection': stix('Detection', '#4a6aa5', '#2c4169', 24, STIX_ICONS['x-mitre-detection-strategy']!),
-  'security.indicator': stix('Indicator', '#7d6e24', '#574c16', 22, indicator),
-  'security.observation': stix('Observation', '#77698c', '#4b4159', 22, observedData),
-})
-
-/** A colour each for the kinds above does not name: what a new module declares is told apart too. */
+/** A colour each for the kinds that declare no look: what a new module brings is told apart too. */
 const SPARE: readonly (readonly [string, string])[] = [
   ['#3f6f9f', '#264463'],
   ['#8a5a2b', '#573818'],
@@ -194,8 +80,8 @@ const SPARE: readonly (readonly [string, string])[] = [
   ['#75559a', '#493561'],
 ]
 
-/** The look of every kind that can be drawn: the ones above, and those the server has declared. */
-export const LOOKS: Record<string, KindLook> = { ...KIND_LOOKS }
+/** The look of every kind that can be drawn, as the server has declared it. */
+export const LOOKS: Record<string, KindLook> = {}
 
 /** What the rest of the viewer reads of them (`graphTypeTraits.chrome`). */
 export const CHROME: Record<
@@ -203,26 +89,75 @@ export const CHROME: Record<
   { background: string; border: string; labelColor: string; legendLabel: string; icon?: string }
 > = {}
 
-function publish(kind: string): void {
-  const { background, border, labelColor, label, icon } = LOOKS[kind]!
-  CHROME[kind] = { background, border, labelColor, legendLabel: label, icon }
-}
-Object.keys(LOOKS).forEach(publish)
+/**
+ * The looks by the beginning of an id, the longest beginning first: a source has types of its
+ * own, finer than a kind, and its publisher has an icon for each.
+ */
+export const BY_ID: { prefix: string; icon: string; shape?: KindShape }[] = []
 
-/** Gives each declared kind that has no look its own colour, the same one while the list is. */
+/** The icon of a thing: of what its id begins with when a module says so, else of its kind. */
+export function iconOf(id: string, kind?: string): string | null {
+  const by = BY_ID.find((b) => id.startsWith(b.prefix))
+  if (by) return by.icon
+  return (kind && LOOKS[kind]?.icon) || null
+}
+
+/**
+ * Takes the looks the server declares: each kind's own where its module declares one, and a spare
+ * colour where none does, the same one while the list is. What was learned before is forgotten.
+ */
 export function learnKinds(
-  declared: readonly { name: string; label: string; event?: boolean }[],
+  declared: readonly { name: string; label: string; event?: boolean; look?: KnowledgeLook | null }[],
+  byId: readonly ({ id_prefix: string } & KnowledgeLook)[] = [],
 ): void {
-  const unknown = declared.filter((k) => !(k.name in KIND_LOOKS))
-  unknown
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .forEach((k, i) => {
-      const [background, border] = SPARE[i % SPARE.length]!
-      LOOKS[k.name] = k.event
-        ? look(k.label, background, border, EVENT_SIZE, 'round-octagon')
-        : look(k.label, background, border, 30, 'round-rectangle')
-      publish(k.name)
+  for (const kind of Object.keys(LOOKS)) delete LOOKS[kind]
+  for (const kind of Object.keys(CHROME)) delete CHROME[kind]
+  BY_ID.length = 0
+  let spare = 0
+  for (const k of [...declared].sort((a, b) => a.name.localeCompare(b.name))) {
+    const own = k.look
+    let look: KindLook
+    if (own?.colour) {
+      const shape = SHAPES.find((s) => s === own.shape) ?? 'round-rectangle'
+      look = {
+        label: k.label,
+        background: own.colour,
+        border: own.border ?? own.colour,
+        labelColor: '#ffffff',
+        shape,
+        size: own.size ?? 30,
+        ...(own.icon ? shown(own.icon, own.colour) : {}),
+      }
+    } else {
+      const [background, border] = SPARE[spare++ % SPARE.length]!
+      look = {
+        label: k.label,
+        background,
+        border,
+        labelColor: '#ffffff',
+        shape: k.event ? 'round-octagon' : 'round-rectangle',
+        size: k.event ? EVENT_SIZE : 30,
+      }
+    }
+    LOOKS[k.name] = look
+    CHROME[k.name] = {
+      background: look.background,
+      border: look.border,
+      labelColor: look.labelColor,
+      legendLabel: look.label,
+      icon: look.icon,
+    }
+  }
+  for (const b of byId) {
+    // What the beginning is written into, a selector of the graph, takes no quote.
+    if (!b.icon || /["\\]/.test(b.id_prefix)) continue
+    BY_ID.push({
+      prefix: b.id_prefix,
+      icon: shown(b.icon, '#ffffff').icon,
+      shape: SHAPES.find((s) => s === b.shape),
     })
+  }
+  BY_ID.sort((a, b) => b.prefix.length - a.prefix.length || a.prefix.localeCompare(b.prefix))
 }
 
 /**

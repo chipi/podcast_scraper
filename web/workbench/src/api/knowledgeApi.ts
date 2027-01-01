@@ -75,6 +75,27 @@ export interface KnowledgeFound {
   datasets: string[]
 }
 
+/** The icon of a look: by its form, the drawing itself or the hash its file is asked for by. */
+export interface KnowledgeIcon {
+  /** `whole`: complete in itself. `lines`: drawn in white on the kind's colour. `on_disc`: laid on a disc. */
+  form: string
+  media: string
+  sha: string
+  /** For `on_disc`: the middle of the drawing. */
+  disc?: string
+  /** The drawing, when it is one: the viewer colours it. */
+  svg?: string
+}
+
+/** How the entities of a type are drawn, as the module that brings the type declares it. */
+export interface KnowledgeLook {
+  colour?: string
+  border?: string
+  shape?: string
+  size?: number
+  icon?: KnowledgeIcon
+}
+
 export interface KnowledgeKind {
   name: string
   label: string
@@ -85,6 +106,7 @@ export interface KnowledgeKind {
   event?: boolean
   /** What a source may say of an entity of this type, as its module and the core declare it. */
   properties?: KnowledgeProperty[]
+  look?: KnowledgeLook | null
 }
 
 export interface KnowledgeLinkType {
@@ -129,7 +151,12 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export function fetchKnowledgeTypes() {
-  return get<{ entity_types: KnowledgeKind[]; relationship_types: KnowledgeLinkType[] }>('/api/knowledge/types')
+  return get<{
+    entity_types: KnowledgeKind[]
+    relationship_types: KnowledgeLinkType[]
+    /** The look of an entity by the beginning of its id, the longest beginning first. */
+    looks_by_id?: ({ id_prefix: string } & KnowledgeLook)[]
+  }>('/api/knowledge/types')
 }
 
 export function fetchKnowledgeDatasets() {

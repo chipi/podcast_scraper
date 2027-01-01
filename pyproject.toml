@@ -387,6 +387,10 @@ podcast_scraper = [
     # per-file list is what let that happen quietly, so it is a glob now.
     "data/*.yaml",
     "knowledge_settings.yaml",
+    # The icons a module's looks name, with their licences: read into the database with the
+    # module's ontology, so they ship beside its file.
+    "ontology/icons/**/*",
+    "modules/*/icons/**/*",
     "data/countries.json",
     "data/countries.LICENSE.txt",
     "data/country_outlines.json",

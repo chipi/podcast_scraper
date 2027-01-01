@@ -202,9 +202,9 @@ def test_a_release_can_say_which_version_of_every_module_it_was_read_under() -> 
 #: refused by every installation that holds the old one: raise the version, then this.
 SHIPPED = {
     ("core", "1"): "2277395f851ed5d0a3a92e36ca41f6aa9a8cb5cff3a37544b2b03e602c937a59",
-    ("platform", "1"): "4da68c75c3e67ef1c993d79e879af6ebfd921f39d3470663b36bd925c80e4e2c",
-    ("event", "1"): "dbc5e89c71e36911628318b8e73c6e4997046542adf20d58a8c057958f560d15",
-    ("security", "1"): "81b8c0fc13d00e6280900746ae0d205dda85ac4f76bde7442a8a0ae9cde8654b",
+    ("platform", "1"): "6d807474e47f63495089ebec3aed3cbedd6276431ce3f2e6a191f583152284d1",
+    ("event", "1"): "947dc41b38dae243d4d31837188833f262707b4d0dc2df0181ed06abe7ab1d46",
+    ("security", "1"): "54c4465952b831aa7e1c45f563d7b8a10dc1948566812311495c6db1aad6d741",
 }
 
 
@@ -519,3 +519,148 @@ def test_the_core_declares_every_property_its_code_reads_by_name() -> None:
     assert not {n: sorted(f) for n, f in read.items() if n not in core | platform}
     # And the core declares nothing that its code does not read.
     assert core <= set(read), sorted(core - set(read))
+
+
+LOOKS = """
+looks:
+- type: shop.gadget
+  colour: '#112233'
+  border: '#000000'
+  shape: ellipse
+  size: 30
+  icon: icons/gadget.svg
+  icon_form: lines
+- type: shop.*
+  id_prefix: 'object:shop:lamp-'
+  icon: icons/lamp.png
+  icon_form: whole
+  shape: round-rectangle
+- type: shop.*
+  id_prefix: 'object:shop:'
+  icon: icons/any.svg
+  icon_form: on_disc
+  icon_disc: '12'
+"""
+_PNG = bytes.fromhex("89504e470d0a1a0a") + b"picture"
+
+
+def _shop_with_looks(tmp_path: Path, looks: str = LOOKS) -> Path:
+    (tmp_path / "icons").mkdir(exist_ok=True)
+    (tmp_path / "icons" / "gadget.svg").write_text("<svg><path d='M0 0'/></svg>", "utf-8")
+    (tmp_path / "icons" / "any.svg").write_text("<svg><path d='M1 1'/></svg>", "utf-8")
+    (tmp_path / "icons" / "lamp.png").write_bytes(_PNG)
+    file = tmp_path / "shop.yaml"
+    file.write_text(SHOP + looks, "utf-8")
+    return file
+
+
+def test_a_module_declares_how_its_types_are_drawn_and_brings_the_icons(tmp_path: Path) -> None:
+    """The look of a type is data of the module that brings the type: a colour, a shape, a size
+    and an icon. The icon is a file beside the module's file, read into the module itself, so
+    that the database holds it and no surface keeps a table of looks or a folder of icons."""
+    import base64
+
+    file = _shop_with_looks(tmp_path)
+    shop = ontology.read(file)
+    found = kt.build([*ontology.shipped(), shop])
+    gadget = found.looks["shop.gadget"]
+    assert (gadget.colour, gadget.shape, gadget.size, gadget.icon_form) == (
+        "#112233",
+        "ellipse",
+        30,
+        "lines",
+    )
+    assert gadget.icon_media == "image/svg+xml"
+    assert base64.b64decode(gadget.icon_data) == b"<svg><path d='M0 0'/></svg>"
+    # By what an id begins with, for a source's own types: the longest beginning first.
+    assert [k.id_prefix for k in found.looks_by_id] == ["object:shop:lamp-", "object:shop:"]
+    assert base64.b64decode(found.looks_by_id[0].icon_data) == _PNG
+    # A changed picture is a changed module, though its text is the same.
+    (tmp_path / "icons" / "lamp.png").write_bytes(_PNG + b"!")
+    assert ontology.read(file).sha256 != shop.sha256
+    assert ontology.parse(SHOP + LOOKS).sha256 == ontology.parse(SHOP + LOOKS).sha256
+    # The platform's own types and the shipped modules declare theirs.
+    shipped = kt.registry()
+    assert {"product", "company", "country"} <= set(shipped.looks)
+    assert all(k.colour and k.shape and k.size and k.icon_data for k in shipped.looks.values())
+    assert shipped.looks_by_id[-1].id_prefix == "object:stix:"
+    assert set(shipped.looks) == {n for n in shipped.entity_types if n in shipped.looks} and len(
+        shipped.looks
+    ) == len(shipped.entity_types)
+
+
+@pytest.mark.parametrize(
+    ("line", "why"),
+    [
+        (
+            "- {type: shop.gadget, colour: red, border: '#000000', shape: ellipse, size: 3}",
+            "#rrggbb",
+        ),
+        (
+            "- {type: shop.gadget, colour: '#112233', border: '#000000', shape: star, size: 3}",
+            "its shape is one of",
+        ),
+        (
+            "- {type: shop.gadget, colour: '#112233', border: '#000000', shape: ellipse}",
+            "needs a colour",
+        ),
+        (
+            "- {type: product, colour: '#112233', border: '#000000', shape: ellipse, size: 3}",
+            "the look of its own types",
+        ),
+        (
+            "- {type: shop.nothing, colour: '#112233', border: '#000000', shape: ellipse, size: 3}",
+            "the look of its own types",
+        ),
+        (
+            "- {type: shop.gadget, colour: '#112233', border: '#000000', shape: ellipse, size: 3,"
+            " icon: icons/gadget.svg}",
+            "an icon says its form",
+        ),
+        (
+            "- {type: shop.gadget, colour: '#112233', border: '#000000', shape: ellipse, size: 3,"
+            " icon_form: lines}",
+            "a form has an icon",
+        ),
+        ("- {type: shop.gadget, id_prefix: 'object:shop:'}", "of all the types of the vertical"),
+        ("- {type: security.*, id_prefix: 'object:shop:'}", "of all the types of the vertical"),
+        (
+            "- {type: shop.*, id_prefix: 'object:shop:'}\n"
+            "- {type: shop.*, id_prefix: 'object:shop:'}",
+            "is declared twice",
+        ),
+        (
+            "- {type: shop.gadget, colour: '#112233', border: '#000000', shape: ellipse, size: 3}\n"
+            "- {type: shop.gadget, colour: '#112233', border: '#000000', shape: ellipse, size: 4}",
+            "is declared twice",
+        ),
+    ],
+)
+def test_a_look_that_does_not_hold_together_is_refused(line: str, why: str) -> None:
+    with pytest.raises(kt.TypeRegistryError, match=why):
+        _with(SHOP + "looks:\n" + line + "\n")
+
+
+@pytest.mark.parametrize(
+    ("icon", "why"),
+    [
+        ("../outside.svg", "beside the module"),
+        ("/etc/hosts", "beside the module"),
+        ("icons/gadget.txt", "a .png or .svg file"),
+        ("icons/missing.svg", "the icon 'icons/missing.svg'"),
+        ("icons/empty.svg", "is empty or over"),
+        ("icons/huge.png", "is empty or over"),
+    ],
+)
+def test_an_icon_is_a_small_picture_beside_its_module(tmp_path: Path, icon: str, why: str) -> None:
+    (tmp_path.parent / "outside.svg").write_text("<svg/>", "utf-8")
+    looks = (
+        "\nlooks:\n- {type: shop.gadget, colour: '#112233', border: '#000000', shape: ellipse, "
+        f"size: 3, icon: '{icon}', icon_form: whole}}\n"
+    )
+    file = _shop_with_looks(tmp_path, looks)
+    (tmp_path / "icons" / "gadget.txt").write_text("not a picture", "utf-8")
+    (tmp_path / "icons" / "empty.svg").write_bytes(b"")
+    (tmp_path / "icons" / "huge.png").write_bytes(b"x" * (256 * 1024 + 1))
+    with pytest.raises(kt.TypeRegistryError, match=why):
+        ontology.read(file)

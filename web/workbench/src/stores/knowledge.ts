@@ -81,7 +81,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
       for (const l of types.relationship_types ?? []) {
         LINK_LAYOUT[canonicalArtifactEdgeType(l.name)] = { length: 170, elasticity: 60 }
       }
-      learnKinds(types.entity_types ?? [])
+      learnKinds(types.entity_types ?? [], types.looks_by_id ?? [])
       // A server that answers without the lists has nothing loaded.
       datasets.value = held.datasets ?? []
     } catch {
