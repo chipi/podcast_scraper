@@ -65,8 +65,9 @@ The work that replaced it made nine decisions. None had an ADR.
    text goes through the same pipeline stages and the same providers. This amends ADR-177, decision 5.
 9. **Joins among catalogued entities are stored with the datasets.** Which entities of different datasets are
    one is worked out by the rules of RFC-152 and stored in `entity_same`; a person's word in
-   `entity_same_decisions`. **This is not what ADR-186, decision 1, says** (one identity build stores every
-   join). Proposed amendment to ADR-186: the one build joins the corpus's own entities; joins among dataset
+   `entity_same_decisions`. **ADR-186 did not foresee this.** It decides one build over the served items of
+   every source type and says "One build keeps every join's evidence in one ledger"; it speaks of content
+   and says nothing of catalogues. Proposed amendment to ADR-186: the one build joins the corpus's own entities; joins among dataset
    entities are stored beside the datasets, until the build takes the scope `object`.
 
 ## Rationale

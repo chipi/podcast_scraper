@@ -232,7 +232,7 @@ answers for one thing, and the reason holds here.
 | --- | --- |
 | **ADR-187**, spelling variants join only through reviewed lists | add: "Things that datasets state join by rule 4 of RFC-152, whose precision is measured there." **Decided by the operator, 2026-12-30: yes** |
 | **RFC-146**, section 4, "Evidence covers organisation ids only" | add: ids of things that datasets state, one kind for each group. The database owner decides this |
-| **ADR-186**, the one identity build stores every join | the joins of catalogued entities are stored by this part, in tables of its own, until the build takes the scope `object`. **Not decided** |
+| **ADR-186**, "One build keeps every join's evidence in one ledger" (it speaks of content, not of catalogues) | the joins of catalogued entities are stored by this part, in tables of its own, until the build takes the scope `object`. **Not decided** |
 | **RFC-148**, section 3, "never by looking alike" | the same exception, for two things of datasets; a text that states only a name still needs a review |
 
 ## Open questions
