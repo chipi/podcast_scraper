@@ -524,8 +524,8 @@ by `podcast_scraper knowledge ontology fill`. After that the database is the ins
 - `knowledge ontology load <file> --by <who>` puts one module in, in place of the version there was. An
   installation loads a vertical of its own this way; an installed extension brings its module as a file.
 - `knowledge ontology remove <module>` takes one out. A shipped module comes back with the next fill.
-- A version is whole numbers with dots between (`2`, `"1.10"`) and names one text for ever: a changed module
-  carries a new version, and the same text again writes nothing.
+- A version is whole numbers with dots between (`2`, `"1.10"`). A person's changed module carries a new
+  version, and the same text again writes nothing. Every text that was loaded is kept.
 - A change is checked as a whole. A module that does not hold together with the others is refused, and so is
   one that takes away a type which a dataset states something of today. A fill that changes several modules
   puts them in together.
@@ -575,6 +575,31 @@ the next file on, with no change of code. A load replaces the whole mapping; wha
 no build replaces it. A mapping that maps to a type the ontology does not hold, or to one that no dataset may
 state, is refused. The reader and the check of what it stated read one and the same mappings, those of the
 database that is written to.
+
+### The rule, the reference lists and the settings
+
+What else the platform reads is data in the same way:
+
+| What | Where | What it holds |
+| --- | --- | --- |
+| the **rule** *exposure* | `ontology_rules`, declared in the module `core` | what it derives, the words it is said in ("potentially affects"), how many steps it follows, and its levels, the most direct first, each with the core relationship it follows |
+| **reference lists** | `knowledge_reference` | `countries` (codes, and the names publishers write them by), `country-outlines`, `expected-security` (what the vertical is expected to answer) |
+| **settings** | `knowledge_settings` | values a person may change, such as how many kilometres from a recorded place an event still counts as near |
+
+Of the rule, a module says the order of its levels, which core relationship each follows, and the words a derived
+statement is told in. The code knows the rule, its three levels and its one step by name, and a module that
+declares another rule, another level or more steps is refused: nothing would work it out. A list is loaded whole,
+with a version, and is checked against its form: a name that is written for two countries, or an outline that is
+no ring of points, is refused. A setting is checked against its kind and its bounds when it is set.
+
+For all of them what a person loaded or set is theirs: a fill leaves it, and a `reset` gives it back to the
+build. One exception: where a new build narrows a setting's bounds past a person's value, the value goes back to
+the default. Every text that was loaded under a version is kept, with who loaded it and when. A person picks a
+new number for a changed text; the build's own fill is never refused over a number, since that would stop every
+write.
+
+**What stays code,** by its nature: the readers, which know a file format; the functions that query; the check
+that a rule's level exists; and the kind and bounds of a setting.
 
 ## Documenting the ontology
 

@@ -194,7 +194,7 @@ def test_a_finding_of_a_place_says_what_is_stated_and_what_is_worked_out(
     store.add(app, _place("Depot in Khoy", "Iran", 38.5503, 44.9521), by="ann")
     (one,) = af.findings(app, corpus)["findings"]
     assert one["subject"]["entity_type"] == "event.disaster"
-    assert one["subject"]["url"] == "https://q.test" and one["watch_km"] == af.WATCH_KM
+    assert one["subject"]["url"] == "https://q.test" and one["watch_km"] == af.watch_km()
     mine, stated = one["path"]
     assert (mine["from"], mine["relationship"], mine["to"]) == (
         "Depot in Khoy",
@@ -316,10 +316,10 @@ def test_what_is_over_is_counted_by_event_and_the_edges_are_on_the_right_side(
         **still,
         **{k: None for k in ("entity_type", "number", "known_on", "known_as", "action", "url")},
     }
-    edge = af.WATCH_KM / 111.195  # degrees of longitude on the equator
+    edge = af.watch_km() / 111.195  # degrees of longitude on the equator
     assert (
         af._of_place(here, {**event, "where": (0.0, edge - 0.005)}, None)["distance_km"]
-        <= af.WATCH_KM
+        <= af.watch_km()
     )
     assert af._of_place(here, {**event, "where": (0.0, edge + 0.01)}, None) is None
     # Across the line where east meets west two points are near, not a world apart.
@@ -386,7 +386,7 @@ def test_a_whole_country_is_watched_by_name_and_by_a_point_inside_its_outline(
     assert (asset["kind"], asset["outline"], asset["not_watched"]) == ("area", True, None)
     # The map is drawn from every event that gives a point, the one at sea too.
     drawn = af.on_map(corpus)
-    assert drawn["watch_km"] == af.WATCH_KM
+    assert drawn["watch_km"] == af.watch_km()
     at = {e["label"]: (e["lat"], e["lon"], e["over"]) for e in drawn["events"]}
     assert at["Storm on the North Sea"] == (55.0, 3.0, False)
     assert at["10 km N of Sendai, Japan".join(["M 6.2 earthquake, ", ""])][2] is True

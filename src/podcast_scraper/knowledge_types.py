@@ -152,6 +152,47 @@ class CompetencyQuestion:
     gap: str = ""
 
 
+#: The rules some code works out, each with the levels that code knows by name and the steps it
+#: follows. A module declares a rule's words, the order of its levels (the most direct first) and
+#: the core relationship each follows; it cannot declare a rule, a level or a number of steps
+#: that no code works out.
+WORKED_OUT: Mapping[str, Tuple[Tuple[str, ...], int]] = {
+    "exposure": (("dependent", "provider", "kind"), 1),
+}
+
+
+@dataclass(frozen=True)
+class RuleLevel:
+    """One level of a rule: how directly what it derives follows, and the core relationship the
+    rule follows to reach it."""
+
+    name: str
+    core: str
+    definition: str = ""
+
+
+@dataclass(frozen=True)
+class Rule:
+    """A rule of inference, declared: what it derives, in which words, and by which steps. The
+    code that works it out reads these; it does not name a relationship of its own."""
+
+    name: str
+    definition: str
+    #: The words a derived statement is said in: never stronger than the rule allows.
+    says: str = ""
+    #: How many steps of dependence it follows at most.
+    steps: int = 1
+    #: Its levels, the most direct first.
+    levels: Tuple[RuleLevel, ...] = ()
+
+    def core_of(self, level: str) -> str:
+        """The core relationship the rule follows for this level."""
+        for each in self.levels:
+            if each.name == level:
+                return each.core
+        raise TypeRegistryError(f"rule {self.name!r} has no level {level!r}")
+
+
 @dataclass(frozen=True)
 class Module:
     """One module of the ontology, as it is written: the core, the platform's own types, or the
@@ -167,6 +208,7 @@ class Module:
     entity_types: Tuple[EntityType, ...] = ()
     relationship_types: Tuple[RelationshipType, ...] = ()
     questions: Tuple[CompetencyQuestion, ...] = ()
+    rules: Tuple[Rule, ...] = ()
     #: Of the text it was read from, so that the same text is not loaded twice.
     sha256: str = field(default="", compare=False)
 
@@ -189,6 +231,8 @@ class Registry:
     questions: Mapping[str, Tuple[CompetencyQuestion, ...]] = field(default_factory=dict)
     #: The modules it was built from, by name, with their version.
     modules: Mapping[str, str] = field(default_factory=dict)
+    #: The rules of inference the modules declare, by name.
+    rules: Mapping[str, Rule] = field(default_factory=dict)
 
     def accepts(self, link: str, from_kind: str, to_kind: str) -> bool:
         """Whether a relationship of type ``link`` may run between entities of these types: by
@@ -351,6 +395,29 @@ def build(modules: Iterable[Module]) -> Registry:
             at = core_links[link.core].harm_at if link.core else ""
             bears = (at == "from" and not link.inverse) or (at == "to" and link.inverse)
             links[link.name] = replace(link, bears_on=bears)
+    _once((r.name for m in given for r in m.rules), "rule")
+    rules = {r.name: r for m in given for r in m.rules}
+    for rule in rules.values():
+        _once((level.name for level in rule.levels), f"level of rule {rule.name!r}")
+        unknown = sorted({level.core for level in rule.levels} - set(core_links))
+        if unknown or not rule.levels or rule.steps < 1 or not rule.definition.strip():
+            raise TypeRegistryError(
+                f"rule {rule.name!r} is not well declared: it needs a definition, a level, at "
+                f"least one step, and core relationships that exist{unknown or ''}"
+            )
+        if rule.name not in WORKED_OUT:
+            raise TypeRegistryError(
+                f"no code works out a rule {rule.name!r}: there is {', '.join(WORKED_OUT)}"
+            )
+        known_levels, steps = WORKED_OUT[rule.name]
+        declared_levels = sorted(level.name for level in rule.levels)
+        if declared_levels != sorted(known_levels) or rule.steps != steps:
+            raise TypeRegistryError(
+                f"rule {rule.name!r} has the levels {', '.join(known_levels)}, in any order, "
+                f"and {steps} step(s): that is what the code works out"
+            )
+        if not rule.says.strip():
+            raise TypeRegistryError(f"rule {rule.name!r} says in which words it is told")
     return Registry(
         things,
         links,
@@ -359,6 +426,7 @@ def build(modules: Iterable[Module]) -> Registry:
         core_links,
         {m.name: m.questions for m in given if m.questions},
         {m.name: m.version for m in given},
+        rules,
     )
 
 

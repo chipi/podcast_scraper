@@ -14,7 +14,7 @@ from typing import Any, Optional
 
 from sqlalchemy.engine import Connection
 
-from podcast_scraper import countries, outlines, version_ranges as vr
+from podcast_scraper import countries, knowledge_settings, outlines, version_ranges as vr
 from podcast_scraper.assets import store
 from podcast_scraper.assets.tables import AREA, BY_IDENTIFIER, PICKED, SITE, SOFTWARE
 from podcast_scraper.db import exposure, knowledge
@@ -35,10 +35,22 @@ LEVELS = (
 )
 #: How near the point a source gives for an event a place is, to be told of it whatever country
 #: the source names. Ours, not a source's: no source says how far an event reached.
-WATCH_KM = 300
+
+
+def watch_km() -> int:
+    """How far from a recorded place an event with a stated point still counts as near it, in
+    whole kilometres (the setting ``assets.watch_km``)."""
+    return int(knowledge_settings.value("assets.watch_km"))
+
+
 #: The answers that leave a finding open.
 OPEN = (None, "affected", "under_investigation")
-MAX_SHOWN_RANGES = 8
+
+
+def max_shown_ranges() -> int:
+    """The most version ranges a finding spells out (the setting ``assets.max_shown_ranges``)."""
+    return int(knowledge_settings.value("assets.max_shown_ranges"))
+
 
 _NO_IDENTIFIER = "it has no identifier, and no catalogue entry was picked for it"
 _NOT_LISTED = "no catalogue that is loaded and shown lists its identifier"
@@ -167,9 +179,9 @@ def _finding(
             "url": hit["url"],
         },
         "level": level,
-        "fixed_in": fixed[:MAX_SHOWN_RANGES],
-        "stated_versions": [_in_words(r) for r in stated[:MAX_SHOWN_RANGES]],
-        "more_versions": max(0, len(stated) - MAX_SHOWN_RANGES),
+        "fixed_in": fixed[: max_shown_ranges()],
+        "stated_versions": [_in_words(r) for r in stated[: max_shown_ranges()]],
+        "more_versions": max(0, len(stated) - max_shown_ranges()),
         "every_version": any(r.get("any") for r in deciding),
         # What the ranges that decide are stated only together with, and only for.
         "only_with": only_with,
@@ -217,7 +229,7 @@ def _of_place(
 ) -> Optional[dict[str, Any]]:
     """The finding of a place or an area about an event, or None when nothing ties them. A place
     is tied when the event's source names its country (``named`` is that statement), or gives a
-    point within :data:`WATCH_KM` of it. An area, which is a whole country, is tied when the
+    point within :func:`watch_km` of it. An area, which is a whole country, is tied when the
     source names it, or gives a point inside its outline. What is stated and what is worked out
     are kept apart: a distance and "inside the outline" are ours, and no source says how far the
     event reached."""
@@ -225,7 +237,7 @@ def _of_place(
     area = site["kind"] == AREA
     at = (site["lat"], site["lon"]) if site["lat"] is not None else None
     far = _distance(at, event["where"]) if at and event["where"] else None
-    near = far is not None and far <= WATCH_KM
+    near = far is not None and far <= watch_km()
     held = outlines.inside(site["country"], *event["where"]) if area and event["where"] else None
     if named is None and not near and not held:
         return None
@@ -296,7 +308,7 @@ def _of_place(
         "distance_km": far,
         "inside_outline": held,
         "country_named": named is not None,
-        "watch_km": WATCH_KM if not area else None,
+        "watch_km": watch_km() if not area else None,
         "worked_out": worked_out,
         "path": path,
         "status": site["statuses"].get(event["id"]),
@@ -354,7 +366,7 @@ def on_map(corpus: Connection) -> dict[str, Any]:
             }
             for event in exposure.events_at_a_point(corpus)
         ],
-        "watch_km": WATCH_KM,
+        "watch_km": watch_km(),
     }
 
 

@@ -103,6 +103,33 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
         "target", nargs="?", help="for show and reset: a mapping's name; for load: a file"
     )
     maps.add_argument("--by", help="for load: who loads it")
+    ref = sub.add_parser(
+        "reference",
+        help="the reference lists the database holds: show, fill, load, or give one back",
+        description="A reference list is a named document that code reads: `countries` (codes "
+        "and the names publishers write), `country-outlines`, `expected-security` (what the "
+        "vertical is expected to answer). `show` lists them, or prints one whole when named. "
+        "`fill` loads the shipped lists the database lacks. `load <name> <file>` puts a version "
+        "of your own in, whole (JSON or YAML, with a version of its own); what a person loaded "
+        "is theirs, and `reset <name>` gives it back to the build.",
+    )
+    ref.add_argument("what", choices=("show", "fill", "load", "reset"))
+    ref.add_argument("name", nargs="?", help="a list's name")
+    ref.add_argument("file", nargs="?", type=Path, help="for load: the file")
+    ref.add_argument("--by", help="for load: who loads it")
+    sets = sub.add_parser(
+        "settings",
+        help="the settings of reference knowledge the database holds: show, set, or reset one",
+        description="A setting is a value a person may change, such as how many kilometres "
+        "from a recorded place an event still counts as near it. `show` lists each with its "
+        "value, its default, its bounds and who set it. `set <name> <value> --by <who>` changes "
+        "one: it is checked against the setting's kind and bounds, and stays through a fill. "
+        "`reset <name>` gives one back to its default.",
+    )
+    sets.add_argument("what", choices=("show", "set", "reset"))
+    sets.add_argument("name", nargs="?", help="a setting's name")
+    sets.add_argument("value", nargs="?", help="for set: the value")
+    sets.add_argument("--by", help="for set: who sets it")
     src = sub.add_parser(
         "sources",
         help="the list of sources the database holds: show it, fill it, or change it",
@@ -346,6 +373,120 @@ def _readers() -> dict[str, tuple[Any, Any]]:
     }
 
 
+def _reference(args: argparse.Namespace) -> int:
+    """Show the reference lists the database holds, fill them, load one, or give one back."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from podcast_scraper import knowledge_reference as kr
+    from podcast_scraper.db import knowledge_store as store
+    from podcast_scraper.db.engines import (
+        corpus_ro_engine,
+        DatabaseNotReady,
+        pipeline_rw_engine,
+        read_connection,
+    )
+    from podcast_scraper.db.leases import LeaseRefused
+    from podcast_scraper.db.settings import DatabaseNotConfigured
+
+    by = (args.by or "").strip()
+    if args.what == "load" and (not args.name or args.file is None or not by):
+        print("`reference load` takes a list's name, a file and --by", file=sys.stderr)
+        return 2
+    if args.what == "reset" and not args.name:
+        print("`reference reset` takes a list's name", file=sys.stderr)
+        return 2
+    refusals = (ValueError, LeaseRefused, DatabaseNotConfigured, DatabaseNotReady, SQLAlchemyError)
+    try:
+        if args.what == "show":
+            with read_connection(corpus_ro_engine()) as conn:
+                have = kr.held(conn)
+                whole = kr.stored(conn, args.name) if args.name else None
+            if args.name:
+                if whole is None:
+                    print(f"the database holds no list {args.name!r}", file=sys.stderr)
+                    return 1
+                print(json.dumps(whole.document, ensure_ascii=False, indent=1))
+                return 0
+            for name, (version, _sha, loaded_by) in sorted(have.items()):
+                about = kr.LISTS[name].about if name in kr.LISTS else ""
+                print(f"{name:20} {version:6} loaded by {loaded_by}  {about}")
+            if not have:
+                print(
+                    "the database holds no lists yet: `knowledge reference fill`", file=sys.stderr
+                )
+            return 0
+        engine = pipeline_rw_engine()
+        with store.writing(engine, f"reference-{args.what}"), engine.begin() as conn:
+            said: Any = {"loaded": kr.ensure(conn), "kept": kr.kept(conn)}
+            if args.what == "load":
+                written = kr.load(conn, kr.read(args.name, args.file), by=by)
+                said = {"list": args.name, "written": written}
+            elif args.what == "reset":
+                said = {"list": args.name, "written": kr.reset(conn, args.name)}
+            print(json.dumps(said))
+    except refusals as exc:
+        print(f"refused, nothing was written: {exc}", file=sys.stderr)
+        return 1
+    kr.forget()
+    return 0
+
+
+def _settings(args: argparse.Namespace) -> int:
+    """Show the settings the database holds, set one as a person, or give one back."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from podcast_scraper import knowledge_settings as ks
+    from podcast_scraper.db import knowledge_store as store
+    from podcast_scraper.db.engines import (
+        corpus_ro_engine,
+        DatabaseNotReady,
+        pipeline_rw_engine,
+        read_connection,
+    )
+    from podcast_scraper.db.leases import LeaseRefused
+    from podcast_scraper.db.settings import DatabaseNotConfigured
+
+    by = (args.by or "").strip()
+    if args.what == "set" and (not args.name or args.value is None or not by):
+        print("`settings set` takes a setting's name, a value and --by", file=sys.stderr)
+        return 2
+    if args.what == "reset" and not args.name:
+        print("`settings reset` takes a setting's name", file=sys.stderr)
+        return 2
+    refusals = (ValueError, LeaseRefused, DatabaseNotConfigured, DatabaseNotReady, SQLAlchemyError)
+    try:
+        if args.what == "show":
+            with read_connection(corpus_ro_engine()) as conn:
+                have = ks.stored(conn)
+            rows = [
+                {
+                    "name": name,
+                    "value": have[name][0] if name in have else one.default,
+                    "default": one.default,
+                    "set_by": have[name][1] if name in have else "nobody: the default is read",
+                    "minimum": one.minimum,
+                    "maximum": one.maximum,
+                    "about": one.about,
+                }
+                for name, one in ks.declared().items()
+            ]
+            print(json.dumps(rows, indent=2))
+            return 0
+        engine = pipeline_rw_engine()
+        with store.writing(engine, f"settings-{args.what}"), engine.begin() as conn:
+            ks.ensure(conn)
+            if args.what == "set":
+                taken = ks.set_value(conn, args.name, args.value, by=by)
+            else:
+                taken = ks.reset(conn, args.name)
+            print(json.dumps({"setting": args.name, "value": taken}))
+    except refusals as exc:
+        print(f"refused, nothing was written: {exc}", file=sys.stderr)
+        return 1
+    ks.forget()
+    return 0
+
+
 def _sources(args: argparse.Namespace) -> int:
     """Show the list of sources the database holds, fill it, or change it as a person."""
     from sqlalchemy.exc import SQLAlchemyError
@@ -426,7 +567,13 @@ def _filled() -> int:
     that brings a new type and a source that asserts it must be able to load both."""
     from sqlalchemy.exc import SQLAlchemyError
 
-    from podcast_scraper import knowledge_mappings, knowledge_sources, ontology
+    from podcast_scraper import (
+        knowledge_mappings,
+        knowledge_reference,
+        knowledge_settings,
+        knowledge_sources,
+        ontology,
+    )
     from podcast_scraper.db import knowledge_store as store
     from podcast_scraper.db.engines import pipeline_rw_engine
     from podcast_scraper.db.leases import LeaseRefused
@@ -437,6 +584,8 @@ def _filled() -> int:
         with store.writing(engine, "fill"), engine.begin() as conn:
             ontology.ensure(conn)
             knowledge_mappings.ensure(conn)
+            knowledge_reference.ensure(conn)
+            knowledge_settings.ensure(conn)
             knowledge_sources.ensure(conn)
     except (TypeRegistryError, ValueError, LeaseRefused, SQLAlchemyError) as exc:
         # ValueError: a list of sources or a mapping that does not read.
@@ -444,6 +593,8 @@ def _filled() -> int:
         return 1
     ontology.forget()
     knowledge_mappings.forget()
+    knowledge_reference.forget()
+    knowledge_settings.forget()
     return 0
 
 
@@ -460,6 +611,10 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         return _sources(args)
     if args.action == "mappings":
         return _mappings(args)
+    if args.action == "reference":
+        return _reference(args)
+    if args.action == "settings":
+        return _settings(args)
     writes = args.action in _WRITES and not (args.action == "same" and args.what == "decisions")
     if writes and _filled():
         return 1

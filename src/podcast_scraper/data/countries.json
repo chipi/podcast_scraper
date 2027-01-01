@@ -1,4 +1,5 @@
 {
+ "version": "1",
  "about": "ISO 3166-1 alpha-3 codes. 'names' are the display names of Unicode CLDR (countries.LICENSE.txt), taken 2026-12-30 from github.com/datasets/country-codes. 'also' is ours: the first is the name we show, the rest are other ways publishers write it. 'not_in_texts' are names that mean something else in a text. 'other_places' are names of places that hold a country's name and are not that country: each says which country it is in, or none (a sea, an island of another country). A text that names one of them does not name the country inside its name.",
  "names": {
   "ABW": "Aruba",

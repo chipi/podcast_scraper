@@ -2616,6 +2616,45 @@ knowledge_source_changes = Table(
     Index("knowledge_source_changes_name_idx", "name"),
 )
 
+# The settings of reference knowledge a person may change, each with its value and who set it.
+# Which settings there are, their kind and bounds, the code declares; the value is read here.
+knowledge_settings = Table(
+    "knowledge_settings",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    Column("value", JSONB, nullable=False),
+    Column("about", Text, nullable=False, server_default=text("''")),
+    Column("set_by", Text, nullable=False),
+    Column("set_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("set_by <> ''", name="knowledge_settings_by_check"),
+)
+
+# Reference lists that code reads by name: the countries and their names, the outlines of
+# countries, the answers a vertical is expected to give. One row per list, its content whole.
+knowledge_reference = Table(
+    "knowledge_reference",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    Column("version", Text, nullable=False),
+    Column("sha256", Text, nullable=False),
+    Column("document", JSONB, nullable=False),
+    Column("loaded_by", Text, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+# Every version of a reference list that was loaded, whole.
+knowledge_reference_versions = Table(
+    "knowledge_reference_versions",
+    corpus_metadata,
+    Column("name", Text, nullable=False),
+    Column("version", Text, nullable=False),
+    Column("sha256", Text, nullable=False),
+    Column("document", JSONB, nullable=False),
+    Column("loaded_by", Text, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("name", "version", "sha256", name="knowledge_reference_versions_pkey"),
+)
+
 # How each source's own words are read in the ontology's terms: one mapping per reader, as data.
 # What the platform reads; seeded from ``knowledge_mappings.yaml`` and loaded by a person.
 knowledge_mappings = Table(
@@ -2663,7 +2702,7 @@ knowledge_mapping_versions = Table(
     Column("document", JSONB, nullable=False),
     Column("loaded_by", Text, nullable=False),
     Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    PrimaryKeyConstraint("mapping", "version", name="knowledge_mapping_versions_pkey"),
+    PrimaryKeyConstraint("mapping", "version", "sha256", name="knowledge_mapping_versions_pkey"),
 )
 
 # The ontology: modules of types, as data. What the platform reads; seeded from the files of
@@ -2690,7 +2729,7 @@ ontology_versions = Table(
     Column("document", JSONB, nullable=False),
     Column("loaded_by", Text, nullable=False),
     Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    PrimaryKeyConstraint("module", "version", name="ontology_versions_pkey"),
+    PrimaryKeyConstraint("module", "version", "sha256", name="ontology_versions_pkey"),
 )
 
 ontology_core_types = Table(
@@ -2801,6 +2840,25 @@ ontology_relationship_types = Table(
     CheckConstraint(f"name ~ '{_TYPE_NAME}'", name="ontology_relationship_types_name_check"),
     Index("ontology_relationship_types_module_idx", "module"),
     Index("ontology_relationship_types_core_idx", "core"),
+)
+
+# The rules of inference a module declares: what each derives, in which words, and its levels with
+# the core relationship each follows. The code that works a rule out reads these.
+ontology_rules = Table(
+    "ontology_rules",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    Column("module", Text, nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("definition", Text, nullable=False),
+    Column("says", Text, nullable=False, server_default=text("''")),
+    Column("steps", Integer, nullable=False, server_default=text("1")),
+    Column("levels", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    ForeignKeyConstraint(
+        ["module"], ["ontology_modules.name"], name="ontology_rules_fkey", ondelete="CASCADE"
+    ),
+    CheckConstraint("steps >= 1", name="ontology_rules_steps_check"),
+    Index("ontology_rules_module_idx", "module"),
 )
 
 # The questions a module must answer from what its sources state, each proven by a test or open.

@@ -74,7 +74,8 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
             },
             {
                 "name": "potentially_affects",
-                "label": "potentially affects",
+                # The words are the rule's, as the ontology declares it.
+                "label": found.rules["exposure"].says,
                 "inverse_label": "is potentially affected by",
                 "definition": "Derived by the exposure rule: a dataset says that they depend on "
                 "what the event affects, on who provides it, or on a kind it is of.",

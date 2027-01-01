@@ -27,6 +27,7 @@ from typing import Any, Iterable, Mapping, Optional
 from sqlalchemy import and_, func, select
 from sqlalchemy.engine import Connection
 
+from podcast_scraper import knowledge_settings
 from podcast_scraper.db import knowledge
 from podcast_scraper.db.knowledge import _shown
 from podcast_scraper.db.schema import (
@@ -40,12 +41,37 @@ from podcast_scraper.db.schema import (
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.knowledge_types import registry
 
-LEVELS = ("dependent", "provider", "kind")
-MAX_LISTED = 200
-#: The most documents an event's page names; the count says how many there are.
-MAX_DOCUMENTED = 10
-#: The most items that name an entity of the page which the page lists.
-MAX_MENTIONS = 10
+#: The rule this module works out, by its name in the ontology.
+RULE = "exposure"
+
+
+def _rule() -> Any:
+    """The rule as the ontology declares it: its levels, the most direct first, and the core
+    relationship each follows."""
+    found = registry().rules.get(RULE)
+    if found is None:
+        raise RuntimeError(f"the ontology declares no rule {RULE!r}: its core module is not whole")
+    return found
+
+
+def levels() -> tuple[str, ...]:
+    """The levels of the rule, the most direct first."""
+    return tuple(level.name for level in _rule().levels)
+
+
+def max_listed() -> int:
+    """The most events one page of the list holds (the setting ``exposure.max_listed``)."""
+    return int(knowledge_settings.value("exposure.max_listed"))
+
+
+def max_documented() -> int:
+    """The most documents an event's page names; the count says how many there are."""
+    return int(knowledge_settings.value("exposure.max_documented"))
+
+
+def max_mentions() -> int:
+    """The most items that name an entity of the page which the page lists."""
+    return int(knowledge_settings.value("exposure.max_mentions"))
 
 
 def _events() -> frozenset[str]:
@@ -125,12 +151,14 @@ class Index:
         provides it, or on a kind it is of; each need once, at its closest level. ``through`` is
         the relationship that leads from what they named to ``struck``; None when they named it."""
         found: dict[int, tuple[Need, str, Optional[Stated]]] = {}
-        steps: tuple[tuple[str, Mapping[int, Optional[Stated]]], ...] = (
-            ("dependent", {struck.id: None}),
-            ("provider", struck.makers),
-            ("kind", struck.kinds),
-        )
-        for level, ids in steps:
+        reached: Mapping[str, Mapping[int, Optional[Stated]]] = {
+            "dependent": {struck.id: None},
+            "provider": struck.makers,
+            "kind": struck.kinds,
+        }
+        # The closest level is the one the rule lists first.
+        for level in levels():
+            ids = reached[level]
             for one in sorted(ids):
                 for need in self.by_thing.get(one, ()):
                     found.setdefault(id(need), (need, level, ids[one]))
@@ -363,7 +391,8 @@ class _Read:
 
 def _index(read: _Read) -> Index:
     out = Index()
-    stated = [r for r in read.current(registry().of_core("depends_on")) if r.props.get("proof")]
+    followed = registry().of_core(_rule().core_of("dependent"))
+    stated = [r for r in read.current(followed) if r.props.get("proof")]
     known = read.labels(i for r in stated for i in (r.from_id, r.to_id))
     for r in stated:
         who, thing = known.get(r.from_id), known.get(r.to_id)
@@ -379,9 +408,9 @@ def _struck(read: _Read, ids: Iterable[int]) -> dict[int, Struck]:
     known, types = read.labels(ids), registry()
     makers: dict[int, dict[int, Stated]] = defaultdict(dict)
     kinds: dict[int, dict[int, Stated]] = defaultdict(dict)
-    for r in read.current(types.of_core("provides"), to_ids=known):
+    for r in read.current(types.of_core(_rule().core_of("provider")), to_ids=known):
         makers[r.to_id][r.from_id] = _both(makers[r.to_id].get(r.from_id), r)
-    for r in read.current(types.of_core("kind_of"), from_ids=known):
+    for r in read.current(types.of_core(_rule().core_of("kind")), from_ids=known):
         kinds[r.from_id][r.to_id] = _both(kinds[r.from_id].get(r.to_id), r)
     return {pk: Struck(pk, row.label, makers[pk], kinds[pk]) for pk, row in known.items()}
 
@@ -450,8 +479,8 @@ def attacks(
         # Each once, at the closest level: 0 the entity itself, 1 its provider or kind.
         best: dict[str, int] = {}
         for s in on:
-            for need, level, _through in risk[s.id]:
-                rank = int(level != "dependent")
+            for need, _level, _through in risk[s.id]:
+                rank = int(_through is not None)
                 best[need.who_id] = min(rank, best.get(need.who_id, rank))
         text = " ".join(
             [attack.label, str(attack.props.get("number") or ""), *(s.label for s in on)]
@@ -472,7 +501,7 @@ def attacks(
         )
     out.sort(key=lambda a: a["label"])
     out.sort(key=lambda a: a["known_on"], reverse=True)
-    start, size = max(offset, 0), min(max(limit, 1), MAX_LISTED)
+    start, size = max(offset, 0), min(max(limit, 1), max_listed())
     return {"total": len(out), "attacks": out[start : start + size]}
 
 
@@ -696,7 +725,7 @@ def attack(
                 "path": path,
             }
             held = best.get((need.who_id, need.thing))
-            if held is None or LEVELS.index(level) < LEVELS.index(held["level"]):
+            if held is None or levels().index(level) < levels().index(held["level"]):
                 best[(need.who_id, need.thing)] = row
     # A type loaded a moment ago may not be in the ontology this process last read.
     of_type = types.entity_types.get(me["entity_type"])
@@ -740,7 +769,7 @@ def attack(
             if r.to_id in struck
         ],
         "at_risk": sorted(
-            best.values(), key=lambda x: (LEVELS.index(x["level"]), x["who"].lower(), x["named"])
+            best.values(), key=lambda x: (levels().index(x["level"]), x["who"].lower(), x["named"])
         ),
         **how,
         "mentioned": _mentioned(
@@ -769,7 +798,7 @@ def _mentioned(
     for head, written in knowledge.named_in_texts(conn, sorted(on_page), until).items():
         for natural_id in written:
             items = intents.entity_items(
-                conn, natural_id, after=by_then, limit=MAX_MENTIONS + 1, viewer=viewer
+                conn, natural_id, after=by_then, limit=max_mentions() + 1, viewer=viewer
             )
             for item in items:
                 if until is not None and item["published_at"] is None:
@@ -791,7 +820,8 @@ def _mentioned(
     rows = sorted(found.values(), key=lambda r: (r["published"], r["title"] or ""), reverse=True)
     for row in rows:
         row["names"].sort()
-    return {"count": len(rows), "items": rows[:MAX_MENTIONS], "more": len(rows) > MAX_MENTIONS}
+    most = max_mentions()
+    return {"count": len(rows), "items": rows[:most], "more": len(rows) > most}
 
 
 def _how(read: _Read, pk: int) -> tuple[dict[str, Any], dict[int, str]]:
@@ -868,7 +898,7 @@ def _how(read: _Read, pk: int) -> tuple[dict[str, Any], dict[int, str]]:
                     "url": row.props.get("url"),
                     "sources": list(r.sources),
                 }
-                for row, r in documents[:MAX_DOCUMENTED]
+                for row, r in documents[: max_documented()]
             ],
         },
     }

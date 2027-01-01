@@ -139,7 +139,7 @@ def _touching(conn: Connection, things: Any) -> dict[str, Any]:
     found: list[dict[str, Any]] = []
     while True:
         page = exposure.attacks(
-            conn, viewer=Viewer.ADMIN, over=True, limit=exposure.MAX_LISTED, offset=len(found)
+            conn, viewer=Viewer.ADMIN, over=True, limit=exposure.max_listed(), offset=len(found)
         )
         found += page["attacks"]
         if not page["attacks"] or len(found) >= page["total"]:

@@ -9,7 +9,6 @@ mapping.
 
 from __future__ import annotations
 
-from importlib import resources
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -28,13 +27,15 @@ class BadExpectation(ValueError):
 
 
 def rows(path: Optional[Path] = None) -> list[dict[str, Any]]:
-    """The expectations of ``path``, or the shipped ones."""
+    """The expectations of ``path``, or those the platform holds: the reference list
+    ``expected-security`` (``knowledge_reference``), which this package ships as a file."""
+    if path is None:
+        from podcast_scraper import knowledge_reference
+
+        held = knowledge_reference.current(knowledge_reference.EXPECTED_SECURITY)
+        return list(held.document["expected"])
     try:
-        text = (
-            path.read_text(encoding="utf-8")
-            if path is not None
-            else resources.files("podcast_scraper").joinpath(SHIPPED).read_text(encoding="utf-8")
-        )
+        text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as exc:
         raise BadExpectation(f"the file cannot be read as text: {exc}") from exc
     try:
@@ -112,7 +113,7 @@ def _stands(conn: Connection, row: dict[str, Any]) -> tuple[bool, Any]:
     return where == expect, where
 
 
-_ASKS: dict[str, Callable[[Connection, dict[str, Any]], tuple[bool, Any]]] = {
+ASKS: dict[str, Callable[[Connection, dict[str, Any]], tuple[bool, Any]]] = {
     "bears_on": _bears_on,
     "behind": _behind,
     "used": _used,
@@ -126,9 +127,9 @@ def check(conn: Connection, expected: list[dict[str, Any]]) -> dict[str, Any]:
     """Each expectation with whether it holds and what was found instead."""
     out = []
     for row in expected:
-        ask = _ASKS.get(str(row.get("ask")))
+        ask = ASKS.get(str(row.get("ask")))
         if ask is None:
-            raise BadExpectation(f"a row asks {row.get('ask')!r}: one of {', '.join(_ASKS)}")
+            raise BadExpectation(f"a row asks {row.get('ask')!r}: one of {', '.join(ASKS)}")
         try:
             holds, found = ask(conn, row)
         except KeyError as exc:

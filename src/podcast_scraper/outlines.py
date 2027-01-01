@@ -1,42 +1,49 @@
-"""Whether a point lies inside a country, by the country outlines the platform ships.
+"""Whether a point lies inside a country, by the country outlines the platform holds.
 
-The outlines are data (``data/country_outlines.json``: Natural Earth at 1:50 million, public
-domain). They are coarse: a coast or a border is right to a few kilometres, and the smallest
-countries have none. They follow who holds the land, which is not always what the ISO codes
-say: where the two differ, a point is told to whoever watches either country. So an answer here
-is worked out, never stated by a source, and whoever shows it says so. No request leaves the
+The outlines are data: the reference list ``country-outlines``, which the platform reads from the
+database and this package ships as ``data/country_outlines.json`` (Natural Earth at 1:50 million,
+public domain). They are coarse: a coast or a border is right to a few kilometres, and the
+smallest countries have none. They follow who holds the land, which is not always what the ISO
+codes say: where the two differ, a point is told to whoever watches either country. So an answer
+here is worked out, never stated by a source, and whoever shows it says so. No request leaves the
 installation for it.
 """
 
 from __future__ import annotations
 
 import json
-from functools import lru_cache
-from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
+
+from podcast_scraper import knowledge_reference
 
 Ring = list[list[float]]
 Polygon = list[Ring]
 
 
-#: Areas that the outlines' source draws apart and that have no ISO code of their own: a point
-#: there is in the country whose code covers it. (They stay apart where the map is drawn.)
-_PART_OF = {"SOL": "SOM", "CYN": "CYP"}
-#: Land that the outlines' source draws with one country and that the ISO codes give to another,
-#: by a box around it (west, south, east, north): a point on that land is told to whoever watches
-#: either. Missing it for one of them would be the worse error.
-_ALSO_OF = (("UKR", "RUS", (32.4, 44.3, 36.7, 46.3)),)  # Crimea
+Boxed = dict[str, list[tuple[tuple[float, float, float, float], Polygon]]]
+#: What the list says, worked out once for each content of it: its sha, every outline with the
+#: box around each polygon, the areas that are part of a country, the land told to two, and the
+#: list as bytes.
+_built: Optional[tuple[str, Boxed, dict[str, str], list[Any], bytes]] = None
 
 
-@lru_cache(maxsize=1)
-def _all() -> dict[str, list[tuple[tuple[float, float, float, float], Polygon]]]:
-    """Every outline for telling where a point is, each polygon with the box around it (west,
-    south, east, north)."""
-    path = Path(__file__).parent / "data" / "country_outlines.json"
-    held = dict(json.loads(path.read_text("utf-8"))["outlines"])
-    for part, whole in _PART_OF.items():
+def _held() -> tuple[str, Boxed, dict[str, str], list[Any], bytes]:
+    """The reference list ``country-outlines`` as it is now (``knowledge_reference``).
+
+    ``part_of``: areas that the outlines' source draws apart and that have no ISO code of their
+    own; a point there is in the country whose code covers it (they stay apart where the map is
+    drawn). ``also_of``: land that the source draws with one country and that the ISO codes give
+    to another, by a box around it (west, south, east, north); a point on that land is told to
+    whoever watches either, since missing it for one of them would be the worse error."""
+    global _built
+    now = knowledge_reference.current(knowledge_reference.OUTLINES)
+    if _built is not None and _built[0] == now.sha256:
+        return _built
+    doc = now.document
+    part_of, held = dict(doc.get("part_of", {})), dict(doc["outlines"])
+    for part, whole in part_of.items():
         held[whole] = [*held.get(whole, []), *held.get(part, [])]
-    out = {}
+    out: Boxed = {}
     for code, polygons in held.items():
         boxed = []
         for polygon in polygons:
@@ -44,14 +51,21 @@ def _all() -> dict[str, list[tuple[tuple[float, float, float, float], Polygon]]]
             lats = [point[1] for point in polygon[0]]
             boxed.append(((min(lons), min(lats), max(lons), max(lats)), polygon))
         out[code] = boxed
-    return out
+    as_bytes = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    _built = (now.sha256, out, part_of, list(doc.get("also_of", [])), as_bytes)
+    return _built
 
 
-@lru_cache(maxsize=1)
+def _all() -> Boxed:
+    """Every outline for telling where a point is, each polygon with the box around it (west,
+    south, east, north)."""
+    return _held()[1]
+
+
 def document() -> bytes:
-    """The outlines as they are kept, with what they are and where they are from: the file
-    itself, which is the same for everybody and does not change between releases."""
-    return (Path(__file__).parent / "data" / "country_outlines.json").read_bytes()
+    """The outlines as they are kept, with what they are and where they are from: the same for
+    everybody, and changed only when a new version of the list is loaded."""
+    return _held()[4]
 
 
 def codes() -> list[str]:
@@ -101,7 +115,7 @@ def inside(code: str, lat: float, lon: float) -> Optional[bool]:
         and west <= lon <= east
         and south <= lat <= north
         and _within(_all().get(drawn_with, []), lat, lon)
-        for other, drawn_with, (west, south, east, north) in _ALSO_OF
+        for other, drawn_with, (west, south, east, north) in _held()[3]
     )
 
 
@@ -111,6 +125,6 @@ def country_at(lat: float, lon: float) -> Optional[str]:
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         return None
     for code, held in _all().items():
-        if code not in _PART_OF and _within(held, lat, lon):
+        if code not in _held()[2] and _within(held, lat, lon):
             return code
     return None

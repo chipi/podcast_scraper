@@ -11,6 +11,7 @@
 #      one        a search by `name` gives one entity of `entity_type` first, stated by `datasets`
 #      stands     where `version` of `product` (part:vendor:product of its CPE) stands against what a
 #                 catalogue states of the vulnerability: inside, outside, cannot_compare, not_stated
+version: '1'
 expected:
   - {ask: bears_on, number: CVE-2020-10148, expect: ["SolarWinds Orion"]}
   - {ask: bears_on, number: CVE-2023-46604, expect: ["Apache ActiveMQ"]}

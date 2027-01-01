@@ -386,6 +386,16 @@ def owners(conn: Connection) -> dict[str, str]:
     return {name: by for name, by in conn.execute(select(t.c.name, t.c.loaded_by))}
 
 
+def _texts_of(conn: Connection, mapping: SourceMapping) -> list[str]:
+    """The sha of every text that was loaded under this mapping's name and version."""
+    from podcast_scraper.db.schema import knowledge_mapping_versions as versions
+
+    kept = select(versions.c.sha256).where(
+        versions.c.mapping == mapping.name, versions.c.version == mapping.version
+    )
+    return list(conn.execute(kept).scalars())
+
+
 def _write(conn: Connection, mapping: SourceMapping, by: str) -> None:
     from podcast_scraper.db import schema as t
 
@@ -406,12 +416,7 @@ def _write(conn: Connection, mapping: SourceMapping, by: str) -> None:
     if rows:
         conn.execute(insert(t.knowledge_mapping_terms), rows)
     versions = t.knowledge_mapping_versions
-    kept = conn.execute(
-        select(versions.c.sha256).where(
-            versions.c.mapping == mapping.name, versions.c.version == mapping.version
-        )
-    ).scalar_one_or_none()
-    if kept is None:
+    if mapping.sha256 not in _texts_of(conn, mapping):
         conn.execute(
             insert(versions).values(
                 mapping=mapping.name,
@@ -425,24 +430,19 @@ def _write(conn: Connection, mapping: SourceMapping, by: str) -> None:
 
 def load(conn: Connection, mapping: SourceMapping, *, by: str) -> bool:
     """Put a mapping into the database, in place of the one there was; whether anything was
-    written. A load replaces the mapping whole. The same mapping again writes nothing. A version
-    names one text for ever: a changed mapping carries a new version. One that maps to a type
-    the ontology does not hold is refused. What ``by`` loads is theirs from then on: a fill
-    leaves it as it is."""
-    from podcast_scraper.db import schema as t
-
+    written. A load replaces the mapping whole. The same mapping again writes nothing. A person's
+    changed mapping carries a new version; every text is kept, with who loaded it. One that maps
+    to a type the ontology does not hold is refused. What ``by`` loads is theirs from then on: a
+    fill leaves it as it is."""
     _alone(conn)
     before = next((m for m in stored(conn) if m.name == mapping.name), None)
     if before is not None and before.sha256 == mapping.sha256:
         return False
-    versions = t.knowledge_mapping_versions
-    kept = conn.execute(
-        select(versions.c.sha256).where(
-            versions.c.mapping == mapping.name, versions.c.version == mapping.version
-        )
-    ).scalar_one_or_none()
+    # A person picks another number for another text. The build's own fill is never refused for
+    # a number: a person's text and a later build's may have claimed the same one.
     same_version = before is not None and before.version == mapping.version
-    if same_version or (kept is not None and kept != mapping.sha256):
+    others = [sha for sha in _texts_of(conn, mapping) if sha != mapping.sha256]
+    if by != PLATFORM and (same_version or others):
         raise MappingError(
             f"mapping {mapping.name!r} is changed and still says version {mapping.version}: "
             "a changed mapping carries a new version"

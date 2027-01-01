@@ -771,9 +771,19 @@ def test_the_routes_take_an_inventory_from_a_file_to_an_answered_finding(
         assert client.get("/api/assets/findings").json()["over"] == 0
         # What the map is drawn from: the events that give a point, and the outlines shipped here.
         drawn = client.get("/api/assets/map").json()
-        assert drawn == {"events": [], "watch_km": af.WATCH_KM}
-        shapes = client.get("/api/assets/outlines").json()
+        assert drawn == {"events": [], "watch_km": af.watch_km()}
+        asked = client.get("/api/assets/outlines")
+        shapes = asked.json()
         assert "Natural Earth" in shapes["about"] and len(shapes["outlines"]) == 240
+        # The list can change by a load: a browser keeps its copy and asks whether it holds.
+        tag = asked.headers["etag"]
+        assert asked.headers["cache-control"] == "private, no-cache"
+        again = client.get("/api/assets/outlines", headers={"If-None-Match": tag})
+        assert (again.status_code, again.content) == (304, b"")
+        assert (
+            client.get("/api/assets/outlines", headers={"If-None-Match": '"old"'}).status_code
+            == 200
+        )
         # An area, and a package by its identifier, go the same way.
         area = {"kind": "area", "name": "The Netherlands", "country": "Netherlands"}
         assert client.post("/api/assets", json=area).status_code == 200

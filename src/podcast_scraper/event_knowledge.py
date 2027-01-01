@@ -14,7 +14,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Mapping, Sequence
 
 from podcast_scraper import knowledge_mappings
-from podcast_scraper.countries import named_in, NAMES
+from podcast_scraper.countries import named_in, names as country_names
 from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
@@ -184,7 +184,7 @@ def _kept(props: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _country(code: str) -> Entity:
-    return Entity(key=code, scheme="iso3166", entity_type="country", label=NAMES[code])
+    return Entity(key=code, scheme="iso3166", entity_type="country", label=country_names()[code])
 
 
 def _struck(event: str, link: str, things: Sequence[Entity]) -> list[Relationship]:
@@ -301,9 +301,13 @@ def read_gdacs(raw: bytes) -> Release:
             countries = field(item, "country")
             codes = named_in(countries)
             code = field(item, "iso3")
-            if code in NAMES and code not in codes:
+            if code in country_names() and code not in codes:
                 codes.append(code)
-            name = field(item, "eventname") or ", ".join(NAMES[c] for c in codes[:3]) or countries
+            name = (
+                field(item, "eventname")
+                or ", ".join(country_names()[c] for c in codes[:3])
+                or countries
+            )
             props = {
                 "description": f"{field(item, 'severity')}. Rated {level.lower()}."
                 + (

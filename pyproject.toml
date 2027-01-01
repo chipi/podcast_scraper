@@ -388,6 +388,7 @@ podcast_scraper = [
     "data/*.yaml",
     "knowledge_sources.yaml",
     "knowledge_mappings.yaml",
+    "knowledge_settings.yaml",
     "security_expected.yaml",
     "data/countries.json",
     "data/countries.LICENSE.txt",

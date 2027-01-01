@@ -72,6 +72,10 @@ TABLES = {
     "entity_same_decisions",
     "knowledge_sources",
     "knowledge_source_changes",
+    "knowledge_settings",
+    "ontology_rules",
+    "knowledge_reference",
+    "knowledge_reference_versions",
     "knowledge_mappings",
     "knowledge_mapping_terms",
     "knowledge_mapping_versions",
@@ -134,6 +138,7 @@ TABLES = {
 INDEXES = {
     "knowledge_source_changes_name_idx",
     "knowledge_sources_dataset_key",
+    "ontology_rules_module_idx",
     "ontology_core_types_module_idx",
     "ontology_core_relationships_module_idx",
     "ontology_entity_types_module_idx",

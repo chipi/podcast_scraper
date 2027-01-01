@@ -359,17 +359,21 @@ def asset_map() -> dict[str, Any]:
 
 
 @router.get("/assets/outlines", response_class=Response)
-def country_outlines() -> Response:
-    """The outlines of countries that the platform ships, for a map drawn here: no map service
-    is asked, so nobody learns which part of the world is looked at. The file as it is: the
-    same for everybody, so a browser may keep it for a day."""
+def country_outlines(request: Request) -> Response:
+    """The outlines of countries that the platform holds, for a map drawn here: no map service
+    is asked, so nobody learns which part of the world is looked at. The same for everybody. A
+    browser keeps its copy and asks each time whether it still holds: the list changes when
+    somebody loads a version of it."""
+    import hashlib
+
     from podcast_scraper import outlines
 
-    return Response(
-        content=outlines.document(),
-        media_type="application/json",
-        headers={"Cache-Control": "private, max-age=86400"},
-    )
+    held = outlines.document()
+    tag = '"' + hashlib.sha256(held).hexdigest()[:32] + '"'
+    headers = {"Cache-Control": "private, no-cache", "ETag": tag}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=headers)
+    return Response(content=held, media_type="application/json", headers=headers)
 
 
 @router.put("/assets/findings/status", response_model=dict[str, Optional[str]])

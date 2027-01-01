@@ -201,7 +201,7 @@ def test_an_event_names_the_documents_that_are_about_it(world: Connection) -> No
     assert exposure.attack(world, "object:test:camp", **ADMIN)["documented"]["count"] == 0
     _show(world, spec=library)
     found = exposure.attack(world, "object:test:camp", **ADMIN)["documented"]
-    assert found["count"] == 12 and len(found["documents"]) == exposure.MAX_DOCUMENTED
+    assert found["count"] == 12 and len(found["documents"]) == exposure.max_documented()
     newest = found["documents"][0]
     assert (newest["label"], newest["published"]) == ("Report 12", "2021-01-12")
     assert newest["sources"] == [
@@ -521,12 +521,12 @@ def test_as_of_a_day_the_items_of_that_day_are_found_however_many_came_later(
     corpus.e["org:gang"] = world.execute(made.returning(entities.c.entity_id)).scalar_one()
     early, _ = corpus.item("of-old", datetime(2026, 1, 2, tzinfo=timezone.utc))
     corpus.mention(early, "org:gang")
-    for n in range(exposure.MAX_MENTIONS + 3):
+    for n in range(exposure.max_mentions() + 3):
         newer, _ = corpus.item(f"of-new-{n}", datetime(2026, 6, 1 + n, tzinfo=timezone.utc))
         corpus.mention(newer, "org:gang")
     camp = "object:test:camp"
     now = exposure.attack(world, camp, **ADMIN)["mentioned"]
-    assert (len(now["items"]), now["more"]) == (exposure.MAX_MENTIONS, True)
+    assert (len(now["items"]), now["more"]) == (exposure.max_mentions(), True)
     then = exposure.attack(world, camp, as_of=date(2026, 2, 1), **ADMIN)["mentioned"]
     assert ([m["title"] for m in then["items"]], then["more"]) == (["Episode of-old"], False)
 

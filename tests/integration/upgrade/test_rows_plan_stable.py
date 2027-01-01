@@ -494,6 +494,8 @@ VALUES = {
     ("knowledge_sources", "matters_days"),
     ("knowledge_sources", "position"),
     ("ontology_core_types", "position"),
+    ("ontology_rules", "position"),
+    ("ontology_rules", "steps"),
     ("ontology_core_relationships", "position"),
     ("ontology_entity_types", "position"),
     ("ontology_relationship_types", "position"),

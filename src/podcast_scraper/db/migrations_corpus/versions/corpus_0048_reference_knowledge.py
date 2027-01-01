@@ -16,11 +16,15 @@ depends_on = None
 _NAME = "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
 _SHOW = "'yes', 'conditional', 'no', 'to_verify'"
 _TABLES = (
+    "knowledge_settings",
+    "knowledge_reference_versions",
+    "knowledge_reference",
     "knowledge_mapping_versions",
     "knowledge_mapping_terms",
     "knowledge_mappings",
     "knowledge_source_changes",
     "knowledge_sources",
+    "ontology_rules",
     "ontology_questions",
     "ontology_relationship_types",
     "ontology_entity_types",
@@ -439,6 +443,54 @@ def _same(schema: str) -> None:
     _ontology(schema)
     _sources(schema)
     _mappings(schema)
+    _reference(schema)
+
+
+def _reference(schema: str) -> None:
+    """Reference lists that code reads by name, each whole, with every loaded version of each;
+    and the settings of reference knowledge a person may change, each with who set it."""
+
+    def columns() -> list:
+        return [
+            sa.Column("version", sa.Text(), nullable=False),
+            sa.Column("sha256", sa.Text(), nullable=False),
+            sa.Column("document", JSONB(), nullable=False),
+            sa.Column("loaded_by", sa.Text(), nullable=False),
+            sa.Column(
+                "loaded_at",
+                sa.DateTime(timezone=True),
+                nullable=False,
+                server_default=sa.func.now(),
+            ),
+        ]
+
+    op.create_table(
+        "knowledge_settings",
+        sa.Column("name", sa.Text(), primary_key=True),
+        sa.Column("value", JSONB(), nullable=False),
+        sa.Column("about", sa.Text(), nullable=False, server_default=sa.text("''")),
+        sa.Column("set_by", sa.Text(), nullable=False),
+        sa.Column(
+            "set_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.CheckConstraint("set_by <> ''", name="knowledge_settings_by_check"),
+        schema=schema,
+    )
+    op.create_table(
+        "knowledge_reference",
+        sa.Column("name", sa.Text(), primary_key=True),
+        *columns(),
+        schema=schema,
+    )
+    op.create_table(
+        "knowledge_reference_versions",
+        sa.Column("name", sa.Text(), nullable=False),
+        *columns(),
+        sa.PrimaryKeyConstraint(
+            "name", "version", "sha256", name="knowledge_reference_versions_pkey"
+        ),
+        schema=schema,
+    )
 
 
 def _mappings(schema: str) -> None:
@@ -498,7 +550,9 @@ def _mappings(schema: str) -> None:
         words("sha256"),
         sa.Column("document", JSONB(), nullable=False),
         *loaded(),
-        sa.PrimaryKeyConstraint("mapping", "version", name="knowledge_mapping_versions_pkey"),
+        sa.PrimaryKeyConstraint(
+            "mapping", "version", "sha256", name="knowledge_mapping_versions_pkey"
+        ),
         schema=schema,
     )
 
@@ -653,7 +707,7 @@ def _ontology(schema: str) -> None:
         words("sha256"),
         sa.Column("document", JSONB(), nullable=False),
         *loaded(),
-        sa.PrimaryKeyConstraint("module", "version", name="ontology_versions_pkey"),
+        sa.PrimaryKeyConstraint("module", "version", "sha256", name="ontology_versions_pkey"),
         schema=schema,
     )
     op.create_table(
@@ -752,7 +806,21 @@ def _ontology(schema: str) -> None:
         of_module("ontology_questions"),
         schema=schema,
     )
+    op.create_table(
+        "ontology_rules",
+        sa.Column("name", sa.Text(), primary_key=True),
+        words("module"),
+        sa.Column("position", sa.Integer(), nullable=False),
+        words("definition"),
+        words("says", True),
+        sa.Column("steps", sa.Integer(), nullable=False, server_default=sa.text("1")),
+        listed("levels"),
+        of_module("ontology_rules"),
+        sa.CheckConstraint("steps >= 1", name="ontology_rules_steps_check"),
+        schema=schema,
+    )
     for table, columns in (
+        ("ontology_rules", ("module",)),
         ("ontology_core_types", ("module",)),
         ("ontology_core_relationships", ("module",)),
         ("ontology_entity_types", ("module", "core")),
@@ -789,7 +857,12 @@ def downgrade() -> None:
                 f"corpus_0048 downgrade refused: ontology_modules holds {own} module(s) "
                 "that a person loaded"
             )
-    for held in ("knowledge_mappings", "knowledge_mapping_versions", "ontology_versions"):
+    for held in (
+        "knowledge_mappings",
+        "knowledge_mapping_versions",
+        "ontology_versions",
+        "knowledge_reference_versions",
+    ):
         # What a person loaded is only here, its earlier versions included.
         if held in present:
             loaded = sa.table(held, sa.column("loaded_by"), schema=schema)
@@ -803,6 +876,18 @@ def downgrade() -> None:
                     f"corpus_0048 downgrade refused: {held} holds {own} row(s) that a person "
                     "loaded"
                 )
+    if "knowledge_settings" in present:
+        setting = sa.table("knowledge_settings", sa.column("set_by"), schema=schema)
+        own = bind.execute(
+            sa.select(sa.func.count())
+            .select_from(setting)
+            .where(setting.c.set_by != "the platform")
+        ).scalar_one()
+        if own:
+            raise RuntimeError(
+                f"corpus_0048 downgrade refused: knowledge_settings holds {own} value(s) that a "
+                "person set"
+            )
     if "knowledge_sources" in present:
         # The shipped list comes back with a fill. What a person wrote or changed is only here.
         listed = sa.table(

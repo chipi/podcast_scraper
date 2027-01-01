@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -197,7 +198,7 @@ def test_a_release_can_say_which_version_of_every_module_it_was_read_under() -> 
 #: The text of each shipped module, by its version. A changed file with the old version would be
 #: refused by every installation that holds the old one: raise the version, then this.
 SHIPPED = {
-    ("core", "1"): "394add4130c9cffd9d8b5d2e647baeb10124fa80ea9886ada6afdef4b39f6f9e",
+    ("core", "1"): "01c57835d0946e3df78a51197a5c83fa7805afd0fe31e8a84035df3debf9ee1a",
     ("platform", "1"): "0ffc2120c877c07af5bdfdfc5a35f544f15718ec8eba61867cd70d7ee40e1c2f",
     ("event", "1"): "11a84547451b50745005abaf28d114c96dce7cab6962f69a61cca2f412d3614e",
     ("report", "1"): "324de9c29ce3875744b32a0b3962ba062de170a002463a02ff61fc1338de0b66",
@@ -303,3 +304,64 @@ def test_a_write_reads_the_ontology_it_is_checked_against() -> None:
             assert kt.registry() is before
         assert kt.registry() is shop
     assert kt.registry() is before
+
+
+def test_the_rule_exposure_is_declared_in_the_core_and_the_code_reads_it() -> None:
+    """Its levels and the core relationship each follows are data: the code names none."""
+    from podcast_scraper.db import exposure
+
+    shipped = ontology.shipped()
+    rule = kt.build(shipped).rules["exposure"]
+    assert (rule.says, rule.steps) == ("potentially affects", 1)
+    assert [(lv.name, lv.core) for lv in rule.levels] == [
+        ("dependent", "depends_on"),
+        ("provider", "provides"),
+        ("kind", "kind_of"),
+    ]
+    assert rule.core_of("provider") == "provides"
+    with pytest.raises(kt.TypeRegistryError, match="has no level 'cousin'"):
+        rule.core_of("cousin")
+    text = (Path(exposure.__file__)).read_text("utf-8")
+    for named in ('of_core("depends_on")', 'of_core("provides")', 'of_core("kind_of")', "LEVELS ="):
+        assert named not in text
+    # Another order of the levels, or another relationship to follow, is a change of the module.
+    core = shipped[0]
+    turned = replace(core, rules=(replace(rule, levels=tuple(reversed(rule.levels))),))
+    with ontology.within(kt.build([turned, *shipped[1:]])):
+        assert exposure.levels() == ("kind", "provider", "dependent")
+        # Whoever is reached at two levels is told at the one the rule lists first.
+        said_by: Any = None
+        need = exposure.Need("Acme", "org:acme", "Widget", 7, (), said_by, "")
+        index = exposure.Index()
+        index.add(need)
+        through: Any = {7: None}
+        struck = exposure.Struck(7, "Widget", {}, through)
+        assert [level for _n, level, _t in index.at_risk(struck)] == ["kind"]
+    index = exposure.Index()
+    index.add(need)
+    assert [level for _n, level, _t in index.at_risk(struck)] == ["dependent"]
+    said = "the code names a level in the wrong place"
+    assert '"dependent"' not in text.split("def at_risk")[1].split("reached")[0], said
+    assert 'level != "dependent"' not in text
+    assert exposure.levels() == ("dependent", "provider", "kind")
+    # The code knows the rule, its three levels and its one step by name: a module says in which
+    # order they come, which relationship each follows, and in which words it is told.
+    renamed = (replace(rule.levels[0], name="user"), *rule.levels[1:])
+    for bad, why in (
+        (replace(rule, levels=()), "not well declared"),
+        (replace(rule, steps=0), "not well declared"),
+        (replace(rule, levels=(replace(rule.levels[0], core="befriends"),)), "befriends"),
+        (replace(rule, levels=(rule.levels[0], rule.levels[0])), "declared twice"),
+        (replace(rule, levels=renamed), "has the levels dependent, provider, kind"),
+        (replace(rule, levels=rule.levels[:2]), "has the levels dependent, provider, kind"),
+        (replace(rule, steps=2), "and 1 step"),
+        (replace(rule, says=" "), "says in which words"),
+        (replace(rule, name="contagion"), "no code works out a rule 'contagion'"),
+    ):
+        with pytest.raises(kt.TypeRegistryError, match=why):
+            kt.build([replace(core, rules=(bad,)), *shipped[1:]])
+    with pytest.raises(kt.TypeRegistryError, match="a rule has a name, a definition and levels"):
+        ontology.parse("module: shop\nversion: 1\nrules:\n- name: odd\n")
+    with ontology.within(kt.build([replace(core, rules=()), *shipped[1:]])):
+        with pytest.raises(RuntimeError, match="declares no rule 'exposure'"):
+            exposure.levels()

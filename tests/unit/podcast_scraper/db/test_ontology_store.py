@@ -228,33 +228,33 @@ def test_a_fill_brings_an_earlier_version_up_to_the_shipped_one(conn: Connection
 def test_a_fill_that_only_holds_together_as_a_whole_goes_in_as_a_whole(
     conn: Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A new core drops a core relationship, and the new platform module the type that extended
-    it ("needs", which extends "depends on"). Module by module the first would be refused: the
-    old platform module still needs it."""
-    ontology.ensure(conn)
+    """A build ships two modules: one declares a core relationship, the other a type that extends
+    it. The next build drops both. Module by module the first would be refused, since the old
+    second module still needs it; a fill puts them in together."""
     shipped = ontology.shipped()
-    core, platform = shipped[0], shipped[1]
-    parent = next(r.core for r in platform.relationship_types if r.name == "needs")
-    assert parent == "depends_on"
-    core2 = replace(
-        core,
-        version="2",
-        sha256="core2",
-        core_relationships=tuple(c for c in core.core_relationships if c.name != parent),
+    base = ontology.parse(
+        "module: trade\nversion: 1\ncore_relationships:\n"
+        "- {name: sells_to, from_types: [agent], to_types: [agent]}\n"
     )
-    platform2 = replace(
-        platform,
-        version="2",
-        sha256="platform2",
-        relationship_types=tuple(r for r in platform.relationship_types if r.name != "needs"),
+    shop = ontology.parse(
+        SHOP.replace("core: provides", "core: sells_to").replace(
+            "to_types: [shop.gadget]", "to_types: [company]"
+        )
     )
-    with pytest.raises(kt.TypeRegistryError, match=f"unknown core '{parent}'"):
-        ontology.load(conn, core2, by="ada")
-    monkeypatch.setattr(ontology, "seed", lambda: [core2, platform2, *shipped[2:]])
-    assert ontology.ensure(conn) == ["core", "platform"]
+    monkeypatch.setattr(ontology, "seed", lambda: [*shipped, base, shop])
+    assert ontology.ensure(conn)[-2:] == ["trade", "shop"]
+    assert "sells_to" in kt.build(ontology.stored(conn)).core_relationships
+    base2 = replace(base, version="2", sha256="trade2", core_relationships=())
+    shop2 = replace(shop, version="2", sha256="shop2", relationship_types=())
+    with pytest.raises(kt.TypeRegistryError, match="unknown core 'sells_to'"):
+        ontology.load(conn, base2, by="ada")
+    monkeypatch.setattr(ontology, "seed", lambda: [*shipped, base2, shop2])
+    assert ontology.ensure(conn) == ["trade", "shop"]
     found = kt.build(ontology.stored(conn))
-    assert parent not in found.core_relationships and "needs" not in found.relationship_types
-    assert found.version == "core/2 platform/2 event/1 security/1"
+    assert (
+        "sells_to" not in found.core_relationships and "shop.sells" not in found.relationship_types
+    )
+    assert found.version == "core/1 platform/1 event/1 security/1 shop/2"
 
 
 def test_what_a_person_loaded_is_theirs_and_a_later_build_never_stops_the_fill(
@@ -280,6 +280,16 @@ def test_what_a_person_loaded_is_theirs_and_a_later_build_never_stops_the_fill(
     assert ontology.owners(conn)["report"] == "the platform" and ontology.kept(conn) == []
     with pytest.raises(kt.TypeRegistryError, match="ships no module 'shop'"):
         ontology.reset(conn, "shop")
+    # The person's version 2 is history now. A build that later ships its own version 2 is not
+    # refused for the number, and a person still picks a number of their own.
+    second = replace(report, version="2", title="Reports, the build's second", sha256="build2")
+    rest = [m for m in shipped if m.name != "report"]
+    monkeypatch.setattr(ontology, "seed", lambda: [*rest, second])
+    assert ontology.ensure(conn) == ["report"]
+    assert ontology.by_name(ontology.stored(conn), "report").title == "Reports, the build's second"
+    again = ontology.parse("module: report\nversion: '2'\ntitle: Reports, ours again\n")
+    with pytest.raises(kt.TypeRegistryError, match="still says version 2"):
+        ontology.load(conn, again, by="ada")
 
 
 def test_a_relationship_type_that_a_dataset_states_today_cannot_be_taken_away(

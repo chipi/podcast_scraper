@@ -266,7 +266,13 @@ def refresh(
 ) -> RefreshReport:
     """Fetch and load every source that is kept up to date, each in its own transaction, so that
     one that fails leaves the others loaded. No connection is held while a file is fetched."""
-    from podcast_scraper import knowledge_mappings, knowledge_sources, ontology
+    from podcast_scraper import (
+        knowledge_mappings,
+        knowledge_reference,
+        knowledge_settings,
+        knowledge_sources,
+        ontology,
+    )
     from podcast_scraper.db import knowledge_same, knowledge_store as store
 
     report = RefreshReport()
@@ -276,10 +282,14 @@ def refresh(
         with engine.begin() as conn:
             types = ontology.for_writing(conn)
             knowledge_mappings.ensure(conn)
+            knowledge_reference.ensure(conn)
+            knowledge_settings.ensure(conn)
             knowledge_sources.ensure(conn)
             # The mappings of the database this run writes to, and no other process's view.
             mappings = {m.name: m for m in knowledge_mappings.stored(conn)}
         knowledge_mappings.forget()
+        knowledge_reference.forget()
+        knowledge_settings.forget()
         with ontology.within(types), knowledge_mappings.within(mappings):
             wanted = _wanted(fetching, report)
             _load_each(engine, wanted, report, types, agreed, fetching, outcome)

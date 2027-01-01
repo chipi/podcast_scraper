@@ -200,6 +200,17 @@ def test_what_a_person_loaded_is_theirs_and_a_later_build_never_stops_the_fill(
     # What the platform loaded from an earlier build is replaced by this build's.
     monkeypatch.undo()
     assert km.ensure(conn) == ["gdacs"]
+    # The person's version 2 is history now. A build that later ships its own version 2 is not
+    # refused for the number, and a person still picks a number of their own.
+    theirs = replace(gdacs, version="2", words={**gdacs.words, "TS": "The build's"})
+    theirs = replace(theirs, sha256=km.sha_of(theirs))
+    monkeypatch.setattr(km, "seed", lambda: [*(m for m in shipped if m.name != "gdacs"), theirs])
+    assert km.ensure(conn) == ["gdacs"]
+    assert {m.name: m for m in km.stored(conn)}["gdacs"].words["TS"] == "The build's"
+    other = replace(gdacs, version="2", words={**gdacs.words, "TS": "Mine again"})
+    with pytest.raises(km.MappingError, match="still says version 2"):
+        km.load(conn, replace(other, sha256=km.sha_of(other)), by="ada")
+    monkeypatch.undo()
     with pytest.raises(km.MappingError, match="ships no mapping 'our-feed'"):
         km.reset(conn, "our-feed")
 

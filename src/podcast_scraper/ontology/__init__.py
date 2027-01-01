@@ -38,6 +38,8 @@ from podcast_scraper.knowledge_types import (
     PLATFORM,
     Registry,
     RelationshipType,
+    Rule,
+    RuleLevel,
     TypeRegistryError,
 )
 
@@ -123,6 +125,7 @@ def parse(text: str, source: str = "") -> Module:
         "entity_types",
         "relationship_types",
         "questions",
+        "rules",
     }
     unknown = sorted(set(doc) - known)
     if unknown:
@@ -140,6 +143,17 @@ def parse(text: str, source: str = "") -> Module:
         except TypeError as exc:
             raise TypeRegistryError(f"{where}, {key}: {exc}") from exc
 
+    rules = []
+    for given in doc.get("rules") or []:
+        if not isinstance(given, dict) or not isinstance(given.get("levels"), list):
+            raise TypeRegistryError(f"{where}: a rule has a name, a definition and levels")
+        at = f"{where}, rule {given.get('name', '?')}"
+        levels = tuple(RuleLevel(**_only(lv, RuleLevel, at)) for lv in given["levels"])
+        rest = {k: v for k, v in given.items() if k != "levels"}
+        try:
+            rules.append(Rule(**_only(rest, Rule, at), levels=levels))
+        except TypeError as exc:
+            raise TypeRegistryError(f"{at}: {exc}") from exc
     return Module(
         name=name,
         version=version,
@@ -150,6 +164,7 @@ def parse(text: str, source: str = "") -> Module:
         entity_types=each("entity_types", EntityType),
         relationship_types=each("relationship_types", RelationshipType),
         questions=each("questions", CompetencyQuestion),
+        rules=tuple(rules),
         sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
     )
 
@@ -224,6 +239,13 @@ def stored(conn: Connection) -> list[Module]:
     things = of(t.ontology_entity_types, EntityType)
     links = of(t.ontology_relationship_types, RelationshipType)
     asked = of(t.ontology_questions, CompetencyQuestion, "number")
+    rules: dict[str, list[Rule]] = {}
+    held = select(t.ontology_rules).order_by(t.ontology_rules.c.position)
+    for row in conn.execute(held).mappings():
+        levels = tuple(RuleLevel(**level) for level in row["levels"])
+        rules.setdefault(row["module"], []).append(
+            Rule(row["name"], row["definition"], row["says"], row["steps"], levels)
+        )
     rows = conn.execute(select(t.ontology_modules)).mappings()
     return _ordered(
         [
@@ -237,6 +259,7 @@ def stored(conn: Connection) -> list[Module]:
                 entity_types=tuple(things.get(row["name"], ())),
                 relationship_types=tuple(links.get(row["name"], ())),
                 questions=tuple(asked.get(row["name"], ())),
+                rules=tuple(rules.get(row["name"], ())),
                 sha256=row["sha256"],
             )
             for row in rows
@@ -336,21 +359,25 @@ def _rows(module: Module, things: Sequence[Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _may_replace(conn: Connection, before: Optional[Module], module: Module) -> None:
-    """Refuse a text that claims a version another text already has: of the module the database
-    holds, or of one it kept. A version names one text, for ever."""
+def _texts_of(conn: Connection, module: Module) -> list[str]:
+    """The sha of every text that was loaded under this module's name and version."""
     from podcast_scraper.db import schema as t
 
-    kept = conn.execute(
-        select(t.ontology_versions.c.sha256).where(
-            t.ontology_versions.c.module == module.name,
-            t.ontology_versions.c.version == module.version,
-        )
-    ).scalar_one_or_none()
+    kept = select(t.ontology_versions.c.sha256).where(
+        t.ontology_versions.c.module == module.name,
+        t.ontology_versions.c.version == module.version,
+    )
+    return list(conn.execute(kept).scalars())
+
+
+def _may_replace(conn: Connection, before: Optional[Module], module: Module) -> None:
+    """Refuse a person's text that claims a version another text has or had: they pick another
+    number. The build's own fill is never refused for a number: a person's text and a later
+    build's may have claimed the same one, and a fill that stopped there would stop every
+    write. Every text is kept, with who loaded it and when."""
     held = before is not None and before.version == module.version
-    if (held and before is not None and before.sha256 != module.sha256) or (
-        kept is not None and kept != module.sha256
-    ):
+    others = [sha for sha in _texts_of(conn, module) if sha != module.sha256]
+    if (held and before is not None and before.sha256 != module.sha256) or others:
         raise TypeRegistryError(
             f"module {module.name!r} is changed and still says version {module.version}: "
             "a changed module carries a new version"
@@ -383,13 +410,23 @@ def _write(conn: Connection, module: Module, by: str) -> None:
     if module.questions:
         asked = [{**asdict(q), "module": module.name} for q in module.questions]
         conn.execute(insert(t.ontology_questions), asked)
-    kept = conn.execute(
-        select(t.ontology_versions.c.sha256).where(
-            t.ontology_versions.c.module == module.name,
-            t.ontology_versions.c.version == module.version,
+    if module.rules:
+        conn.execute(
+            insert(t.ontology_rules),
+            [
+                {
+                    "name": rule.name,
+                    "module": module.name,
+                    "position": position,
+                    "definition": rule.definition,
+                    "says": rule.says,
+                    "steps": rule.steps,
+                    "levels": [asdict(level) for level in rule.levels],
+                }
+                for position, rule in enumerate(module.rules, 1)
+            ],
         )
-    ).scalar_one_or_none()
-    if kept is None:
+    if module.sha256 not in _texts_of(conn, module):
         conn.execute(
             insert(t.ontology_versions).values(
                 module=module.name,
@@ -406,8 +443,9 @@ def _replace(conn: Connection, modules: Sequence[Module], by: str) -> None:
     the ontology they make with the others: a change that only holds as a whole, such as a core
     that drops what the platform's own types no longer use, goes in as a whole."""
     held = {m.name: m for m in stored(conn)}
-    for module in modules:
-        _may_replace(conn, held.get(module.name), module)
+    if by != BY_PLATFORM:
+        for module in modules:
+            _may_replace(conn, held.get(module.name), module)
     names = {m.name for m in modules}
     after = _ordered([*(m for m in held.values() if m.name not in names), *modules])
     _checked(conn, build(after))

@@ -242,7 +242,7 @@ def test_expected_answers_are_asked_of_what_is_loaded(vertical: Connection) -> N
 
 def test_the_shipped_expectations_can_be_read_and_each_asks_something_known(tmp_path: Any) -> None:
     shipped = knowledge_expect.rows()
-    assert len(shipped) >= 10 and {r["ask"] for r in shipped} <= set(knowledge_expect._ASKS)
+    assert len(shipped) >= 10 and {r["ask"] for r in shipped} <= set(knowledge_expect.ASKS)
     mine = tmp_path / "mine.yaml"
     mine.write_text("expected:\n  - {ask: behind, name: X, expect: [Y]}\n")
     assert knowledge_expect.rows(mine) == [{"ask": "behind", "name": "X", "expect": ["Y"]}]

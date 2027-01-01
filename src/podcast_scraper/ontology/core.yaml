@@ -136,3 +136,20 @@ core_relationships:
   - information
   to_types:
   - agent
+# The rules of inference. The code that works a rule out reads its levels and the core
+# relationship each follows from here; it names none of its own.
+rules:
+- name: exposure
+  definition: "Whoever depends on an entity is potentially affected by an event or a condition that bears on that entity, on its provider, or on a kind it is of. The rule derives from stated relationships only, and each derived statement carries the path it followed."
+  says: potentially affects
+  steps: 1
+  levels:
+  - name: dependent
+    core: depends_on
+    definition: The event or condition bears on the very entity that somebody depends on.
+  - name: provider
+    core: provides
+    definition: It bears on the provider of what somebody depends on.
+  - name: kind
+    core: kind_of
+    definition: It bears on a kind that what somebody depends on is of.

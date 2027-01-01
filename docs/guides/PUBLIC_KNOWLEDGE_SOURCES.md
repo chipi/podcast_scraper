@@ -237,6 +237,23 @@ What you loaded is yours: a new build never replaces it, whatever version it shi
 type the ontology does not have, load a module of your own first (above). A mapping with relationship words names
 what an unknown word is stored as (`other_relationship`).
 
+## Reference lists and settings
+
+Three lists that code reads, and a few values you may change, are data in the database as well.
+
+| Command | What it does |
+| --- | --- |
+| `podcast_scraper knowledge reference show` | lists `countries`, `country-outlines` and `expected-security` with their version and who loaded each; `show countries` prints one whole |
+| `podcast_scraper knowledge reference load countries my.json --by <who>` | puts your version of a list in, whole (JSON or YAML, with a `version` of its own). For example another name that publishers write a country by |
+| `podcast_scraper knowledge reference reset countries` | gives a list back to the build |
+| `podcast_scraper knowledge settings show` | lists each setting with its value, default, bounds and who set it |
+| `podcast_scraper knowledge settings set assets.watch_km 500 --by <who>` | changes one. It is checked against the setting's kind and bounds |
+| `podcast_scraper knowledge settings reset assets.watch_km` | gives one back to its default |
+
+What you loaded or set is yours: a new build does not replace it. (If a build narrows a setting's bounds past
+your value, the value goes back to the default.) A running server reads a change after at most 30 seconds; the
+map asks the server each time whether its copy of the outlines still holds.
+
 ## Add a default source
 
 1. **Read the terms first.** Quote the sentence that allows showing the data. No such sentence is an answer too: write
