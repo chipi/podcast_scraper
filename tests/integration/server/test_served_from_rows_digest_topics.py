@@ -55,9 +55,7 @@ def _served(missing: Path) -> tuple[Any, list, set]:
     rows = catalog_cache.cached_catalog(missing, viewer=Viewer.ADMIN)
     served = cil_digest_topics_for_rows(rows)
     matched = {
-        r.item_id
-        for r in rows
-        if row_matches_library_topic_cluster_filter(r, viewer=Viewer.ADMIN)
+        r.item_id for r in rows if row_matches_library_topic_cluster_filter(r, viewer=Viewer.ADMIN)
     }
     return rows, served, matched
 
