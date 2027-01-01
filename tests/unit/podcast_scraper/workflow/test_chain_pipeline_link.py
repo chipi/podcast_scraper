@@ -27,7 +27,7 @@ from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F40
     over_served_rows,
 )
 
-pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("over_served_rows")]
+pytestmark = [pytest.mark.unit]
 
 
 _LOG = logging.getLogger(__name__)
@@ -120,6 +120,7 @@ def _finalize_batch(corpus: Path) -> Dict[str, Any]:
     return calls
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_an_armed_batch_finalize_writes_the_handoff_instead_of_indexing(
     tmp_path: Path, armed: None
 ) -> None:
@@ -137,6 +138,7 @@ def test_an_armed_batch_finalize_writes_the_handoff_instead_of_indexing(
     assert chain.handoff_fingerprints(handoff) == {"e1": "f1"}
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_an_unarmed_batch_finalize_indexes_as_today(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -146,6 +148,7 @@ def test_an_unarmed_batch_finalize_indexes_as_today(
     assert not (tmp_path / ".podcast_scraper" / "chain").exists()
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_the_handoff_write_prunes_week_old_chains(tmp_path: Path, armed: None) -> None:
     old = chain.chain_root(tmp_path) / "20261201T000000Z-aaaaaa"
     old.mkdir(parents=True)

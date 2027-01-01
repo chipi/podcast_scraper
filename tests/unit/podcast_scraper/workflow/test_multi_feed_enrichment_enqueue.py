@@ -32,8 +32,6 @@ from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F40
     over_served_rows,
 )
 
-pytestmark = pytest.mark.usefixtures("over_served_rows")
-
 
 def _feed_result() -> MultiFeedFeedResult:
     return MultiFeedFeedResult(
@@ -57,6 +55,7 @@ def _cfg(*, enrichment_enabled: bool) -> Any:
     )
 
 
+@pytest.mark.usefixtures("over_served_rows")
 @pytest.mark.unit
 def test_multi_feed_batch_enqueues_one_enrichment_at_corpus_root(tmp_path: Path) -> None:
     corpus = tmp_path / "corpus"
@@ -78,6 +77,7 @@ def test_multi_feed_batch_enqueues_one_enrichment_at_corpus_root(tmp_path: Path)
     )
 
 
+@pytest.mark.usefixtures("over_served_rows")
 @pytest.mark.unit
 def test_real_config_flows_through_and_enqueues(tmp_path: Path) -> None:
     """Prove the enqueue fires with a genuine ``config.Config`` (not just a SimpleNamespace).
@@ -106,6 +106,7 @@ def test_real_config_flows_through_and_enqueues(tmp_path: Path) -> None:
     assert enr[0]["status"] == STATUS_QUEUED
 
 
+@pytest.mark.usefixtures("over_served_rows")
 @pytest.mark.unit
 def test_no_enrichment_row_when_enrichment_disabled(tmp_path: Path) -> None:
     corpus = tmp_path / "corpus"

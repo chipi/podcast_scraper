@@ -29,7 +29,6 @@ ServiceResult = service_module.ServiceResult
 pytestmark = [
     pytest.mark.unit,
     pytest.mark.module_service,
-    pytest.mark.usefixtures("over_served_rows"),
 ]
 
 
@@ -222,6 +221,9 @@ class TestServiceRun(unittest.TestCase):
         # This test verifies the function works correctly regardless
 
 
+# Only these reach stage_hooks.batch_finalized: they serve the app fixture corpus for its hooks, and
+# the rest of the module does not pay its per-test import.
+@pytest.mark.usefixtures("over_served_rows")
 class TestServiceRunMultiFeed440(unittest.TestCase):
     """service.run with rss_urls / feeds (GitHub #440)."""
 

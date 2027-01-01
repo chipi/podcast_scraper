@@ -20,8 +20,6 @@ from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F40
     over_served_rows,
 )
 
-pytestmark = pytest.mark.usefixtures("over_served_rows")
-
 
 @pytest.mark.unit
 class TestParseCorpusIncidentJsonlWindow(unittest.TestCase):
@@ -83,6 +81,7 @@ class TestWriteCorpusManifestProducedBy(unittest.TestCase):
 
 @pytest.mark.unit
 class TestFinalizeMultiFeedBatchIncidentRollup(unittest.TestCase):
+    @pytest.mark.usefixtures("over_served_rows")
     def test_summary_includes_batch_incidents_and_per_feed_counts(self) -> None:
         with tempfile.TemporaryDirectory() as corpus:
             inc = Path(corpus) / "corpus_incidents.jsonl"

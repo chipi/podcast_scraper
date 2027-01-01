@@ -26,7 +26,7 @@ from tests.unit.podcast_scraper.db.test_db_enrichment_rows import (  # noqa: F40
     over_served_rows,
 )
 
-pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("over_served_rows")]
+pytestmark = [pytest.mark.unit]
 
 
 def _recorder(calls: List[Tuple[str, Path]], who: str) -> PipelineHooks:
@@ -74,10 +74,12 @@ def _finalize(corpus: Path, *, index_ok: bool) -> List[Path]:
     return seen
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_the_batch_runs_corpus_indexed_once_its_index_is_built(tmp_path: Path) -> None:
     assert _finalize(tmp_path, index_ok=True) == [tmp_path]
 
 
+@pytest.mark.usefixtures("over_served_rows")
 def test_the_batch_skips_corpus_indexed_when_its_index_did_not_complete(tmp_path: Path) -> None:
     assert _finalize(tmp_path, index_ok=False) == []
 
