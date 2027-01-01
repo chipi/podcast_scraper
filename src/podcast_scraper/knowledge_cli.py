@@ -293,9 +293,10 @@ def _check(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
     from podcast_scraper.db.engines import corpus_ro_engine, read_connection
     from podcast_scraper.db.leases import LeaseRefused
 
-    if not args.config:
+    if not args.config or args.limit < 0:
         print(
-            "`same check` takes --config: the configuration whose provider is asked",
+            "`same check` takes --config, the configuration whose provider is asked, and a "
+            "--limit that is not negative",
             file=sys.stderr,
         )
         return 2
@@ -305,17 +306,23 @@ def _check(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
         print(f"no provider to ask, nothing was written: {exc}", file=sys.stderr)
         return 1
     with read_connection(corpus_ro_engine()) as conn:
-        questions, settled, passed_over = knowledge_check.pending(conn, checker, order)
+        questions, settled, stale, passed_over = knowledge_check.pending(conn, checker, order)
     said: dict[str, int] = {}
-    left = max(0, len(questions) - max(0, args.limit))
+    left = max(0, len(questions) - args.limit)
     rows, fails, stopped = list(settled), 0, ""
+    stored: Any = None
 
     def keep(these: list) -> None:
-        with store.writing(engine, "same-check"), engine.begin() as conn:
-            knowledge_check.record(conn, these)
+        if these:
+            with store.writing(engine, "same-check"), engine.begin() as conn:
+                knowledge_check.record(conn, these)
 
     try:
-        for question in questions[: max(0, args.limit)]:
+        # First of all: no join rests on an answer to a question that is no longer the pair's.
+        if stale:
+            with store.writing(engine, "same-check"), engine.begin() as conn:
+                knowledge_check.forget(conn, stale)
+        for question in questions[: args.limit]:
             use = kc.use_case(question.rule, question.why, question.first, question.second)
             try:
                 got = kc.answer_of(ask(use))
@@ -343,8 +350,8 @@ def _check(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
         ):
             stored = knowledge_same.rebuild(conn, order)
     except LeaseRefused as exc:
-        print(f"refused: {exc}", file=sys.stderr)
-        return 1
+        # Somebody else is writing. What was kept stays kept; the rest is asked at the next run.
+        stopped = f"another writer holds the knowledge base: {exc}"
     report = {
         "checker": checker,
         "question": kc.QUESTION,

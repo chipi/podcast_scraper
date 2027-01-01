@@ -35,8 +35,10 @@ def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> 
     from podcast_scraper import ontology
     from podcast_scraper.db import engines, knowledge_same, knowledge_store
 
-    def go(questions: list, replies: list, limit: int = 2000, settled: tuple = ()) -> Any:
-        kept: list[list[dict]] = []
+    def go(
+        questions: list, replies: list, limit: int = 2000, settled: tuple = (), stale: tuple = ()
+    ) -> Any:
+        kept: list[Any] = []
         given = iter(replies)
 
         def ask(_use: Any) -> str:
@@ -46,8 +48,10 @@ def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> 
             return str(reply)
 
         monkeypatch.setattr(cli, "_asker", lambda path: (ask, "test:model"))
-        monkeypatch.setattr(check, "pending", lambda *a: (questions, list(settled), {"x": 1}))
+        found = (questions, list(settled), list(stale), {"x": 1})
+        monkeypatch.setattr(check, "pending", lambda *a: found)
         monkeypatch.setattr(check, "record", lambda conn, rows: kept.append(list(rows)))
+        monkeypatch.setattr(check, "forget", lambda conn, pairs: kept.append(("forgot", pairs)))
         monkeypatch.setattr(knowledge_same, "rebuild", lambda conn, order: {"sets": 7})
         monkeypatch.setattr(knowledge_store, "writing", lambda *a: contextlib.nullcontext())
         monkeypatch.setattr(engines, "corpus_ro_engine", lambda: None)
@@ -110,12 +114,45 @@ def test_a_provider_that_keeps_failing_stops_the_run_and_what_was_asked_is_kept(
     assert [r["a"] for batch in kept for r in batch] == ["a000", "a002"]
 
 
+def test_stale_answers_are_taken_away_before_anything_is_asked(run: Any) -> None:
+    """A join must not rest on an answer to a question that is no longer the pair's, also when
+    the new reply cannot be read or the provider is down."""
+    stale = (("a000", "b000"),)
+    code, report, kept = run([_question(0)], ["no answer at all"], stale=stale)
+    assert code == 0 and report["answers"] == {"a reply that is no answer": 1}
+    assert kept == [("forgot", [("a000", "b000")])]
+
+
+def test_a_writer_that_holds_the_knowledge_base_stops_the_run_with_a_report(
+    run: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from podcast_scraper.db import knowledge_store
+    from podcast_scraper.db.leases import LeaseRefused
+
+    same = '{"answer": "same", "reason": "r"}'
+
+    def refuse(*_a: Any) -> Any:
+        raise LeaseRefused("a migration is running")
+
+    code, report, _kept = run([_question(0)], [same])
+    assert code == 0
+    original = knowledge_store.writing
+    monkeypatch.setattr(knowledge_store, "writing", refuse)
+    args = argparse.Namespace(what="check", config="provider.yaml", limit=5, ids=[])
+    assert cli._check(args, _Engine(), []) == 1
+    monkeypatch.setattr(knowledge_store, "writing", original)
+
+
 def test_the_check_needs_a_configuration_and_a_provider_that_starts(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     args = argparse.Namespace(what="check", config=None, limit=5, ids=[])
     assert cli._check(args, _Engine(), []) == 2
     assert "takes --config" in capsys.readouterr().err
+    args = argparse.Namespace(what="check", config="x.yaml", limit=-1, ids=[])
+    assert cli._check(args, _Engine(), []) == 2
+    assert "not negative" in capsys.readouterr().err
+    args = argparse.Namespace(what="check", config=None, limit=5, ids=[])
 
     def broken(path: str) -> Any:
         raise ValueError("no such provider")

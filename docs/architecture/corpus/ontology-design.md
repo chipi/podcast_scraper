@@ -276,16 +276,23 @@ Consequences:
   states none is never checked. What each catalogue says is put in the words the module declares for
   each property. The question itself names no vertical.
 - **A `same` is evidence, behind the limits.** It joins a pair only when the set it makes still has no
-  two entries of one catalogue and no two different numbers. A refused pair stays proposed and takes
-  nothing apart. A pair that no answer could join is not asked.
+  two entries of one catalogue and no two different numbers. The answers are taken together: those that
+  would make one set are tried as that set, and when it breaks a limit, or holds two entries that the
+  checker itself called apart, none of them is taken. So answers that cannot all be right join nothing. A
+  refused pair stays proposed and takes nothing apart. A pair that no answer could join is not asked.
 - **It never breaks a join**, and a person's decision stands above it.
 - **Only entries that describe themselves are asked.** Where one of the two states no text, the answer
   is `cannot_tell` without asking: the model answers `same` to a bare name.
+- **No join rests on an old answer.** A kept answer stands only for the question it answered: the same
+  texts, the same rule, the same model and the same version of the question. When any of these has changed,
+  or the rules no longer propose the pair, the answer is taken away before anything is asked.
 - **A reply that is not the answer asked for is counted**, and never taken as an answer.
-- **Measured, 2027-01-01, on the development data** (security vertical, the DGX's Qwen3-30B): of 95
-  proposed pairs that two Claude models had labelled alike and that it joined, 1 was two things. On pairs
-  where a join would have put two entries of one catalogue into a set, 16 of its 42 `same` were wrong:
-  those are never asked. The labels are models' and not a person's.
+- **Measured, 2027-01-01, on the development data** (security vertical, the DGX's Qwen3-30B): 127 pairs
+  asked, 114 called the same. Of the proposed pairs that two Claude models had labelled alike, 80 were
+  joined and none of them was two things; 29 more got a `same` that the limits refused, and 4 that are one
+  thing were called apart. In an earlier trial, on pairs where a join would have put two entries of one
+  catalogue into a set, 16 of 42 `same` were wrong: those are never asked. The labels are models' and not
+  a person's.
 - **A module says which pairs it knows.** What reading settled once is data of the module (`known_pairs`):
   two ids, `same` or `apart`, and why. `apart` is read as a person's decision is; `same` as a checker's is,
   behind the limits. A person's decision on the pair stands above it.

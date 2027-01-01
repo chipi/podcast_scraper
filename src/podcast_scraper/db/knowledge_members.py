@@ -112,30 +112,45 @@ def parts(conn: Connection) -> list[tuple[str, str]]:
     return sorted((str(x), str(y)) for x, y in rows)
 
 
-def found(conn: Connection, order: Sequence[str] = ()) -> tuple[list[kj.Member], kj.Plan]:
-    """The entities and what the rules make of them, with the standing decisions of people."""
-    things = members(conn)
-    kinds = kj.Kinds.of(registry().entity_types.values())
+def decided(conn: Connection) -> dict[str, list[tuple[str, str]]]:
+    """Every pair that somebody or something has settled, as the rules take them: ``accept`` and
+    ``apart`` by a person or a module, ``parts`` of a whole, ``declared`` the same by a module,
+    ``checked`` the same by a checker. A person's word on a pair stands above a module's and a
+    checker's, so those are left out where a person has spoken. An answer to another version of
+    the question than today's is not read."""
+    from podcast_scraper.knowledge_check import QUESTION
+
     d = entity_same_decisions
     said = conn.execute(select(d.c.a, d.c.b, d.c.kind).where(d.c.withdrawn_at.is_(None))).all()
-    # A person's word on a pair stands above a module's and a checker's.
-    decided = {(r.a, r.b) for r in said}
-    known = [p for p in registry().known_pairs if (p.a, p.b) not in decided]
+    by_person = {(r.a, r.b) for r in said}
+    known = [p for p in registry().known_pairs if (p.a, p.b) not in by_person]
     c = entity_same_checks
-    checked = conn.execute(select(c.c.a, c.c.b).where(c.c.answer == "same")).all()
-    return things, kj.plan(
-        things,
-        accept=[(r.a, r.b) for r in said if r.kind == "same"],
-        apart=[
+    answered = conn.execute(
+        select(c.c.a, c.c.b, c.c.answer).where(
+            c.c.answer.in_(("same", "apart")), c.c.question == QUESTION
+        )
+    ).all()
+    checked = [r for r in answered if r.answer == "same"]
+    two = [r for r in answered if r.answer == "apart"]
+    return {
+        "accept": [(r.a, r.b) for r in said if r.kind == "same"],
+        "apart": [
             *((r.a, r.b) for r in said if r.kind == "apart"),
             *((p.a, p.b) for p in known if p.kind == "apart"),
         ],
-        parts=parts(conn),
-        declared=[(p.a, p.b) for p in known if p.kind == "same"],
-        checked=[(r.a, r.b) for r in checked if (r.a, r.b) not in decided],
-        order=order,
-        kinds=kinds,
-    )
+        "parts": parts(conn),
+        "declared": [(p.a, p.b) for p in known if p.kind == "same"],
+        "checked": [(r.a, r.b) for r in checked if (r.a, r.b) not in by_person],
+        "checked_apart": [(r.a, r.b) for r in two if (r.a, r.b) not in by_person],
+    }
+
+
+def found(conn: Connection, order: Sequence[str] = ()) -> tuple[list[kj.Member], kj.Plan]:
+    """The entities and what the rules make of them, with the standing decisions of people, what
+    the modules know and what a checker answered."""
+    things = members(conn)
+    kinds = kj.Kinds.of(registry().entity_types.values())
+    return things, kj.plan(things, order=order, kinds=kinds, **decided(conn))
 
 
 def evidence(conn: Connection, order: Sequence[str] = ()) -> dict[str, Any]:

@@ -134,6 +134,79 @@ def test_a_checker_cannot_put_two_things_of_one_dataset_into_a_set() -> None:
     assert kj.limit_between(plan(things), things, "misp", "fin7") is None
 
 
+def test_two_answers_that_cannot_both_be_right_join_nothing() -> None:
+    """A checker calls one entry the same as two entries of one catalogue. One answer is wrong,
+    and nothing says which: neither is taken, whichever id or member comes first."""
+    things = [
+        m("a", "x", "Lazarus Group", names=("Andariel", "Bluenoroff")),
+        m("b1", "y", "Andariel"),
+        m("b2", "y", "Bluenoroff"),
+    ]
+    checked = [("a", "b2"), ("a", "b1")]
+    for _ in range(20):
+        random.shuffle(things)
+        random.shuffle(checked)
+        found = plan(things, checked=checked)
+        assert joined(found) == []
+        assert {(p.a, p.b) for p in found.proposed} == {("a", "b1"), ("a", "b2")}
+        assert all("others called the same would make" in p.why for p in found.proposed)
+    # One of the two alone joins.
+    assert joined(plan(things, checked=[("a", "b1")])) == [("a", "b1")]
+
+
+def test_a_checker_that_calls_two_apart_and_each_the_same_as_a_third_joins_none() -> None:
+    things = [
+        m("a", "x", "One", names=("Uno", "Eins")),
+        m("b", "y", "Uno", names=("Eins",)),
+        m("c", "z", "Eins"),
+    ]
+    both = [("a", "b"), ("b", "c")]
+    assert joined(plan(things, checked=both)) == [("a", "b", "c")]
+    found = plan(things, checked=both, checked_apart=[("c", "a")])
+    assert joined(found) == []
+    why = {(p.a, p.b): p.why for p in found.proposed}
+    assert set(why) == {("a", "b"), ("a", "c"), ("b", "c")}
+    assert all("a and c, which a checker calls two things" in why[pair] for pair in both)
+    # It breaks no join of a name: what the rules joined by themselves stays.
+    named = [m("a", "x", "One"), m("b", "y", "One")]
+    assert joined(plan(named, checked_apart=[("a", "b")])) == [("a", "b")]
+
+
+def test_a_checker_joins_nothing_into_a_set_that_is_held_back() -> None:
+    held = [
+        m("a", "x", "One", numbers=["G1"]),
+        m("a2", "x", "Two", numbers=["G1"]),
+        m("b", "y", "Three", numbers=["G1"]),
+        m("e", "z", "Uno", names=("One",)),
+    ]
+    found = plan(held, checked=[("a", "e")])
+    assert joined(found) == [] and [h.ids for h in found.held] == [("a", "a2", "b")]
+    assert (
+        "a",
+        "e",
+        "a checker calls them the same, and one of them is in a set that is held back",
+    ) in {(p.a, p.b, p.why) for p in found.proposed}
+    assert kj.limit_between(found, held, "a", "e") == "a set that is held back"
+
+
+def test_the_limit_on_a_pair_knows_what_people_keep_apart_and_join() -> None:
+    things = [
+        m("a", "x", "One", names=("Uno",)),
+        m("b", "y", "Uno"),
+        m("c", "z", "Eins", names=("Uno",)),
+    ]
+    found = plan(things, checked=[("a", "b")], apart=[("b", "c")])
+    assert joined(found) == [("a", "b")]
+    # a and c could never join: b is one with a, and a person keeps b and c apart.
+    assert kj.limit_between(found, things, "a", "c") is None
+    assert kj.limit_between(found, things, "a", "c", apart=[("c", "b")]) == "b and c are kept apart"
+    # Two entries of one dataset that a person joined are that person's: a third may still join.
+    pair = [m("p", "x", "Sol"), m("q", "x", "Sun"), m("r", "y", "Sonne", names=("Sol",))]
+    by_person = plan(pair, accept=[("p", "q")])
+    assert kj.limit_between(by_person, pair, "p", "r") == "two things of the dataset x"
+    assert kj.limit_between(by_person, pair, "p", "r", accepted=[("q", "p")]) is None
+
+
 def test_a_checker_joins_no_different_kinds_and_not_against_a_person() -> None:
     things = [m("a", "x", "Sliver", names=("Slvr",)), m("b", "y", "Slvr", MALWARE)]
     found = plan(things, checked=[("a", "b")])

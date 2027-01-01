@@ -72,7 +72,7 @@ def _catalogues(conn: Connection, second_says: str = BANKS_TOO, day: int = 1) ->
 
 def test_only_what_can_be_decided_by_reading_is_asked(conn: Connection) -> None:
     _catalogues(conn)
-    questions, settled, passed = check.pending(conn, MODEL, ORDER)
+    questions, settled, stale, passed = check.pending(conn, MODEL, ORDER)
     assert [(q.a, q.b, q.why) for q in questions] == [
         (LAZARUS, MOONSTONE, "another name they both go by")
     ]
@@ -105,7 +105,7 @@ def test_only_what_can_be_decided_by_reading_is_asked(conn: Connection) -> None:
 
 def test_a_kept_same_joins_and_the_same_question_is_not_asked_again(conn: Connection) -> None:
     _catalogues(conn)
-    questions, settled, _passed = check.pending(conn, MODEL, ORDER)
+    questions, settled, _stale, _passed = check.pending(conn, MODEL, ORDER)
     rows = [check.answered(questions[0], kc.SAME, "both rob banks since 2009", MODEL), *settled]
     assert check.record(conn, rows) == 2
     stored = same.rebuild(conn, ORDER)
@@ -115,33 +115,43 @@ def test_a_kept_same_joins_and_the_same_question_is_not_asked_again(conn: Connec
     assert joined[(LAZARUS, MOONSTONE)] == (kj.Reason(LAZARUS, MOONSTONE, kj.CHECKED, "read"),)
     # A "cannot tell" joins nothing.
     assert (SLIVER, SLVR) not in joined
-    again, settled_again, passed = check.pending(conn, MODEL, ORDER)
-    assert (again, settled_again) == ([], [])
+    again, settled_again, stale, passed = check.pending(conn, MODEL, ORDER)
+    assert (again, settled_again, stale) == ([], [], [])
     assert passed["answered already"] == 2
     kept = {(r["a"], r["b"]): r for r in check.answers(conn)}
     assert kept[LAZARUS, MOONSTONE]["reason"] == "both rob banks since 2009"
     assert kept[LAZARUS, MOONSTONE]["question"] == kc.QUESTION
     # Another checker is another question.
-    other, _settled, _passed = check.pending(conn, "test:another", ORDER)
+    other, _settled, stale, _passed = check.pending(conn, "test:another", ORDER)
     assert [(q.a, q.b) for q in other] == [(LAZARUS, MOONSTONE)]
+    # And the answer of the first one is stale for it: it is taken away before it is asked.
+    assert stale == [(LAZARUS, MOONSTONE)]
 
 
 def test_a_changed_text_is_asked_again_and_a_new_answer_replaces_the_old(conn: Connection) -> None:
     _catalogues(conn)
-    questions, _settled, _passed = check.pending(conn, MODEL, ORDER)
+    questions, _settled, _stale, _passed = check.pending(conn, MODEL, ORDER)
     check.record(conn, [check.answered(questions[0], kc.SAME, "as before", MODEL)])
     same.rebuild(conn, ORDER)
     _catalogues(
         conn, second_says="A hospital group in Chile, with no tie to any attack at all.", day=2
     )
-    again, _settled, _passed = check.pending(conn, MODEL, ORDER)
+    again, _settled, stale, passed = check.pending(conn, MODEL, ORDER)
     # Put in the words it was put in: the earlier answer is not told with the question.
     assert [(q.a, q.b, q.why) for q in again] == [
         (LAZARUS, MOONSTONE, "another name they both go by")
     ]
     assert again[0].read_hash != questions[0].read_hash
-    check.record(conn, [check.answered(again[0], kc.APART, "a hospital, not an actor", MODEL)])
+    # The kept "same" rests on a text that is gone. It is taken away first, and with it the join:
+    # a reply that cannot be read, or a provider that fails, then leaves the two apart.
+    assert stale == [(LAZARUS, MOONSTONE)]
+    assert passed["kept answers that no longer rest on what is there"] == 1
+    assert check.forget(conn, stale) == 1 and check.forget(conn, []) == 0
     assert same.rebuild(conn, ORDER)["no_longer_joined"] == 2
+    again, _settled, stale, _passed = check.pending(conn, MODEL, ORDER)
+    assert [(q.a, q.b) for q in again] == [(LAZARUS, MOONSTONE)] and stale == []
+    check.record(conn, [check.answered(again[0], kc.APART, "a hospital, not an actor", MODEL)])
+    assert same.rebuild(conn, ORDER)["no_longer_joined"] == 0
     kept = [r for r in check.answers(conn) if (r["a"], r["b"]) == (LAZARUS, MOONSTONE)]
     assert [r["answer"] for r in kept] == [kc.APART]
 
@@ -150,17 +160,24 @@ def test_a_persons_word_and_a_modules_stand_above_the_checkers(
     conn: Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _catalogues(conn)
-    questions, _settled, _passed = check.pending(conn, MODEL, ORDER)
+    questions, _settled, _stale, _passed = check.pending(conn, MODEL, ORDER)
     check.record(conn, [check.answered(questions[0], kc.SAME, "x", MODEL)])
     assert same.rebuild(conn, ORDER)["newly_joined"] == 2
     same.decide(conn, LAZARUS, MOONSTONE, kind=same.APART, reviewer="ada", reason="a part of it")
     assert same.rebuild(conn, ORDER)["no_longer_joined"] == 2
-    assert check.pending(conn, MODEL, ORDER)[0] == []
+    # The pair is no longer the rules' to propose: nothing is asked, and the answer is stale.
+    none, _settled, stale, _passed = check.pending(conn, MODEL, ORDER)
+    assert none == [] and stale == [(LAZARUS, MOONSTONE)]
     same.withdraw(conn, LAZARUS, MOONSTONE, by="ada")
     assert same.rebuild(conn, ORDER)["newly_joined"] == 2
     # A module that knows the two to be two keeps them apart as a person does.
     knows = replace(registry(), known_pairs=(KnownPair(LAZARUS, MOONSTONE, "apart", "read"),))
     monkeypatch.setattr(knowledge_members, "registry", lambda: knows)
+    assert same.rebuild(conn, ORDER)["no_longer_joined"] == 2
+    # A person who says they are one stands above the module that says they are two.
+    same.decide(conn, LAZARUS, MOONSTONE, kind=same.SAME, reviewer="ada")
+    assert same.rebuild(conn, ORDER)["newly_joined"] == 2
+    same.withdraw(conn, LAZARUS, MOONSTONE, by="ada")
     assert same.rebuild(conn, ORDER)["no_longer_joined"] == 2
     # And one that knows two to be one joins them where no limit is broken.
     knows = replace(registry(), known_pairs=(KnownPair(SLIVER, SLVR, "same", "read"),))
@@ -170,3 +187,13 @@ def test_a_persons_word_and_a_modules_stand_above_the_checkers(
     assert {j.ids: [r.rule for r in j.reasons] for j in found.joined}[(SLIVER, SLVR)] == [
         kj.DECLARED
     ]
+
+
+def test_an_answer_to_another_version_of_the_question_joins_nothing(conn: Connection) -> None:
+    _catalogues(conn)
+    questions, _settled, _stale, _passed = check.pending(conn, MODEL, ORDER)
+    row = check.answered(questions[0], kc.SAME, "x", MODEL)
+    check.record(conn, [{**row, "question": "same-entity/0"}])
+    assert same.rebuild(conn, ORDER)["newly_joined"] == 0
+    check.record(conn, [row])
+    assert same.rebuild(conn, ORDER)["newly_joined"] == 2

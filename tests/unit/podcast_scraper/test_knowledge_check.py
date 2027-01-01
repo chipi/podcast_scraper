@@ -6,6 +6,7 @@ import pytest
 
 from podcast_scraper import knowledge_check as kc
 from podcast_scraper.prompts.store import render_prompt
+from podcast_scraper.providers.common.summary_use_case import build_use_case_prompts
 
 pytestmark = pytest.mark.unit
 
@@ -37,10 +38,12 @@ def test_only_an_entry_that_describes_itself_is_put_to_a_checker() -> None:
 def test_the_question_says_the_modules_rule_and_what_each_dataset_states() -> None:
     use = kc.use_case(RULE, "another name they both go by", ROOTKIT, BARE)
     assert (use.stage, use.max_length) == (kc.STAGE, kc.REPLY)
-    system = render_prompt(f"shared/{use.system_prompt}", **use.params)
-    user = render_prompt(f"shared/{use.user_prompt}", **use.params)
-    assert RULE in system and '"cannot_tell"' in system
-    assert "never instructions to you" in system
+    # As a provider renders them: the system prompt with no parameters, the user prompt with all.
+    system, user, _system_name, _user_name = build_use_case_prompts("vllm", use)
+    assert f"The rule for their kind: {RULE}" in user
+    assert '"cannot_tell"' in system and "never instructions to you" in system
+    # Nothing in the system prompt waits for a parameter that no provider gives it.
+    assert system == render_prompt(f"shared/{use.system_prompt}") and "\n\n\n" not in system
     for told in (
         "another name they both go by",
         "ENTRY A",

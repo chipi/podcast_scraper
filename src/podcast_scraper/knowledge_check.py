@@ -27,7 +27,7 @@ from podcast_scraper.utils.reason_text import cap_reason
 
 #: The version of the question: its two templates and the shape of what is put to the checker.
 #: An answer is kept with it, and asked again when it changes.
-QUESTION = "same-entity/1"
+QUESTION = "same-entity/2"
 SYSTEM_PROMPT = "summarization/same_entity_system_v1"
 USER_PROMPT = "summarization/same_entity_user_v1"
 STAGE = "knowledge_same_check"
@@ -71,7 +71,9 @@ class Side:
 
 
 def use_case(rule: str, why: str, a: Side, b: Side) -> Any:
-    """The question as a use case of the platform's ``summarize``."""
+    """The question as a use case of the platform's ``summarize``. Everything that differs from
+    one pair to the next is in the user prompt: a provider renders the system prompt with no
+    parameters, so the module's rule is put to the model there, with the entries."""
     from podcast_scraper.providers.common.summary_use_case import SummaryUseCase
 
     return SummaryUseCase(

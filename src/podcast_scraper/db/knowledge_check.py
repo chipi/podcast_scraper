@@ -128,28 +128,35 @@ def _near(
 
 def pending(
     conn: Connection, checker: str, order: Sequence[str] = ()
-) -> tuple[list[Question], list[dict[str, Any]], dict[str, int]]:
-    """The pairs to put to ``checker`` now, the answers that need no asking, and the count of
-    what was passed over and why.
+) -> tuple[list[Question], list[dict[str, Any]], list[tuple[str, str]], dict[str, int]]:
+    """The pairs to put to ``checker`` now, the answers that need no asking, the kept answers
+    that no longer rest on what is there, and the count of what was passed over and why.
 
-    A pair is a candidate when the rules propose it, or when a checker's answer joins it today
-    (so that a changed text is asked again). It is passed over when its kind declares no rule for
-    a reader, when joining it would break a limit of the rules whatever the answer, and when the
-    same question has been answered already. Where one of the two states nothing to read, the
-    answer is ``cannot_tell`` without asking.
+    A pair is a candidate when the rules propose it, or when a checker's answer joins it today.
+    Its question is what the checker would read now. A kept answer to that same question
+    stands, and the pair is not asked again. Any other kept answer is stale: its text has
+    changed, its question or its checker is another, its kind states no rule any more, or the
+    rules no longer propose the pair. A stale answer is given back to be taken away before
+    anything is asked, so that no join rests on it.
+
+    A candidate is not asked when its kind declares no rule for a reader, and when joining it
+    would break a limit of the rules whatever the answer. Where one of the two states nothing to
+    read, the answer is ``cannot_tell`` without asking.
     """
     known = registry()
     things, found = knowledge_members.found(conn, order)
+    settled_by = knowledge_members.decided(conn)
     kinds = {m.id: m.entity_type for m in things}
     c = entity_same_checks
     kept = conn.execute(select(c.c.a, c.c.b, c.c.read_hash, c.c.why)).all()
     stored = {(r.a, r.b): r.read_hash for r in kept}
+    # A pair is put in the words it was first put in. What the rules say of a pair that an answer
+    # joined or that a limit refused names that answer, and is never told with the question.
+    asked_as = {(r.a, r.b): r.why for r in kept if r.why}
     candidates: dict[tuple[str, str], str] = {}
     for proposal in found.proposed:
-        candidates[proposal.a, proposal.b] = proposal.why
-    # A pair that an answer joins is no longer proposed. It is put again in the words it was put
-    # in, and never as "called the same before", which would be an answer given with the question.
-    asked_as = {(r.a, r.b): r.why for r in kept}
+        pair = (proposal.a, proposal.b)
+        candidates[pair] = asked_as.get(pair) or proposal.why
     joined_by_it = set()
     for one in found.joined:
         for r in one.reasons:
@@ -161,35 +168,38 @@ def pending(
     ruled: dict[tuple[str, str], str] = {}
     for a, b in sorted(candidates):
         rule = known.same_by_reading(kinds[a])
-        if not rule:
-            counts["its kind declares no rule for a reader"] += 1
-        elif (a, b) not in joined_by_it and kj.limit_between(found, things, a, b):
-            counts["joining would break a limit of the rules"] += 1
-        else:
+        if rule:
             ruled[a, b] = rule
+        else:
+            counts["its kind declares no rule for a reader"] += 1
     read = sides(conn, {i for pair in ruled for i in pair})
     questions: list[Question] = []
     settled: list[dict[str, Any]] = []
+    current: set[tuple[str, str]] = set()
     for (a, b), rule in sorted(ruled.items()):
         first, second = read.get(a), read.get(b)
         if first is None or second is None:
             counts["no shown dataset states one of them"] += 1
             continue
         why = candidates[a, b]
-        if not (first.tells and second.tells):
-            digest = kc.read_hash(rule, why, first, second, kc.BY_RULE)
-            if stored.get((a, b)) == digest:
-                counts["answered already"] += 1
-            else:
-                counts["one of them states nothing to read"] += 1
-                settled.append(_row(a, b, kc.CANNOT_TELL, "", kc.BY_RULE, digest, why))
-            continue
-        digest = kc.read_hash(rule, why, first, second, checker)
+        tells = first.tells and second.tells
+        digest = kc.read_hash(rule, why, first, second, checker if tells else kc.BY_RULE)
         if stored.get((a, b)) == digest:
             counts["answered already"] += 1
+            current.add((a, b))
+        elif (a, b) not in joined_by_it and kj.limit_between(
+            found, things, a, b, apart=settled_by["apart"], accepted=settled_by["accept"]
+        ):
+            counts["joining would break a limit of the rules"] += 1
+        elif not tells:
+            counts["one of them states nothing to read"] += 1
+            settled.append(_row(a, b, kc.CANNOT_TELL, "", kc.BY_RULE, digest, why))
         else:
             questions.append(Question(a, b, rule, why, first, second, digest))
-    return questions, settled, dict(counts)
+    stale = sorted(set(stored) - current)
+    if stale:
+        counts["kept answers that no longer rest on what is there"] = len(stale)
+    return questions, settled, stale, dict(counts)
 
 
 def _row(
@@ -221,6 +231,15 @@ def record(conn: Connection, rows: Sequence[dict[str, Any]]) -> int:
     conn.execute(delete(c).where(tuple_(c.c.a, c.c.b).in_([(r["a"], r["b"]) for r in rows])))
     conn.execute(insert(c), list(rows))
     return len(rows)
+
+
+def forget(conn: Connection, pairs: Sequence[tuple[str, str]]) -> int:
+    """Take away the kept answers on ``pairs``: they no longer rest on what is there."""
+    if not pairs:
+        return 0
+    c = entity_same_checks
+    done = conn.execute(delete(c).where(tuple_(c.c.a, c.c.b).in_(list(pairs))))
+    return int(done.rowcount or 0)
 
 
 def answers(conn: Connection) -> list[dict[str, Any]]:

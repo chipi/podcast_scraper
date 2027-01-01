@@ -252,6 +252,7 @@ def plan(
     parts: Iterable[tuple[str, str]] = (),
     declared: Iterable[tuple[str, str]] = (),
     checked: Iterable[tuple[str, str]] = (),
+    checked_apart: Iterable[tuple[str, str]] = (),
     order: Sequence[str] = (),
     kinds: Kinds = Kinds(),
 ) -> Plan:
@@ -265,7 +266,9 @@ def plan(
     ``declared`` are pairs a module knows to be one, ``checked`` pairs a checker called the same
     after reading both. Neither is a person's decision: each is taken after the numbers and the
     names, one pair at a time, and only when the set it makes still holds every limit. One that
-    would break a limit stays proposed, and takes nothing with it.
+    would break a limit stays proposed, and takes nothing with it. ``checked_apart`` are pairs a
+    checker called two things: they break no join of a number or a name, but no set is made of
+    declared and checked pairs that would hold such a pair.
     """
     by_id = {m.id: m for m in members}
 
@@ -321,6 +324,7 @@ def plan(
         kept_apart,
         accepted,
         rank,
+        known(checked_apart),
     )
     one = out.of()
     _other_names(members, proposed, kinds)
@@ -340,40 +344,84 @@ def _later(
     kept_apart: frozenset[tuple[str, str]],
     accepted: frozenset[tuple[str, str]],
     rank: Mapping[str, int],
+    called_apart: frozenset[tuple[str, str]] = frozenset(),
 ) -> dict[tuple[str, str], str]:
-    """Take each of ``reasons`` into ``out.joined`` when the set it makes holds every limit, in
-    the given order, and return the others with why they were not taken. What the numbers and
-    the names joined before stays as it is: a refused pair takes nothing apart."""
+    """Take ``reasons`` into ``out.joined`` where the sets they make hold every limit, and return
+    the others with why they were not taken. What the numbers and the names joined before stays
+    as it is: a refused pair takes nothing apart.
+
+    The pairs are taken together, not one after the other: those that would make one set are
+    tried as that set, and when it breaks a limit none of them is taken. So two answers that
+    cannot both be right (one thing called the same as two things of one dataset) join nothing,
+    whichever comes first.
+    """
     if not reasons:
         return {}
     sets: list[tuple[set[str], list[Reason]]] = [(set(j.ids), list(j.reasons)) for j in out.joined]
     at = {i: n for n, (ids, _reasons) in enumerate(sets) for i in ids}
+    held = {i for h in out.held for i in h.ids}
     refused: dict[tuple[str, str], str] = {}
     words = {DECLARED: "a module declares them the same", CHECKED: "a checker calls them the same"}
+    fitting: list[Reason] = []
     for r in reasons:
         pair = _pair(r.a, r.b)
         if pair in kept_apart:
-            continue
-        if by_id[r.a].family != by_id[r.b].family:
-            refused[pair] = f"{words[r.rule]}, and they are of different kinds"
             continue
         for i in pair:
             if i not in at:
                 at[i] = len(sets)
                 sets.append(({i}, []))
-        first, second = at[r.a], at[r.b]
-        if first == second:
-            sets[first][1].append(r)
-            continue
-        why = _breaks(frozenset(sets[first][0] | sets[second][0]), by_id, kept_apart, accepted)
+        if by_id[r.a].family != by_id[r.b].family:
+            refused[pair] = f"{words[r.rule]}, and they are of different kinds"
+        elif held & set(pair):
+            refused[pair] = f"{words[r.rule]}, and one of them is in a set that is held back"
+        elif at[r.a] == at[r.b]:
+            sets[at[r.a]][1].append(r)
+        else:
+            both = frozenset(sets[at[r.a]][0] | sets[at[r.b]][0])
+            why = _breaks(both, by_id, kept_apart, accepted)
+            if why is None:
+                fitting.append(r)
+            else:
+                refused[pair] = f"{words[r.rule]}, in a set with {why}"
+    # The sets that the fitting pairs would make together.
+    lead = list(range(len(sets)))
+
+    def root(n: int) -> int:
+        while lead[n] != n:
+            lead[n] = lead[lead[n]]
+            n = lead[n]
+        return n
+
+    for r in fitting:
+        lead[root(at[r.a])] = root(at[r.b])
+    made: dict[int, list[Reason]] = defaultdict(list)
+    for r in fitting:
+        made[root(at[r.a])].append(r)
+    for top, pairs in sorted(made.items()):
+        parts = [n for n in range(len(sets)) if root(n) == top]
+        whole = frozenset(i for n in parts for i in sets[n][0])
+        why = _breaks(whole, by_id, kept_apart, accepted)
+        if why is None:
+            # A checker that calls two of them apart and each the same as a third is wrong
+            # somewhere: the set is not made.
+            split = sorted(
+                (a, b) for a, b in called_apart if a in whole and b in whole and at[a] != at[b]
+            )
+            if split:
+                why = f"{split[0][0]} and {split[0][1]}, which a checker calls two things"
         if why is not None:
-            refused[pair] = f"{words[r.rule]}, in a set with {why}"
+            for r in pairs:
+                refused[_pair(r.a, r.b)] = (
+                    f"{words[r.rule]}, in a set that others called the same would make, with {why}"
+                )
             continue
-        sets[first][0].update(sets[second][0])
-        sets[first][1].extend([*sets[second][1], r])
-        for i in sets[second][0]:
-            at[i] = first
-        sets[second] = (set(), [])
+        first = parts[0]
+        for n in parts[1:]:
+            sets[first][0].update(sets[n][0])
+            sets[first][1].extend(sets[n][1])
+            sets[n] = (set(), [])
+        sets[first][1].extend(pairs)
     out.joined = sorted(
         (
             Joined(
@@ -389,15 +437,27 @@ def _later(
     return refused
 
 
-def limit_between(found: Plan, members: Sequence[Member], a: str, b: str) -> Optional[str]:
-    """The limit that joining ``a`` and ``b`` would break, given what ``found`` joins already,
-    or None: what a checker's answer could not get past, so that it is not asked."""
+def limit_between(
+    found: Plan,
+    members: Sequence[Member],
+    a: str,
+    b: str,
+    *,
+    apart: Iterable[tuple[str, str]] = (),
+    accepted: Iterable[tuple[str, str]] = (),
+) -> Optional[str]:
+    """The limit that joining ``a`` and ``b`` would break, given what ``found`` joins already and
+    what people and modules keep apart or joined, or None: what a checker's answer could not get
+    past, so that it is not asked."""
     by_id = {m.id: m for m in members}
     one = found.of()
-    whole = frozenset({*one.get(a, (a,)), *one.get(b, (b,))})
     if by_id[a].family != by_id[b].family:
         return "different kinds"
-    return _breaks(whole, by_id, frozenset(), frozenset())
+    if {a, b} & {i for h in found.held for i in h.ids}:
+        return "a set that is held back"
+    whole = frozenset({*one.get(a, (a,)), *one.get(b, (b,))})
+    kept = frozenset(_pair(x, y) for x, y in apart)
+    return _breaks(whole, by_id, kept, frozenset(_pair(x, y) for x, y in accepted))
 
 
 def _other_names(
