@@ -683,6 +683,67 @@ def _step(said: Stated, names: Mapping[int, str]) -> dict[str, Any]:
     }
 
 
+#: The most entities one group of :func:`_also_stated` lists; the others are counted.
+ALSO_STATED = 50
+
+
+def _also_stated(read: _Read, head: int) -> list[dict[str, Any]]:
+    """What else shown datasets state of the event: every relationship that leaves or reaches it
+    and that no part of its page reads, by type and direction, in the type's own words.
+
+    The page's other parts read relationships by the core relationship they extend (what the
+    event bears on, who is behind it, what it was done with, what is about it). A module may
+    declare a type that extends none of them, such as "exploits": it is shown here, with its
+    properties and its sources, so that no page needs to know a module's types by name."""
+    types = registry()
+    read_out = {*_strikes(), *types.of_core("attributed_to"), *types.of_core("uses")}
+    read_in = set(types.of_core("about"))
+    found: dict[tuple[str, str], list[Stated]] = defaultdict(list)
+    for way, ends, left_to_others in (
+        ("out", {"from_ids": [head]}, read_out),
+        ("in", {"to_ids": [head]}, read_in),
+    ):
+        wanted = sorted(set(types.relationship_types) - left_to_others)
+        for said in read.current(wanted, **ends) if wanted else ():
+            found[(said.type, way)].append(said)
+    known = read.labels(
+        s.to_id if way == "out" else s.from_id for (_, way), rows in found.items() for s in rows
+    )
+    out = []
+    for (name, way), rows in sorted(found.items()):
+        kind = types.relationship_types[name]
+        others = sorted(
+            (
+                (known[i], s)
+                for s in rows
+                for i in [s.to_id if way == "out" else s.from_id]
+                if i in known
+            ),
+            key=lambda pair: (pair[0].label.lower(), pair[0].natural_id),
+        )
+        if not others:
+            continue
+        out.append(
+            {
+                "type": name,
+                "way": way,
+                "label": kind.label if way == "out" else kind.inverse_label,
+                "count": len(others),
+                "entities": [
+                    {
+                        "id": other.natural_id,
+                        "label": other.label,
+                        "entity_type": other.entity_type,
+                        "props": dict(said.props),
+                        "sources": list(said.sources),
+                    }
+                    for other, said in others[:ALSO_STATED]
+                ],
+            }
+        )
+    return out
+
+
 def _derived(read: _Read, head: int, label: str) -> tuple[Any, Any, Any, Any, dict[int, str], Any]:
     """What the rule derives for the event ``head``: what it bears on, and who is stated to
     depend on that, on who provides it or on a kind it is of, each at the closest level and with
@@ -799,6 +860,7 @@ def attack(
         ],
         "at_risk": at_risk,
         **how,
+        "stated": _also_stated(read, head),
         "mentioned": _mentioned(
             conn, {head: me["label"], **{i: on[i].label for i in on}, **behind}, viewer, as_of
         ),

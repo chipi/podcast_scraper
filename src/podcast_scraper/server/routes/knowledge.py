@@ -31,6 +31,15 @@ def _read(fn: Any) -> Any:
         return fn(conn)
 
 
+def _properties(found: Any, type_name: str) -> list[dict[str, str]]:
+    """The properties an entity or a relationship of this type may carry, as its module and the
+    core declare them: what a surface needs to show one without a list of its own."""
+    return [
+        {"name": p.name, "label": p.label, "kind": p.kind, "definition": p.definition}
+        for p in found.properties_of(type_name)
+    ]
+
+
 @router.get("/knowledge/types")
 def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any]:
     """The registry: what each kind and link type is, and what it is not."""
@@ -48,6 +57,7 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "is_not": t.is_not,
                 "event": t.harmful,
                 "core": t.core,
+                "properties": _properties(found, t.name),
             }
             for t in found.entity_types.values()
         ],
@@ -60,6 +70,7 @@ def knowledge_types(_viewer: Viewer = Depends(operator_viewer)) -> dict[str, Any
                 "is_not": t.is_not,
                 "strikes": t.bears_on,
                 "core": t.core,
+                "properties": _properties(found, t.name),
             }
             for t in found.relationship_types.values()
         ]

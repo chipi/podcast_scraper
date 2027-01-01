@@ -2858,6 +2858,26 @@ ontology_source_kinds = Table(
     Index("ontology_source_kinds_module_idx", "module"),
 )
 
+# The properties a module declares for its types: what a source may say of an entity or of a
+# relationship, with the words and the kind of value a surface shows it by. ``type`` is empty for
+# a property of the core, which any type may carry.
+ontology_properties = Table(
+    "ontology_properties",
+    corpus_metadata,
+    Column("type", Text, primary_key=True),
+    Column("name", Text, primary_key=True),
+    Column("module", Text, nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("definition", Text, nullable=False, server_default=""),
+    Column("used_for", Text, nullable=False, server_default=""),
+    ForeignKeyConstraint(
+        ["module"], ["ontology_modules.name"], name="ontology_properties_fkey", ondelete="CASCADE"
+    ),
+    Index("ontology_properties_module_idx", "module"),
+)
+
 # The rules of inference a module declares: what each derives, in which words, and its levels with
 # the core relationship each follows. The code that works a rule out reads these.
 ontology_rules = Table(

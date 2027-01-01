@@ -51,6 +51,23 @@ export interface AtRisk {
   path: PathStep[]
 }
 
+export interface AlsoStated {
+  type: string
+  way: 'out' | 'in'
+  /** The relationship's words, read from the event. */
+  label: string
+  /** How many there are; `entities` holds the first of them. */
+  count: number
+  entities: {
+    id: string
+    label: string
+    entity_type: string
+    /** What the sources say of the relationship itself. */
+    props: Record<string, unknown>
+    sources: Stated[]
+  }[]
+}
+
 export interface Attack {
   id: string
   label: string
@@ -77,6 +94,12 @@ export interface Attack {
     provided_by: { id: string; label: string; sources: Stated[] }[]
   }[]
   at_risk: AtRisk[]
+  /**
+   * What else its sources state of it: every relationship that no other part of the page reads,
+   * by type and direction, in the type's own words. A module's type is shown here with no word
+   * of it in this viewer.
+   */
+  stated?: AlsoStated[]
   by: string[]
   behind: { id: string; label: string; entity_type: string; sources: Stated[] }[]
   /** What it was done with, by entity type as the types are declared. */

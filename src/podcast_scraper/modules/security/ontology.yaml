@@ -493,3 +493,28 @@ source_kinds:
 - name: analysis
   label: Publisher of analyses
   definition: "A body that publishes finished intelligence: what it worked out about a threat, concise and made for a reader."
+# What the sources of security knowledge say of its types, beside the core's properties.
+properties:
+- {type: security.*, name: stix_type, label: STIX type, kind: text, definition: "The type of the STIX object it was read from."}
+- {type: security.*, name: first_seen, label: First seen, kind: day, definition: "The first day its source knows of it."}
+- {type: security.*, name: last_seen, label: Last seen, kind: day, definition: "The last day its source knows of it."}
+- {type: security.*, name: platforms, label: Platforms, kind: list, definition: "The systems it runs on or is about."}
+- {type: security.group, name: role, label: Role, kind: text, definition: "What its source says it is among attackers, such as an access broker."}
+- {type: security.group, name: said_to_be_from, label: Said to be from, kind: text, definition: "The country its source ties it to."}
+- {type: security.group, name: targets, label: Targets, kind: list, definition: "Whom its source says it is after."}
+- {type: security.campaign, name: steps, label: Steps, kind: list, definition: "What was done, in its order."}
+- {type: security.indicator, name: pattern, label: Pattern, kind: text, definition: "What to look for, as its source writes it."}
+- {type: security.indicator, name: valid_from, label: Valid from, kind: day, definition: "The day from which the sign holds."}
+- {type: security.indicator, name: valid_until, label: Valid until, kind: day, definition: "The day after which the sign no longer holds."}
+- {type: security.analysis, name: language, label: Language, kind: text, definition: "The language it is written in."}
+- {type: security.analysis, name: file, label: File, kind: link, definition: "The file of the publication at its library."}
+- {type: security.weakness, name: listed_on, label: Listed on, kind: day, definition: "The day it was put on a list of exploited vulnerabilities."}
+- {type: security.weakness, name: used_by_ransomware, label: Used by ransomware, kind: text, definition: "Whether its list knows it to be used in ransomware attacks."}
+- {type: security.weakness, name: advisory, label: Advisory, kind: text, definition: "The advisory that states it."}
+- {type: security.weakness, name: likely_to_be_attacked, label: Likely to be attacked, kind: text, definition: "How likely an attack within a month is, by a public score."}
+- {type: security.covers, name: derived_by, label: Worked out by, kind: text, definition: "How the reader worked the relationship out, where the publisher does not state it."}
+- {type: security.exploits, name: products, label: Product named, kind: list, definition: "The product as its source writes it."}
+- {type: security.exploits, name: listed_under, label: Listed under, kind: list, definition: "The heading the product stands under at its source: a maker, or a kind of software."}
+- {type: security.exploits, name: technology, label: Technology, kind: text, definition: "The kind of technology its source files it under."}
+- {type: security.exploits, name: references, label: Reports that say so, kind: links, definition: "The reports its source names for the statement."}
+- {type: security.weakness_in, name: listed_cut, label: More versions than were kept, kind: yes_no, definition: "The source lists more single versions than the platform keeps."}

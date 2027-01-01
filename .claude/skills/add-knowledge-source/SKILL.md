@@ -20,8 +20,9 @@ One source at a time, to the end. The mistakes show only when it is loaded besid
    what differs without meaning has to be left out in `gather`.
 4. **Decide**, in two or three lines for the operator: what a thing is, its permanent key, what the event strikes, what
    is left out.
-5. **Write** the reader, the kinds and links, the row with `terms` and `about`, and tests from a few made-up rows: one
-   thing out of several rows, what is left out and counted, a file that is not whole.
+5. **Write** the reader, the kinds and links, the properties it states (declared under `properties` in the module's
+   ontology file, or Studio shows none of them), the row with `terms` and `about`, and tests from a few made-up rows:
+   one thing out of several rows, what is left out and counted, a file that is not whole.
 6. **Load** on a development database: `podcast_scraper knowledge load <name>`, twice. The second says `unchanged`. With
    several new sources, also `knowledge refresh` twice on an empty database: the order of the list matters there.
 7. **Assess in numbers:** `podcast_scraper knowledge assess <name>`.

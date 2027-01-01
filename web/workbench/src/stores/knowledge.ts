@@ -13,6 +13,7 @@ import {
   type KnowledgeNode,
 } from '../api/knowledgeApi'
 import { HINTS, learnKinds, LINK_LAYOUT, LOOKS } from '../knowledge/kinds'
+import type { KnowledgeProperty } from '../knowledge/properties'
 import type { ParsedArtifact } from '../types/artifact'
 import { canonicalArtifactEdgeType, unionParsedArtifacts } from '../utils/parsing'
 import { StaleGeneration } from '../utils/staleGeneration'
@@ -94,6 +95,11 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
 
   function kindPlural(kind: string): string {
     return (kinds.value[kind]?.plural ?? kindLabel(kind)).toLowerCase()
+  }
+
+  /** The properties an entity type or a relationship type declares, with the core's. */
+  function propertiesOf(type: string): readonly KnowledgeProperty[] {
+    return kinds.value[type]?.properties ?? linkTypes.value[type]?.properties ?? []
   }
 
   function linkLabel(type: string, inverse = false): string {
@@ -258,6 +264,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     kindLabel,
     kindPlural,
     linkLabel,
+    propertiesOf,
     facts,
     has,
     open,

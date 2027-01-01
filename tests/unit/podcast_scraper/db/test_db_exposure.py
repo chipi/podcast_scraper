@@ -189,6 +189,53 @@ def test_every_answer_carries_its_path_and_who_states_each_step(world: Connectio
     assert weak["core"] == "condition" and weak["struck"][0]["relationship"] == "is a weakness in"
 
 
+def test_an_events_page_says_what_else_is_stated_of_it_in_the_types_own_words(
+    world: Connection,
+) -> None:
+    """The page's parts read relationships by the core relationship they extend. A module's type
+    that extends none, such as "exploits", is not lost: it is told in the type's own words, with
+    what its source says of the relationship, and no page names the type."""
+    matrix = replace(SPEC, dataset_id="matrix", title="Matrix")
+    reports = ["https://a.test/one", "https://b.test/two"]
+    said = _release(
+        [
+            _weak("w1", "2021-01-01"),
+            _thing("gang", "Gang", "security.group"),
+            _thing("crew", "Crew", "security.group"),
+            _thing("m1", "Train people", "security.mitigation"),
+        ],
+        [
+            _link("gang", "security.exploits", "w1", products=["Orion"], references=reports),
+            _link("crew", "security.exploits", "w1"),
+            _link("m1", "security.mitigates", "w1"),
+        ],
+    )
+    # Before anybody states more, a weakness has nothing else, and neither has the campaign:
+    # what it went through, used and is attributed to is told by the page's other parts.
+    assert exposure.attack(world, "object:test:w1", **ADMIN)["stated"] == []
+    assert exposure.attack(world, "object:test:camp", **ADMIN)["stated"] == []
+    _load(world, said, spec=matrix)
+    assert exposure.attack(world, "object:test:w1", **ADMIN)["stated"] == []
+    _show(world, spec=matrix)
+    got = exposure.attack(world, "object:test:w1", **ADMIN)["stated"]
+    assert [(g["type"], g["way"], g["label"], g["count"]) for g in got] == [
+        ("security.exploits", "in", "is exploited by", 2),
+        ("security.mitigates", "in", "is countered by", 1),
+    ]
+    crew, gang = got[0]["entities"]
+    assert (crew["label"], crew["props"]) == ("Crew", {})
+    assert gang == {
+        "id": "object:test:gang",
+        "label": "Gang",
+        "entity_type": "security.group",
+        "props": {"products": ["Orion"], "references": reports},
+        "sources": [{"dataset": "Matrix", "version": "v1", "released_at": "2026-01-01"}],
+    }
+    # A dataset that is no longer shown says nothing here either.
+    _show(world, "no", spec=matrix)
+    assert exposure.attack(world, "object:test:w1", **ADMIN)["stated"] == []
+
+
 def test_an_event_names_the_documents_that_are_about_it(world: Connection) -> None:
     library = replace(SPEC, dataset_id="library", title="Library")
     reports = [

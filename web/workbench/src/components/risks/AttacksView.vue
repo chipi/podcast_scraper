@@ -15,6 +15,7 @@ import {
 import { useKnowledgeStore } from '../../stores/knowledge'
 import { StaleGeneration } from '../../utils/staleGeneration'
 import { web } from '../../utils/webLink'
+import { shownProperties } from '../../knowledge/properties'
 
 const emit = defineEmits<{ 'go-graph': [id: string]; 'go-view': [id: string] }>()
 
@@ -301,6 +302,26 @@ function text(key: string): string {
   return typeof v === 'string' ? v : ''
 }
 
+/** What its sources say of it, by the properties its type declares. What the page says in a place
+ * of its own is left out here. */
+const SAID_ELSEWHERE = ['number', 'url', 'description', 'action', 'known_on', 'matters_until', 'steps']
+const facts = computed(() =>
+  attack.value
+    ? shownProperties(knowledge.propertiesOf(attack.value.entity_type), attack.value.props, SAID_ELSEWHERE)
+    : [],
+)
+
+/** What else is stated of it, each with what its sources say of the relationship itself. */
+const alsoStated = computed(() =>
+  (attack.value?.stated ?? []).map((group) => ({
+    ...group,
+    entities: group.entities.map((e) => ({
+      ...e,
+      facts: shownProperties(knowledge.propertiesOf(group.type), e.props, ['description']),
+    })),
+  })),
+)
+
 const steps = computed(() => {
   const v = attack.value?.props.steps
   return Array.isArray(v) ? v.map(String).slice(0, 25) : []
@@ -447,6 +468,24 @@ onMounted(() => {
             records are one entity is read as it is today.
           </p>
           <p v-if="text('description')" class="mt-2 line-clamp-4 text-surface-foreground">{{ text('description') }}</p>
+          <dl
+            v-if="facts.length"
+            class="mt-2 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs"
+            data-testid="attack-properties"
+          >
+            <template v-for="f in facts" :key="f.name">
+              <dt class="text-muted">{{ f.label }}</dt>
+              <dd class="break-words text-surface-foreground">
+                {{ f.text }}
+                <template v-for="(l, i) in f.links" :key="l.href">
+                  <template v-if="i">, </template>
+                  <a :href="l.href" target="_blank" rel="noopener noreferrer" class="text-primary underline">{{
+                    l.text
+                  }}</a>
+                </template>
+              </dd>
+            </template>
+          </dl>
           <p class="mt-1 flex flex-wrap gap-x-3 text-xs">
             <a
               v-if="web(text('url'))"
@@ -623,11 +662,41 @@ onMounted(() => {
           </ul>
         </section>
 
+        <section
+          v-for="group in alsoStated"
+          :key="group.type + group.way"
+          :aria-label="group.label"
+          data-testid="attack-also-stated"
+        >
+          <h3 class="font-semibold text-surface-foreground">
+            {{ group.label.charAt(0).toUpperCase() + group.label.slice(1) }}
+          </h3>
+          <ul class="ml-4 list-disc">
+            <li v-for="e in group.entities" :key="e.id">
+              {{ e.label }} <span class="text-xs text-muted">(according to {{ said(e.sources) }})</span>
+              <dl v-if="e.facts.length" class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 text-xs">
+                <template v-for="f in e.facts" :key="f.name">
+                  <dt class="text-muted">{{ f.label }}</dt>
+                  <dd class="break-words text-surface-foreground">
+                    {{ f.text }}
+                    <template v-for="(l, i) in f.links" :key="l.href">
+                      <template v-if="i">, </template>
+                      <a :href="l.href" target="_blank" rel="noopener noreferrer" class="text-primary underline">{{
+                        l.text
+                      }}</a>
+                    </template>
+                  </dd>
+                </template>
+              </dl>
+            </li>
+          </ul>
+          <p v-if="group.count > group.entities.length" class="text-xs text-muted">
+            And {{ group.count - group.entities.length }} more.
+          </p>
+        </section>
+
         <section v-if="text('action') || attack.measures.length" aria-labelledby="risk-do">
           <h3 id="risk-do" class="font-semibold text-surface-foreground">What to do</h3>
-          <p v-if="text('likely_to_be_attacked')" class="text-muted">
-            Likely to be attacked within a month: {{ text('likely_to_be_attacked') }}.
-          </p>
           <p v-if="text('action')">{{ text('action') }}</p>
           <ul v-if="attack.measures.length" class="ml-4 list-disc">
             <li v-for="m in attack.measures" :key="m.label">

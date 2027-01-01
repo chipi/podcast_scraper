@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { NodeDetailContext } from '../extensions'
 import { useKnowledgeStore } from '../stores/knowledge'
 import { web } from '../utils/webLink'
+import { shownProperties, type ShownProperty } from './properties'
 
 const props = defineProps<{ ctx: NodeDetailContext }>()
 const store = useKnowledgeStore()
@@ -16,42 +17,27 @@ function text(key: string): string {
   return typeof v === 'string' ? v : ''
 }
 
-function list(key: string): string {
-  const v = thing.value?.props[key]
-  return Array.isArray(v) ? v.map(String).join(', ') : ''
-}
-
+/** What its sources say of it, by the properties its type declares. The number, its source and
+ * the description stand above; a point, the words a statement rests on and ranges have their own places. */
 const facts = computed(() =>
-  (
-    [
-      [
-        'Seen',
-        [text('first_seen').slice(0, 10), text('last_seen').slice(0, 10)].filter(Boolean).join(' to '),
-      ],
-      ['Published', text('published').slice(0, 10)],
-      ['Publisher', text('publisher')],
-      ['Language', text('language')],
-      ['Known since', text('known_on')],
-      ['Lasted until', text('ended_on')],
-      ['In force since', text('in_force_on')],
-      ['Updated', text('updated_on')],
-      ['Vendor', text('vendor')],
-      ['Listed on', text('listed_on')],
-      ['Used by ransomware', text('used_by_ransomware')],
-      ['Action asked', text('action')],
-      ['Pattern', text('pattern')],
-      ['Valid from', text('valid_from').slice(0, 10)],
-      ['Valid until', text('valid_until').slice(0, 10)],
-      ['Platforms', list('platforms')],
-      ['Also called', list('aliases')],
-      ['Said to be from', text('said_to_be_from')],
-      ['Targets', list('targets')],
-      ['Used in', list('used_in')],
-      ['Advisory', text('advisory')],
-      ['Likely to be attacked', text('likely_to_be_attacked')],
-    ] as [string, string][]
-  ).filter(([, value]) => value),
+  thing.value
+    ? shownProperties(store.propertiesOf(thing.value.entity_type), thing.value.props, ['number', 'url', 'description'])
+    : [],
 )
+
+/** What its sources say of its relationships, for each one that says more than that it holds. */
+const said = computed(() => {
+  const id = props.ctx.nodeId
+  const out: { key: string; words: string; other: string; facts: ShownProperty[] }[] = []
+  for (const e of store.edges.values()) {
+    if (e.from !== id && e.to !== id) continue
+    const other = store.nodes.get(e.from === id ? e.to : e.from)
+    const shown = shownProperties(store.propertiesOf(e.type), e.props, ['description'])
+    if (!other || !shown.length) continue
+    out.push({ key: `${e.from} ${e.type} ${e.to}`, words: store.linkLabel(e.type, e.to === id), other: other.label, facts: shown })
+  }
+  return out
+})
 
 const stated = computed(() => store.facts(props.ctx.nodeId))
 
@@ -61,6 +47,11 @@ const same = computed(() =>
     id: one.id,
     label: one.label,
     datasets: one.datasets.join(', '),
+    // What that catalogue says of it and the entity shown above does not: its other catalogue's
+    // description and source stand with that catalogue, so they are left out here.
+    facts: shownProperties(store.propertiesOf(one.entity_type), one.props, ['number', 'url', 'description']).filter(
+      (f) => !facts.value.some((held) => held.name === f.name && held.text === f.text),
+    ),
     why: [
       ...new Set(
         one.why.map((w) =>
@@ -103,12 +94,48 @@ const heldBack = computed(() =>
     <p v-if="text('description')" class="whitespace-pre-line leading-relaxed text-surface-foreground">
       {{ text('description') }}
     </p>
-    <dl v-if="facts.length" class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
-      <template v-for="[name, value] in facts" :key="name">
-        <dt class="text-muted">{{ name }}</dt>
-        <dd class="break-words text-surface-foreground">{{ value }}</dd>
+    <dl
+      v-if="facts.length"
+      class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1"
+      data-testid="knowledge-properties"
+    >
+      <template v-for="f in facts" :key="f.name">
+        <dt class="text-muted">{{ f.label }}</dt>
+        <dd class="break-words text-surface-foreground">
+          {{ f.text }}
+          <template v-for="(l, i) in f.links" :key="l.href">
+            <template v-if="i">, </template>
+            <a :href="l.href" target="_blank" rel="noopener noreferrer" class="text-primary underline">{{
+              l.text
+            }}</a>
+          </template>
+        </dd>
       </template>
     </dl>
+    <div v-if="said.length" data-testid="knowledge-said">
+      <h4 class="font-semibold text-surface-foreground">What is said of its relationships</h4>
+      <ul class="mt-1 divide-y divide-border">
+        <li v-for="one in said" :key="one.key" class="space-y-1 py-2">
+          <p class="text-surface-foreground">
+            {{ one.words }} <span class="font-semibold">{{ one.other }}</span>
+          </p>
+          <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+            <template v-for="f in one.facts" :key="f.name">
+              <dt class="text-muted">{{ f.label }}</dt>
+              <dd class="break-words text-surface-foreground">
+                {{ f.text }}
+                <template v-for="(l, i) in f.links" :key="l.href">
+                  <template v-if="i">, </template>
+                  <a :href="l.href" target="_blank" rel="noopener noreferrer" class="text-primary underline">{{
+                    l.text
+                  }}</a>
+                </template>
+              </dd>
+            </template>
+          </dl>
+        </li>
+      </ul>
+    </div>
     <div v-if="stated.length" data-testid="knowledge-facts">
       <h4 class="font-semibold text-surface-foreground">Facts, and the words they rest on</h4>
       <ul class="mt-1 divide-y divide-border">
@@ -177,6 +204,20 @@ const heldBack = computed(() =>
         <li v-for="one in same" :key="one.id" class="text-muted">
           <span class="text-surface-foreground">{{ one.label }}</span> in {{ one.datasets }}
           <span class="block">Joined by {{ one.why }}.</span>
+          <dl v-if="one.facts.length" class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3">
+            <template v-for="f in one.facts" :key="f.name">
+              <dt>{{ f.label }}</dt>
+              <dd class="break-words text-surface-foreground">
+                {{ f.text }}
+                <template v-for="(l, i) in f.links" :key="l.href">
+                  <template v-if="i">, </template>
+                  <a :href="l.href" target="_blank" rel="noopener noreferrer" class="text-primary underline">{{
+                    l.text
+                  }}</a>
+                </template>
+              </dd>
+            </template>
+          </dl>
         </li>
       </ul>
     </div>

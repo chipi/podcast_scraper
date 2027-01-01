@@ -53,7 +53,7 @@ Dates are the commit dates on `main`.
 
   The five kinds of data are loaded into the database, which is what the platform reads; no type is
   declared in code. `podcast_scraper.modules.security` is an example: it also brings a content type
-  through `content_types`, which is no longer a built-in of the platform. The corpus schema gains 26
+  through `content_types`, which is no longer a built-in of the platform. The corpus schema gains 27
   tables and `entities.entity_type` (`db upgrade`). A dataset shows nothing until an operator sets it:
   `podcast_scraper knowledge show <name> yes --by <who>`.
 - **The kinds of source are an open list.** `ContentType.source_kind` was checked against a fixed list in
@@ -61,11 +61,19 @@ Dates are the commit dates on `main`.
   sources in its ontology file, under `source_kinds` (name, label, definition); the platform declares
   `podcast` and `news`. A type whose kind nobody declares is refused when the types are registered, not
   when the type is built. An extension whose type used `social`, `advisory` or `report` declares that kind.
-  A kind is there when the ontology in the database declares it, or the ontology file of an installed
-  module does: installed code stands whatever the database holds, and a module that a person loaded
-  declares a kind as a shipped one does. A load that would leave an installed type without its kind is
-  refused. A module's ontology file that cannot be read leaves out that module's types, with an error in
-  the log, and no other type.
+  A content type is code that an installed module brings, so its kind is checked against the ontology
+  files of the installed modules: the module that brings the type brings the kind. The database holds the
+  kinds with the rest of the ontology, and registering the types never waits for it. A module's ontology
+  file that cannot be read leaves out that module's types, with an error in the log, and no other type.
+- **A module declares the properties of its types** (ontology design,
+  [where the ontology lives](../architecture/corpus/ontology-design.md#where-the-ontology-lives)). A new
+  list in a module's ontology file, `properties`: the type each is of (`security.group`, or `security.*` for
+  all of the module's), its name, the words for it, the kind of its value and a definition. The core declares
+  sixteen for any type. `GET /api/knowledge/types` gives each type's properties, and Studio shows an
+  entity's and a relationship's properties by them: its own list of 22 property names is gone. An event's
+  page (`GET /api/attacks/one`) has a new part, `stated`: every relationship of the event that no other part
+  reads, in the type's own words. A property that no type declares is kept, not shown, and counted in the
+  load's report (`undeclared`). One more table, `ontology_properties`.
 - **A module's relationships are in the graph with no graph code**
   ([ADR-191](../adr/ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md), decision 10). The
   graph engine has one reference layer, the preset `slice.reference`: a catalogued entity with what

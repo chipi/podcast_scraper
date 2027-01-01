@@ -153,3 +153,54 @@ rules:
   - name: kind
     core: kind_of
     definition: It bears on a kind that what somebody depends on is of.
+# The properties that any type may carry and the platform itself reads, each with what it is used
+# for. A module's type carries them as they are, and adds its own in its own file.
+properties:
+- {name: number, label: Number, kind: text,
+   definition: "A public number it goes by at its publisher.",
+   used_for: "Search finds it by the number. An event's page and a finding show it."}
+- {name: url, label: Source, kind: link,
+   definition: "Its own page at its publisher.",
+   used_for: "Shown as the way to what the publisher says."}
+- {name: description, label: Description, kind: text,
+   definition: "What its source says of it, in the source's words.",
+   used_for: "Shown under its name."}
+- {name: aliases, label: Also called, kind: list,
+   definition: "Other names it goes by.",
+   used_for: "Search finds it by them, and a name found in a text is compared with them."}
+- {name: published, label: Published, kind: day,
+   definition: "The day it was published.",
+   used_for: "The documents about an event are listed by it."}
+- {name: publisher, label: Publisher, kind: text,
+   definition: "Who published it.",
+   used_for: "Shown with a document."}
+- {name: known_on, label: Known since, kind: day,
+   definition: "The day it became known, a day or only a month.",
+   used_for: "The day of an event in the list of events."}
+- {name: matters_until, label: Matters until, kind: day,
+   definition: "The day after which it is over.",
+   used_for: "Past it, an event is listed only when asked for."}
+- {name: where, label: Where, kind: point,
+   definition: "The point its source gives for it, longitude first.",
+   used_for: "The map draws it there and says which places are near."}
+- {name: action, label: Action asked, kind: text,
+   definition: "What its source asks to be done about it.",
+   used_for: "Shown under what to do on an event's page and on a finding."}
+- {name: proof, label: The words it rests on, kind: proof,
+   definition: "The sentences a statement rests on, each with the document and where it stands.",
+   used_for: "A dependence is read by the rule only with its proof. The page shows the words."}
+- {name: checked, label: Checked on, kind: day,
+   definition: "The day somebody checked the words against the document.",
+   used_for: "Shown with the proof."}
+- {name: versions, label: Versions stated, kind: ranges,
+   definition: "The ranges of versions a source states a condition for.",
+   used_for: "A finding says whether the version of an asset stands inside them."}
+- {name: only_with, label: Only together with, kind: list,
+   definition: "What else must be there for the condition to hold.",
+   used_for: "A finding says so beside the version."}
+- {name: listed, label: Versions listed, kind: list,
+   definition: "The single versions a source lists for a condition.",
+   used_for: "A finding says whether the version of an asset is among them."}
+- {name: truncated, label: More ranges than were kept, kind: yes_no,
+   definition: "The source states more ranges than the platform keeps.",
+   used_for: "A finding then says that it cannot be sure."}

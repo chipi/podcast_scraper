@@ -111,3 +111,10 @@ questions:
   question: Which places, finer than a country, did a disaster strike?
   closed: false
   gap: "The sources are read to the country only: areas and sites are not loaded."
+# What the sources of events say of them, beside the core's properties.
+properties:
+- {type: event.disaster, name: ended_on, label: Lasted until, kind: day, definition: "The day its source says it ended."}
+- {type: event.disaster, name: seen_until, label: Seen until, kind: day, definition: "The last day its source reported it."}
+- {type: event.rule, name: in_force_on, label: In force since, kind: day, definition: "The day the rule took effect."}
+- {type: event.shortage, name: since, label: Short since, kind: day, definition: "The day the shortage began."}
+- {type: event.shortage, name: updated_on, label: Updated, kind: day, definition: "The day its source last changed the entry."}

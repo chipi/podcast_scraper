@@ -510,6 +510,7 @@ The ontology is data in the database. No program file declares a type.
 | the **core** | `ontology_core_types`, `ontology_core_relationships` | the nine core entity types, with which of them can harm; the sixteen core relationship types, with the core types at their ends and the end that harms |
 | **entity types** and **relationship types** | `ontology_entity_types`, `ontology_relationship_types` | every field of a type's definition, and the core type or core parent it extends |
 | **competency questions** | `ontology_questions` | each question a module must answer, with the test that proves it or what is missing |
+| **properties** | `ontology_properties` | what a source may say of an entity or of a relationship of a type: the property's name, the words for it, the kind of its value and a definition |
 
 The platform reads these tables: the registry that every load, read and rule asks is built from them. Code holds
 the shape of a declaration, the checks it must pass, and what follows from the core. Which entity types can harm,
@@ -537,6 +538,24 @@ by `podcast_scraper knowledge ontology fill`. After that the database is the ins
   the mapping no longer names it.
 - Each release of a dataset records the version of every module it was read under
   (`core/1 platform/1 event/1 security/1`), and every loaded version is kept.
+
+**Properties.** A type is explained in full only with what a source may say of it. A module declares the
+properties of its own types in its ontology file (`properties:`), each with the type it is of, the words for
+it and the kind of its value (text, day, number, yes or no, list, link, links; and point, proof and ranges, each
+shown in a way of its own). `security.*` declares one for every type of the module. The core declares sixteen
+that any type may carry and that the platform itself reads, each with what it is used for: `number` and
+`aliases` are how search finds an entity, `where` is how the map places an event, `versions` is what a finding
+compares an asset's version with.
+
+Surfaces read these declarations and keep no list of their own. The details of an entity show every declared
+property that has a value, and so do the details of a relationship. An event's page has one part for everything
+else that is stated of the event: each relationship that its other parts do not read, in the type's own words,
+with its properties and its sources. So a type that extends no core relationship, such as the security
+module's *exploits*, is on the page with no word of it in the page's code.
+
+A property that a source states and no type declares is kept in the database and shown nowhere. A load counts
+such properties by type and name (`undeclared`), and `knowledge assess` lists them, so that a publisher's new
+field is seen and declared, and never stops an update.
 
 **How a process reads it.** A process reads the ontology again every 30 seconds, so a running server sees a
 loaded module after at most that long. A command that writes names the ontology it checked against, and

@@ -36,6 +36,7 @@ from podcast_scraper.knowledge_types import (
     EntityType,
     Module,
     PLATFORM,
+    Property,
     Registry,
     RelationshipType,
     Rule,
@@ -128,6 +129,7 @@ def parse(text: str, source: str = "") -> Module:
         "questions",
         "rules",
         "source_kinds",
+        "properties",
     }
     unknown = sorted(set(doc) - known)
     if unknown:
@@ -168,6 +170,7 @@ def parse(text: str, source: str = "") -> Module:
         questions=each("questions", CompetencyQuestion),
         rules=tuple(rules),
         source_kinds=each("source_kinds", SourceKind),
+        properties=each("properties", Property),
         sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
     )
 
@@ -218,10 +221,8 @@ KEEP_SECONDS = 30.0
 _kept: Optional[tuple[float, Registry, bool]] = None
 #: The installed modules' files that a kept ontology was built from, when no database gave it.
 _for_modules: tuple[str, ...] = ()
-#: What the read that gave the kept ontology could not do (:func:`fault`), and the part of it
-#: that is about the database.
+#: What the read that gave the kept ontology could not do (:func:`fault`).
 _fault: Optional[str] = None
-_database_fault: Optional[str] = None
 #: The ontology a write names for everything it calls (:func:`within`).
 _named: ContextVar[Optional[Registry]] = ContextVar("ontology_named", default=None)
 
@@ -249,6 +250,7 @@ def stored(conn: Connection) -> list[Module]:
     links = of(t.ontology_relationship_types, RelationshipType)
     asked = of(t.ontology_questions, CompetencyQuestion, "number")
     kinds = of(t.ontology_source_kinds, SourceKind)
+    said = of(t.ontology_properties, Property)
     rules: dict[str, list[Rule]] = {}
     held = select(t.ontology_rules).order_by(t.ontology_rules.c.position)
     for row in conn.execute(held).mappings():
@@ -271,6 +273,7 @@ def stored(conn: Connection) -> list[Module]:
                 questions=tuple(asked.get(row["name"], ())),
                 rules=tuple(rules.get(row["name"], ())),
                 source_kinds=tuple(kinds.get(row["name"], ())),
+                properties=tuple(said.get(row["name"], ())),
                 sha256=row["sha256"],
             )
             for row in rows
@@ -342,31 +345,11 @@ def _mapped(conn: Connection, registry: Registry) -> None:
             )
 
 
-def _kinds_kept(registry: Registry) -> None:
-    """Refuse an ontology under which an installed content type has no kind of source: every
-    process that reads that type would stop. What an installed module's own file declares is
-    there whatever the database holds, so this is about a kind that only the database declares:
-    a module that a person loaded, and that is taken out or loses the kind."""
-    from podcast_scraper import content_types as ct
-
-    known = ct.declared_source_kinds(registry).names
-    lost = sorted(
-        f"{t.name} ({t.source_kind})" for t in ct.installed_types() if t.source_kind not in known
-    )
-    if lost:
-        raise TypeRegistryError(
-            "the ontology would no longer declare the kind of source of these content types: "
-            + ", ".join(lost)
-        )
-
-
 def _checked(conn: Connection, registry: Registry) -> None:
-    """The checks of an ontology against what depends on it: the types that datasets state
-    something of today, the types that mappings map to, and the kinds of source of the content
-    types this installation has."""
+    """The two checks of an ontology against what the database holds: the types that datasets
+    state something of today, and the types that mappings map to."""
     _in_use(conn, registry)
     _mapped(conn, registry)
-    _kinds_kept(registry)
 
 
 def _rows(module: Module, things: Sequence[Any]) -> list[dict[str, Any]]:
@@ -436,6 +419,7 @@ def _write(conn: Connection, module: Module, by: str) -> None:
         (t.ontology_entity_types, module.entity_types),
         (t.ontology_relationship_types, module.relationship_types),
         (t.ontology_source_kinds, module.source_kinds),
+        (t.ontology_properties, module.properties),
     ):
         if things:
             conn.execute(insert(table), _rows(module, things))
@@ -604,8 +588,8 @@ def _installed() -> tuple[str, ...]:
 
 def forget() -> None:
     """Read the ontology again at the next question: after a load, and between tests."""
-    global _kept, _fault, _database_fault
-    _kept, _fault, _database_fault = None, None, None
+    global _kept, _fault
+    _kept, _fault = None, None
 
 
 @contextmanager
@@ -663,12 +647,6 @@ def fault() -> Optional[str]:
     return _fault
 
 
-def database_fault() -> Optional[str]:
-    """The part of :func:`fault` that is about the database: it was there and could not be read,
-    so what only it declares is not known to this process."""
-    return _database_fault
-
-
 def current() -> Registry:
     """The ontology this process reads: what the database holds. For a process with no database,
     or an installation that has loaded none yet, what it would be filled from. Read again every
@@ -678,7 +656,7 @@ def current() -> Registry:
     shipped one: what it gave last is kept, and the fault is said aloud each time. What is kept
     is kept for :data:`KEEP_SECONDS` whatever went wrong, so that a fault is not asked for again
     with every question; :func:`fault` says what it was."""
-    global _kept, _for_modules, _fault, _database_fault
+    global _kept, _for_modules, _fault
     named = _named.get()
     if named is not None:
         return named
@@ -697,10 +675,9 @@ def current() -> Registry:
         )
         logger.warning("ontology: %s", why)
         if _kept is not None and _kept[2]:
-            _kept, _fault, _database_fault = (now, _kept[1], True), why, why
+            _kept, _fault = (now, _kept[1], True), why
             return _kept[1]
         found = None
-    _database_fault = why
     if found is None:
         found_in_files, left_out = _from_files()
         if left_out:

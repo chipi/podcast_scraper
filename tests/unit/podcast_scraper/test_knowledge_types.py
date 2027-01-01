@@ -349,3 +349,28 @@ def test_the_routes_of_reference_knowledge_ask_for_an_admin() -> None:
     assert not guard.is_operator_path("/api/graph/presets/slice.recent")
     assert not guard.is_operator_path("/api/graph/presets/slice.references")
     assert not guard.is_operator_path("/api/graph/catalogue")
+
+
+def test_the_types_route_says_which_properties_each_type_carries() -> None:
+    """Studio shows an entity's and a relationship's properties by what this route says of
+    their type: it keeps no list of a module's properties."""
+    from podcast_scraper.db.viewer import Viewer
+    from podcast_scraper.server.routes.knowledge import knowledge_types
+
+    ontology.forget()
+    got = knowledge_types(_viewer=Viewer.ADMIN)
+    group = next(t for t in got["entity_types"] if t["name"] == "security.group")
+    role = next(p for p in group["properties"] if p["name"] == "role")
+    assert role == {
+        "name": "role",
+        "label": "Role",
+        "kind": "text",
+        "definition": "What its source says it is among attackers, such as an access broker.",
+    }
+    assert {"number", "url", "description", "aliases"} <= {p["name"] for p in group["properties"]}
+    exploits = next(t for t in got["relationship_types"] if t["name"] == "security.exploits")
+    assert {p["name"]: p["kind"] for p in exploits["properties"]}["references"] == "links"
+    # The hints and the derived statement are no types of the ontology: they declare nothing.
+    assert "properties" not in next(
+        t for t in got["relationship_types"] if t["name"] == "potentially_affects"
+    )

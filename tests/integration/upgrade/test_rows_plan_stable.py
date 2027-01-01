@@ -495,6 +495,7 @@ VALUES = {
     ("knowledge_sources", "position"),
     ("ontology_core_types", "position"),
     ("ontology_rules", "position"),
+    ("ontology_properties", "position"),
     ("ontology_source_kinds", "position"),
     ("ontology_rules", "steps"),
     ("ontology_core_relationships", "position"),

@@ -1,3 +1,4 @@
+import type { KnowledgeProperty } from '../knowledge/properties'
 import { fetchWithTimeout } from './httpClient'
 
 /** A dataset that states a thing or a link, with the release it says it in. */
@@ -82,6 +83,8 @@ export interface KnowledgeKind {
   is_not: string
   /** It happens, and can hurt somebody. */
   event?: boolean
+  /** What a source may say of an entity of this type, as its module and the core declare it. */
+  properties?: KnowledgeProperty[]
 }
 
 export interface KnowledgeLinkType {
@@ -92,6 +95,8 @@ export interface KnowledgeLinkType {
   inverse_label: string
   definition: string
   is_not: string
+  /** What a source may say of a relationship of this type. */
+  properties?: KnowledgeProperty[]
 }
 
 export interface KnowledgeDataset {

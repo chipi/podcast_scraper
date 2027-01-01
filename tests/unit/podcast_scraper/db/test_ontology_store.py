@@ -228,26 +228,59 @@ MEMO = ct.ContentType(
 MEMO_DESK = Extension(name="memos", content_types=lambda: [MEMO], transports=lambda: [MEMO_FEED])
 
 
-def test_the_database_says_which_kinds_of_source_there_are(
-    conn: Connection, monkeypatch: pytest.MonkeyPatch
+def test_a_kind_of_source_is_stored_with_the_ontology_and_checked_against_installed_files(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A kind is data, so a module a person loaded declares one as a shipped module does: the
-    content type of that kind is registered from then on, with no file of the extension's."""
+    """A kind is data: a module declares it, and the database holds it with the rest of the
+    ontology. A content type is code that an installed module brings, so its kind is checked
+    against what the installed modules' files declare: the module that brings the type brings
+    the kind, and what the database holds, or lacks, does not decide whether a type is read."""
     monkeypatch.setattr(engines, "corpus_ro_engine", lambda: _Engine(conn))
     ontology.ensure(conn)
+    assert ontology.load(conn, ontology.parse(MEMOS, "memos.yaml"), by="ada")
+    ontology.forget()
+    assert kt.registry().source_kinds["memo"].label == "Memo desk"
     with use_extensions([MEMO_DESK]):
-        ontology.forget()
+        # The extension brings the type and not its kind: a person's load does not stand in.
         with pytest.raises(ct.RegistryError, match="nobody declares the kind of source 'memo'"):
             ct.registry()
-        assert ontology.load(conn, ontology.parse(MEMOS, "memos.yaml"), by="ada")
-        ontology.forget()
+    declared = tmp_path / "memos.yaml"
+    declared.write_text(MEMOS, "utf-8")
+    whole = Extension(
+        name="memos",
+        content_types=lambda: [MEMO],
+        transports=lambda: [MEMO_FEED],
+        ontology=(declared,),
+    )
+    with use_extensions([whole]):
         assert "memo" in ct.registry()[0] and "memo" in ct.source_kinds()
-        assert kt.registry().source_kinds["memo"].label == "Memo desk"
-        # The module stays and drops the kind: every process that reads memos would stop.
+        # The database's copy loses the kind: the installed type is read all the same.
         dropped = MEMOS.replace("version: '1'", "version: '2'").split("source_kinds:")[0]
-        with pytest.raises(kt.TypeRegistryError, match=r"content types: memo \(memo\)"):
-            ontology.load(conn, ontology.parse(dropped, "memos.yaml"), by="ada")
-        assert "memo" in kt.build(ontology.stored(conn)).source_kinds
+        assert ontology.load(conn, ontology.parse(dropped, "memos.yaml"), by="ada")
+        ontology.forget()
+        assert "memo" not in kt.registry().source_kinds and "memo" in ct.registry()[0]
+    ontology.forget()
+
+
+def test_registering_content_types_never_asks_the_database(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A process must read a podcast and answer a health check while the database is slow or
+    down: the types it has are those of the code that is installed."""
+    asked: list[str] = []
+
+    def down() -> Any:
+        asked.append("asked")
+        raise RuntimeError("connection refused")
+
+    monkeypatch.setattr(engines, "corpus_ro_engine", down)
+    monkeypatch.setattr(engines, "pipeline_rw_engine", down)
+    ontology.forget()
+    types, _ = ct.registry()
+    assert {"podcast_episode", "news_article", "threat_analysis"} <= set(types)
+    assert ct.source_kinds() == {"podcast", "news", "analysis", "test"}
+    assert asked == []
+    ontology.forget()
 
 
 def test_an_installed_module_the_database_does_not_hold_is_read_from_its_file(
@@ -281,30 +314,6 @@ def test_an_older_part_in_the_database_does_not_stop_a_type_this_build_brings(
     # The copy is a person's and stays; a fill of the rest goes through.
     assert ontology.ensure(conn) == []
     assert ontology.load(conn, ontology.parse(SHOP), by="ada")
-
-
-def test_a_kind_only_the_database_declares_is_not_refused_while_it_cannot_be_read(
-    conn: Connection, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    """A person's module declares the kind, and the database is down when a process starts:
-    nobody can say the kind is undeclared, so that one type is left out and the others go on."""
-
-    def down() -> Any:
-        raise RuntimeError("connection refused")
-
-    monkeypatch.setattr(engines, "corpus_ro_engine", down)
-    ontology.forget()
-    with use_extensions([MEMO_DESK]), caplog.at_level(logging.ERROR):
-        types, _ = ct.registry()
-        assert "memo" not in types and {"podcast_episode", "news_article"} <= set(types)
-        assert "was not read from the database (connection refused)" in caplog.text
-        # The fault is kept with what was read: the database is not asked again for each question.
-        asked: list[int] = []
-        monkeypatch.setattr(engines, "corpus_ro_engine", lambda: asked.append(1) or down())
-        ct.registry()
-        ct.registry()
-        assert asked == []
-    ontology.forget()
 
 
 def test_a_broken_module_file_is_left_out_of_what_is_read_and_not_asked_for_again(

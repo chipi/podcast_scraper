@@ -118,3 +118,12 @@ source_kinds:
 - name: news
   label: News outlet
   definition: A publisher of written articles about what happens.
+# What a source may say of the platform's own types, beside the core's properties.
+properties:
+- {type: product, name: vendor, label: Vendor, kind: text, definition: "The word a catalogue has for who supplies it."}
+- {type: product, name: product, label: Product word, kind: text, definition: "The word a catalogue has for the product."}
+- {type: product, name: part, label: Part, kind: text, definition: "Whether a catalogue has it as an application, an operating system or hardware."}
+- {type: product, name: ecosystem, label: Ecosystem, kind: text, definition: "The registry of packages it comes from."}
+- {type: product, name: name, label: Package name, kind: text, definition: "Its name in that registry."}
+- {type: product, name: used_in, label: Used in, kind: list, definition: "What a source says it is used in."}
+- {type: needs, name: impact, label: What it would mean, kind: text, definition: "What the one who depends says would follow if it failed."}

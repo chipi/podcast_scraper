@@ -274,6 +274,9 @@ map asks the server each time whether its copy of the outlines still holds.
    bytes to a `Release`. Add `gather` when the source has several pages or files. Refuse what is not whole.
    **Write its mapping** in the module's `mappings.yaml`: what the source's words become, and every type the
    reader may state. A reader that states more is refused.
+   **Declare the properties** it states, in the module's `ontology.yaml` under `properties`: the type each is
+   of, the words for it and the kind of its value. Studio shows a declared property and no other. One that
+   is not declared is kept and counted, not refused.
 6. **Add the row** to the module's `sources.yaml`, with its terms, its authority, what it may assert and what
    it is for. A fill puts it into the database.
 7. **Load and assess it** (below), look at it in Studio, and write down what you found.
@@ -285,6 +288,7 @@ map asks the server each time whether its copy of the outlines still holds.
 | Look at | A good sign | Ask when it is not |
 | --- | --- | --- |
 | `release.left_out` | empty, or a reason you expected | is the reader dropping something real? |
+| `release.properties_not_declared` | empty | a property no type declares is shown nowhere: declare it, or stop stating it |
 | `release.days_old` | as fresh as the publisher promises | is the address an old copy? |
 | `whole.without_any_link` | few | what is the thing for, if nothing leads to it? |
 | `whole.same_kind_and_name` | none | two things, or one with two keys? |

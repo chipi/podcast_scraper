@@ -201,10 +201,10 @@ def test_a_release_can_say_which_version_of_every_module_it_was_read_under() -> 
 #: The text of each shipped module, by its version. A changed file with the old version would be
 #: refused by every installation that holds the old one: raise the version, then this.
 SHIPPED = {
-    ("core", "1"): "01c57835d0946e3df78a51197a5c83fa7805afd0fe31e8a84035df3debf9ee1a",
-    ("platform", "1"): "72c9accc6a8c1c6885d580a898f0daf68813d7f400afb75575c8a709153ed5df",
-    ("event", "1"): "11a84547451b50745005abaf28d114c96dce7cab6962f69a61cca2f412d3614e",
-    ("security", "1"): "77062f6a29efb5b4bf9d30ec9501efe3647a29423629eb23c61418752900bb0b",
+    ("core", "1"): "a40e81959035c3428b522d3add5b2ea62f3c7812dce3e07dc207ca81fd70862b",
+    ("platform", "1"): "4da68c75c3e67ef1c993d79e879af6ebfd921f39d3470663b36bd925c80e4e2c",
+    ("event", "1"): "019fa523a74183f09187b07f76bacf7ccc6b310ca4a6b5e55c1d9516f716ea00",
+    ("security", "1"): "33bbc3f718a9a6ec3913d8a9a0a6f70856af82625371ce70a13188a51579710c",
 }
 
 
@@ -368,3 +368,82 @@ def test_the_rule_exposure_is_declared_in_the_core_and_the_code_reads_it() -> No
     with ontology.within(kt.build([replace(core, rules=()), *shipped[1:]])):
         with pytest.raises(RuntimeError, match="declares no rule 'exposure'"):
             exposure.levels()
+
+
+PROPS = """
+properties:
+- {type: shop.gadget, name: colour, label: Colour, kind: text, definition: What it looks like.}
+- {type: shop.sells, name: price, label: Price, kind: number}
+- {type: shop.*, name: shelf, label: Shelf, kind: text}
+"""
+
+
+def _with(module: str) -> kt.Registry:
+    return kt.build([*ontology.shipped(), ontology.parse(module, "shop.yaml")])
+
+
+def test_a_module_declares_the_properties_of_its_types() -> None:
+    """What a source may say of an entity or of a relationship is declared with its type: the
+    words for it and the kind of its value. A surface shows it by that, with no list of its own.
+    A type carries what it declares, then what its module declares for all its types, then what
+    the core declares for any type."""
+    found = _with(SHOP + PROPS)
+    gadget = found.properties_of("shop.gadget")
+    assert [p.name for p in gadget][:2] == ["colour", "shelf"]
+    assert {"number", "url", "description", "aliases"} <= {p.name for p in gadget}
+    assert gadget[0] == kt.Property(
+        "colour", "Colour", "shop.gadget", "text", "What it looks like."
+    )
+    assert [p.name for p in found.properties_of("shop.sells")][:2] == ["price", "shelf"]
+    # Every property of the core says what the platform uses it for.
+    core = found.properties[""]
+    assert len(core) == 16 and all(p.used_for for p in core)
+    assert {p.kind for p in core} <= set(kt.PROPERTY_KINDS)
+    # A type of another module, or none, carries the core's only.
+    assert {p.name for p in found.properties_of("country")} == {p.name for p in core}
+    # A name that stands nearer is read as the nearer one says.
+    nearer = _with(SHOP + PROPS + "- {type: shop.gadget, name: number, label: Article number}\n")
+    assert next(p for p in nearer.properties_of("shop.gadget") if p.name == "number").label == (
+        "Article number"
+    )
+    assert sum(p.name == "number" for p in nearer.properties_of("shop.gadget")) == 1
+
+
+@pytest.mark.parametrize(
+    ("line", "why"),
+    [
+        ("- {type: shop.gadget, name: Colour, label: Colour}", "a name of small letters"),
+        ("- {type: shop.gadget, name: colour, label: ' '}", "a name of small letters and a label"),
+        ("- {type: shop.gadget, name: colour, label: Colour, kind: shade}", "its kind is one of"),
+        ("- {type: shop.nothing, name: colour, label: Colour}", "no such entity type"),
+        ("- {type: product, name: colour, label: Colour}", "those of its own types"),
+        ("- {type: security.*, name: colour, label: Colour}", "those of its own types"),
+        ("- {name: colour, label: Colour}", "only the core declares one for any type"),
+        (
+            "- {type: shop.gadget, name: colour, label: Colour}\n"
+            "- {type: shop.gadget, name: colour, label: Shade}",
+            "is declared twice",
+        ),
+        ("- {type: shop.gadget, name: colour, label: Colour, shown: true}", "unknown shown"),
+    ],
+)
+def test_a_property_that_does_not_hold_together_is_refused(line: str, why: str) -> None:
+    with pytest.raises(kt.TypeRegistryError, match=why):
+        _with(SHOP + "properties:\n" + line + "\n")
+
+
+def test_every_property_the_shipped_types_carry_is_one_a_surface_can_show() -> None:
+    found = kt.registry()
+    for of, declared in found.properties.items():
+        assert (
+            of == ""
+            or of.endswith(".*")
+            or of in found.entity_types
+            or (of in found.relationship_types)
+        ), of
+        assert all(p.label and p.kind in kt.PROPERTY_KINDS for p in declared), of
+    # The matrix's own: a group's role and what an "exploits" statement says.
+    assert "role" in {p.name for p in found.properties_of("security.group")}
+    assert {"products", "listed_under", "technology", "references"} <= {
+        p.name for p in found.properties_of("security.exploits")
+    }

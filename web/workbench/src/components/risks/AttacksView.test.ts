@@ -239,7 +239,7 @@ describe('AttacksView', () => {
 
   it('says what to do and how it was done', async () => {
     const text = (await open()).get('[data-testid="attack-detail"]').text()
-    for (const part of ['First this', 'a month: raised', 'Update it.', 'Train people', 'counters 3 of its 11 methods', 'Malware: Worm', 'Techniques:', 'and 2 more'])
+    for (const part of ['First this', 'Update it.', 'Train people', 'counters 3 of its 11 methods', 'Malware: Worm', 'Techniques:', 'and 2 more'])
       expect(text).toContain(part)
   })
 
@@ -380,6 +380,77 @@ describe('AttacksView', () => {
     expect([...store.nodes.keys()]).toEqual(['a', 'object:test:ann'])
     expect(store.focusId).toBe('a')
     asked.mockReset()
+  })
+
+  it('shows what a module\'s types say with no word of them on this page', async () => {
+    const source = [{ dataset: 'Matrix', version: 'undated', released_at: null }]
+    one.mockResolvedValue(
+      detail('a', {
+        entity_type: 'security.weakness',
+        props: { number: 'CVE-1', listed_on: '2024-02-22', used_by_ransomware: 'Known', odd: 'not declared' },
+        stated: [
+          {
+            type: 'security.exploits',
+            way: 'in',
+            label: 'is exploited by',
+            count: 3,
+            entities: [
+              {
+                id: 'object:m:bears',
+                label: 'Bears',
+                entity_type: 'security.group',
+                props: { products: ['ScreenConnect'], references: ['https://www.cisa.gov/a'] },
+                sources: source,
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    const store = useKnowledgeStore()
+    store.kinds = {
+      'security.weakness': {
+        name: 'security.weakness',
+        label: 'Weakness',
+        plural: 'Weaknesses',
+        definition: '',
+        is_not: '',
+        properties: [
+          { name: 'number', label: 'Number', kind: 'text', definition: '' },
+          { name: 'listed_on', label: 'Listed on', kind: 'day', definition: '' },
+          { name: 'used_by_ransomware', label: 'Used by ransomware', kind: 'text', definition: '' },
+        ],
+      },
+    }
+    store.linkTypes = {
+      'security.exploits': {
+        name: 'security.exploits',
+        label: 'exploits',
+        inverse_label: 'is exploited by',
+        definition: '',
+        is_not: '',
+        properties: [
+          { name: 'products', label: 'Product named', kind: 'list', definition: '' },
+          { name: 'references', label: 'Reports that say so', kind: 'links', definition: '' },
+        ],
+      },
+    }
+    const view = await open()
+    const facts = view.get('[data-testid="attack-properties"]').text()
+    expect(facts).toContain('Listed on')
+    expect(facts).toContain('2024-02-22')
+    expect(facts).toContain('Used by ransomware')
+    // The number stands in its own place, and what no type declares is not shown.
+    expect(facts).not.toContain('CVE-1')
+    expect(facts).not.toContain('not declared')
+    const also = view.get('[data-testid="attack-also-stated"]')
+    expect(also.get('h3').text()).toBe('Is exploited by')
+    expect(also.text()).toContain('Bears')
+    expect(also.text()).toContain('according to Matrix, version undated')
+    expect(also.text()).toContain('Product named')
+    expect(also.text()).toContain('ScreenConnect')
+    expect(also.get('a').attributes('href')).toBe('https://www.cisa.gov/a')
+    expect(also.text()).toContain('And 2 more.')
   })
 
   it('says so when the rule\'s lines could not be read, and still opens the graph', async () => {

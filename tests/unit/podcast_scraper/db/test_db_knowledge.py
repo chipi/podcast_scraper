@@ -19,7 +19,14 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from podcast_scraper.db import graph, intents, knowledge, knowledge_store as store, migrate
+from podcast_scraper.db import (
+    graph,
+    intents,
+    knowledge,
+    knowledge_assess,
+    knowledge_store as store,
+    migrate,
+)
 from podcast_scraper.db.analyze import AnalyzeRefused
 from podcast_scraper.db.corpus_entities import entity_row, reference_entity_row
 from podcast_scraper.db.schema import (
@@ -442,6 +449,27 @@ def test_what_drops_out_of_a_feed_of_the_latest_takes_its_number_and_links_along
     # A thing stated again without its number gives the number up.
     _load(conn, _release([replace(new, identifiers=())], []), raw="no number", spec=spec)
     assert set(conn.execute(current).scalars()) == set()
+
+
+def test_a_property_that_no_type_declares_is_kept_and_counted(conn: Connection) -> None:
+    """A publisher adds a field overnight. The load is not refused over it: the value is kept,
+    no surface shows it, and the load says how many state it, until a module declares it."""
+    odd = _thing("t1", props={"description": "known", "odd": "x", "platforms": ["Linux"]})
+    other = _thing("t2", props={"odd": "y"})
+    link = _uses("t1", "t2", props={"description": "how", "strange": 1})
+    report = _load(conn, _release([odd, other], [link]))
+    assert report.undeclared == {"security.technique.odd": 2, "security.uses.strange": 1}
+    assert report.as_dict()["undeclared"] == report.undeclared
+    kept = conn.execute(
+        select(dataset_entities.c.props).where(dataset_entities.c.label == "t1")
+    ).scalar_one()
+    assert kept["odd"] == "x"
+    _show(conn)
+    assessed = knowledge_assess.assess(conn, SPEC.provider, SPEC.dataset_id)
+    assert assessed["release"]["properties_not_declared"] == report.undeclared
+    # What every type declares, and what the core declares for any type, is not counted.
+    plain = _release([A, B], [_uses("a", "b")], day=2)
+    assert _load(conn, plain, raw="plain", allow_loss=True).undeclared == {}
 
 
 def test_a_dataset_nobody_cleared_serves_nothing(conn: Connection) -> None:

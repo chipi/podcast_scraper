@@ -24,6 +24,7 @@ _TABLES = (
     "knowledge_mappings",
     "knowledge_source_changes",
     "knowledge_sources",
+    "ontology_properties",
     "ontology_source_kinds",
     "ontology_rules",
     "ontology_questions",
@@ -830,7 +831,21 @@ def _ontology(schema: str) -> None:
         of_module("ontology_source_kinds"),
         schema=schema,
     )
+    op.create_table(
+        "ontology_properties",
+        sa.Column("type", sa.Text(), primary_key=True),
+        sa.Column("name", sa.Text(), primary_key=True),
+        words("module"),
+        sa.Column("position", sa.Integer(), nullable=False),
+        words("label"),
+        words("kind"),
+        sa.Column("definition", sa.Text(), nullable=False, server_default=""),
+        sa.Column("used_for", sa.Text(), nullable=False, server_default=""),
+        of_module("ontology_properties"),
+        schema=schema,
+    )
     for table, columns in (
+        ("ontology_properties", ("module",)),
         ("ontology_source_kinds", ("module",)),
         ("ontology_rules", ("module",)),
         ("ontology_core_types", ("module",)),

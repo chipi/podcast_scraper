@@ -67,6 +67,8 @@ def assess(conn: Connection, provider: str, dataset_id: str) -> dict[str, Any]:
             "days_old": _days(row.released_at),
             "bytes": row.size_bytes,
             "left_out": (row.counts or {}).get("skipped", {}),
+            # Kept in the database and shown nowhere until a module declares them.
+            "properties_not_declared": (row.counts or {}).get("undeclared", {}),
         },
         "entities": dict(kinds.most_common()),
         "relationships": dict(Counter(x.type for x in stated).most_common()),

@@ -153,6 +153,41 @@ class CompetencyQuestion:
     gap: str = ""
 
 
+#: The kinds of value a property holds: what a surface needs to know to show it.
+PROPERTY_KINDS = (
+    "text",
+    "day",
+    "number",
+    "yes_no",
+    "list",
+    "link",
+    "links",
+    # Three that hold more than a value, each shown in a way of its own: a point on the map, the
+    # words a statement rests on, and ranges of versions.
+    "point",
+    "proof",
+    "ranges",
+)
+
+
+@dataclass(frozen=True)
+class Property:
+    """A property of an entity type or of a relationship type: what a source may say of one,
+    beside its name and its relationships. A module declares the properties of its own types, so
+    that a surface shows them without a list of its own. The core declares those that any type
+    may carry and the platform itself reads (``type`` empty), each with what it is used for."""
+
+    name: str
+    label: str
+    #: The entity type or relationship type it is a property of; ``<module>.*`` for every type
+    #: of one module; empty for any type (the core).
+    type: str = ""
+    kind: str = "text"
+    definition: str = ""
+    #: For a property of the core: what the platform does with it.
+    used_for: str = ""
+
+
 @dataclass(frozen=True)
 class SourceKind:
     """A kind of source that content comes from: a podcast, a news outlet, a publisher of
@@ -221,6 +256,7 @@ class Module:
     questions: Tuple[CompetencyQuestion, ...] = ()
     rules: Tuple[Rule, ...] = ()
     source_kinds: Tuple[SourceKind, ...] = ()
+    properties: Tuple[Property, ...] = ()
     #: Of the text it was read from, so that the same text is not loaded twice.
     sha256: str = field(default="", compare=False)
 
@@ -247,6 +283,22 @@ class Registry:
     rules: Mapping[str, Rule] = field(default_factory=dict)
     #: The kinds of source the modules declare, by name.
     source_kinds: Mapping[str, SourceKind] = field(default_factory=dict)
+    #: The properties the modules declare, by the type they are of; the core's under "".
+    properties: Mapping[str, Tuple[Property, ...]] = field(default_factory=dict)
+
+    def properties_of(self, type_name: str) -> Tuple[Property, ...]:
+        """The properties an entity or a relationship of ``type_name`` may carry: those its type
+        declares, then those its module declares for all its types, then those of the core.
+        A name that stands in two of them is read as the nearer one says."""
+        scopes = [type_name]
+        if "." in type_name:
+            scopes.append(f"{type_name.partition('.')[0]}.*")
+        scopes.append("")
+        found: dict[str, Property] = {}
+        for of in scopes:
+            for p in self.properties.get(of, ()):
+                found.setdefault(p.name, p)
+        return tuple(found.values())
 
     def accepts(self, link: str, from_kind: str, to_kind: str) -> bool:
         """Whether a relationship of type ``link`` may run between entities of these types: by
@@ -352,6 +404,42 @@ def _check_ends(
         )
 
 
+def _properties(
+    modules: Sequence[Module],
+    things: Mapping[str, EntityType],
+    links: Mapping[str, RelationshipType],
+) -> dict[str, Tuple[Property, ...]]:
+    """The declared properties by the type they are of, checked: each names a type that is
+    declared, by the module that declares the type; only the core declares one for any type; a
+    name stands once for a type; the kind is one a surface knows."""
+    found: dict[str, list[Property]] = {}
+    for module in modules:
+        for p in module.properties:
+            where = f"property {p.name!r} of {p.type or 'any type'} ({module.name})"
+            if not _WORD.fullmatch(p.name) or not p.label.strip():
+                raise TypeRegistryError(f"{where} needs a name of small letters and a label")
+            if p.kind not in PROPERTY_KINDS:
+                raise TypeRegistryError(f"{where}: its kind is one of {', '.join(PROPERTY_KINDS)}")
+            if not p.type:
+                if module.name != CORE:
+                    raise TypeRegistryError(f"{where}: only the core declares one for any type")
+                if not p.used_for.strip():
+                    raise TypeRegistryError(f"{where} says what the platform uses it for")
+            elif p.type.endswith(".*"):
+                if p.type[:-2] != module.name:
+                    raise TypeRegistryError(f"{where}: a module declares those of its own types")
+            elif p.type not in things and p.type not in links:
+                raise TypeRegistryError(f"{where}: no such entity type or relationship type")
+            else:
+                prefix = p.type.partition(".")[0] if "." in p.type else PLATFORM
+                if prefix != module.name and module.name != CORE:
+                    raise TypeRegistryError(f"{where}: a module declares those of its own types")
+            if any(q.name == p.name for q in found.get(p.type, ())):
+                raise TypeRegistryError(f"{where} is declared twice")
+            found.setdefault(p.type, []).append(p)
+    return {of: tuple(ps) for of, ps in found.items()}
+
+
 def versions(modules: Sequence[Module]) -> str:
     """The versions of the core and of every module that declares types, as one text: the core,
     the platform's own, then the verticals by name."""
@@ -450,6 +538,7 @@ def build(modules: Iterable[Module]) -> Registry:
         {m.name: m.version for m in given},
         rules,
         kinds,
+        _properties(given, things, links),
     )
 
 

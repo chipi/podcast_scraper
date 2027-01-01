@@ -112,10 +112,31 @@ class LoadReport:
     entities: dict[str, int] = field(default_factory=dict)
     relationships: dict[str, int] = field(default_factory=dict)
     skipped: dict[str, int] = field(default_factory=dict)
+    #: Properties the release states and no type declares, as ``type.name``, with how often.
+    #: They are kept, and no surface shows them until a module declares them.
+    undeclared: dict[str, int] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         """The report as plain values, for printing as JSON."""
         return asdict(self)
+
+
+def undeclared_properties(release: Release, registry: Registry) -> dict[str, int]:
+    """The properties ``release`` states that its type does not declare, as ``type.name``, with
+    how many entities or relationships state each. A publisher adds a field overnight: it is
+    kept and counted, and a load is not refused over it."""
+    found: Counter[str] = Counter()
+    known: dict[str, frozenset[str]] = {}
+    for kind, props in (
+        *((e.entity_type, e.props) for e in release.entities),
+        *((r.type, r.props) for r in release.relationships),
+    ):
+        if kind not in known:
+            known[kind] = frozenset(p.name for p in registry.properties_of(kind))
+        for name in props:
+            if name not in known[kind]:
+                found[f"{kind}.{name}"] += 1
+    return dict(sorted(found.items()))
 
 
 def _chunks(rows: Sequence[T], size: int = _CHUNK) -> Iterator[Sequence[T]]:
@@ -681,6 +702,7 @@ def load_release(
         entities=_tally(new_things, added_things, changed_things, gone_things),
         relationships=_tally(new_links, added_links, changed_links, gone_links),
         skipped=dict(skipped),
+        undeclared=undeclared_properties(release, registry),
     )
     conn.execute(
         update(dataset_releases)
@@ -690,6 +712,7 @@ def load_release(
                 "entities": report.entities,
                 "relationships": report.relationships,
                 "skipped": report.skipped,
+                "undeclared": report.undeclared,
             }
         )
     )
