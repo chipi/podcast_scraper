@@ -1844,9 +1844,12 @@ def _acceptance_subprocess_env(database_url: Optional[str] = None) -> dict[str, 
     for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         env.setdefault(var, "1")
     if database_url:
-        from podcast_scraper.db.settings import ENV_PIPELINE_RW_URL
+        from podcast_scraper.db.settings import ENV_CORPUS_RO_URL, ENV_PIPELINE_RW_URL
 
         env[ENV_PIPELINE_RW_URL] = database_url
+        # The multi-feed finalize reads the corpus rows as corpus_ro (the lost-manifest check,
+        # 923710217), as the stack's pipeline services do: without it the run exits 1.
+        env[ENV_CORPUS_RO_URL] = database_url
     return env
 
 
