@@ -112,6 +112,16 @@ mappings:
     - security.group
     relationship_types:
     - security.related_to
+- name: ransomware-matrix
+  version: '1'
+  about: 'The Ransomware Vulnerability Matrix: ransomware groups and the vulnerabilities each was reported to
+    exploit.'
+  states:
+    entity_types:
+    - security.group
+    - security.weakness
+    relationship_types:
+    - security.exploits
 - name: attack-flow
   version: '1'
   about: 'Attack Flow examples: a campaign and the techniques it used, in their order.'

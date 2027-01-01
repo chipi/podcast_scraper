@@ -5,7 +5,7 @@
     "security.asset": 18,
     "security.campaign": 192,
     "security.detection": 3392,
-    "security.group": 1368,
+    "security.group": 1441,
     "security.identity": 52,
     "security.indicator": 931,
     "security.location": 2,
@@ -15,13 +15,14 @@
     "security.tactic": 58,
     "security.technique": 2164,
     "security.tool": 141,
-    "security.weakness": 3105
+    "security.weakness": 3116
   },
   "relationships": {
     "security.attributed_to": 94,
     "security.based_on": 2287,
     "security.covers": 27111,
     "security.detects": 935,
+    "security.exploits": 287,
     "security.indicates": 858,
     "security.located_at": 1,
     "security.mitigates": 3781,
@@ -34,7 +35,7 @@
     "security.went_through": 0
   },
   "joined": {
-    "entities": 2761,
-    "sets": 1366
+    "entities": 2782,
+    "sets": 1375
   }
 }

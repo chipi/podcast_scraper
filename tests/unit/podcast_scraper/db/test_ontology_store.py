@@ -57,7 +57,7 @@ def test_an_empty_installation_is_filled_from_the_seed_once(conn: Connection) ->
     assert _count(conn, t.ontology_core_types) == 9
     assert _count(conn, t.ontology_core_relationships) == 16
     assert _count(conn, t.ontology_entity_types) == 21
-    assert _count(conn, t.ontology_relationship_types) == 22
+    assert _count(conn, t.ontology_relationship_types) == 23
     assert _count(conn, t.ontology_questions) == 11
     by = conn.execute(select(t.ontology_modules.c.loaded_by).distinct()).scalars().all()
     assert by == ["the platform"]

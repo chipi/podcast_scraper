@@ -37,6 +37,7 @@ words, and when somebody last read them.
 | `cisa-ics` | weaknesses in the equipment of plants, grids and hospitals, with how likely each is to be attacked (EPSS) | weaknesses |
 | `misp-actors` | 1,145 threat groups, with the many names each goes by | |
 | `attack-flow` | 40 known attacks, taken apart step by step | attacks |
+| `ransomware-vulnerabilities` | 73 ransomware groups and the 165 vulnerabilities they were reported to exploit | |
 | `malpedia` | malware families, the groups that use them and the reports on both; **not for commercial use** | |
 | `orkl` | threat reports of the last year: title, publisher, day and address | |
 | `fda-shortages` | medicines that are short, with their makers and reasons | shortages |
@@ -312,6 +313,7 @@ map asks the server each time whether its copy of the outlines still holds.
 | `cisa-ics` | 1,209 weaknesses, 717 products, from the newest 150 advisories | No company report we have names such equipment. 11 weaknesses are on CISA's exploited list too |
 | `misp-actors` | 1,145 groups; 75 meet ATT&CK by number and 94 links by its editors' word | 1,070 have no link: they are there to be found by name |
 | `attack-flow` | 40 attacks, 602 links to techniques; 55 more name a number that is not among the current ones | It names what was done and not what was struck, so it leads to nobody |
+| `ransomware-vulnerabilities` (2027-01-01) | 73 groups, 165 vulnerabilities, 287 statements that a group exploits one; no row left out. 154 of the 165 vulnerabilities are ones another source states, by their CVE number. 12 groups are one with a group of ATT&CK or MISP, by name | 10 random rows of the publisher's tables: every statement is stored. 61 groups meet no other catalogue: ATT&CK knows most of them as software, not as groups. The matrix writes one group two ways ("Black Basta", "BlackBasta"): its name without spaces is its key. Several names are everyday words ("Fog", "Hello", "Play", "Royal"). It says no day, so nothing tells when a vulnerability was exploited |
 
 | `malpedia` | 3,873 families, 15,740 reports, 26,774 links. All 1,145 of its groups have the id that `misp-actors` gives them, so they are one thing | 24 random links of 2026: one or two are tutorials that only name a malware. 554 families have the name of an ATT&CK malware or tool. 3,361 reports it ties to nothing are left out |
 | `orkl` | 1,019 reports of the last year, 193 links to groups; 14 without a title left out | Its own tags find a name anywhere in the text: "Earth Lusca" is on 303 of 1,027 reports, "Cron" on 48. So a report is on a group only when its title names it. In about 190 such links one is clearly wrong. The other reports are found by title and lead nowhere yet |
@@ -338,3 +340,4 @@ stands alone until reports of hospitals or drug makers are read.
 | What a report says, from its text | reports | open: only its title and address are read |
 | What an attack struck, from its text | attack flows, campaigns | open |
 | One event told by two sources (an earthquake of USGS and of GDACS) | disasters | open: it is there twice |
+| Who exploits a vulnerability, on the event's page | ransomware matrix | open: the graph shows it; the event's page reads core relationships only, and "exploits" extends none |

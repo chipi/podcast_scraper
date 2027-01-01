@@ -62,7 +62,7 @@ def test_the_shipped_modules_are_the_core_the_platforms_own_and_one_for_each_ver
     }
     assert {c.name for c in core.core_relationships if c.same_core_type} >= {"kind_of", "part_of"}
     found = kt.build(shipped)
-    assert len(found.entity_types) == 21 and len(found.relationship_types) == 22
+    assert len(found.entity_types) == 21 and len(found.relationship_types) == 23
     assert found.version == "core/1 platform/1 event/1 security/1"
     assert sorted(found.questions) == ["event", "security"]
     assert found.modules == {"core": "1", "platform": "1", "event": "1", "security": "1"}
@@ -204,7 +204,7 @@ SHIPPED = {
     ("core", "1"): "01c57835d0946e3df78a51197a5c83fa7805afd0fe31e8a84035df3debf9ee1a",
     ("platform", "1"): "72c9accc6a8c1c6885d580a898f0daf68813d7f400afb75575c8a709153ed5df",
     ("event", "1"): "11a84547451b50745005abaf28d114c96dce7cab6962f69a61cca2f412d3614e",
-    ("security", "1"): "a09a7f087cf44f0b7033d4efb9d666728f57ccdc58e5a4184de052a14b5615e0",
+    ("security", "1"): "77062f6a29efb5b4bf9d30ec9501efe3647a29423629eb23c61418752900bb0b",
 }
 
 
@@ -225,6 +225,7 @@ MAPPINGS = {
     ("osv", "1"): "94593b6ed9f94ab2",
     ("cisa-ics", "1"): "927ff62925e087d5",
     ("misp-actors", "1"): "29d39bdf52c4ca00",
+    ("ransomware-matrix", "1"): "3c0aa7c3bb08d7d7",
     ("attack-flow", "1"): "7c5bef30be521272",
     ("malpedia", "1"): "cda04a8474db26f6",
     ("orkl", "1"): "cc2e57ec2257f4d2",

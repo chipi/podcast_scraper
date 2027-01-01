@@ -62,7 +62,7 @@ def _mine(name: str, version: str, change: Any) -> kr.Document:
 SHIPPED = {
     ("countries", "1"): "c4c7353f22b5ad17",
     ("country-outlines", "1"): "a17bf9c419ae4e31",
-    ("expected-security", "1"): "06b1c12f2af927b8",
+    ("expected-security", "1"): "97a50b0fd178b9ee",
 }
 
 
@@ -70,7 +70,7 @@ def test_the_shipped_lists_and_no_list_left_in_code() -> None:
     assert {(n, kr.shipped(n).version): kr.shipped(n).sha256[:16] for n in kr.lists()} == SHIPPED
     assert len(kr.shipped("countries").document["names"]) == 249
     assert len(kr.shipped("country-outlines").document["outlines"]) == 240
-    assert len(kr.shipped("expected-security").document["expected"]) == 33
+    assert len(kr.shipped("expected-security").document["expected"]) == 34
     # What was written into the code of the outlines is in the list now.
     text = Path(outlines.__file__).read_text("utf-8")
     assert "_PART_OF =" not in text and "_ALSO_OF =" not in text and "read_text" not in text
@@ -198,7 +198,7 @@ def test_the_code_that_reads_a_list_reads_the_databases(
 
     # With no database: what is shipped.
     assert countries.code_of("Holland") is None and countries.NAMES["NLD"] == "Netherlands"
-    assert outlines.country_at(52.37, 4.9) == "NLD" and len(knowledge_expect.rows()) == 33
+    assert outlines.country_at(52.37, 4.9) == "NLD" and len(knowledge_expect.rows()) == 34
     monkeypatch.setattr(engines, "corpus_ro_engine", lambda: _Engine(conn))
     kr.ensure(conn)
     kr.load(
@@ -273,7 +273,7 @@ def test_the_commands_show_fill_load_and_reset(
     assert len(shown) == 3 and shown[0].startswith("countries ") and "the platform" in shown[0]
     # What `show <name>` prints is a file that `load` reads: one's own version starts from it.
     doc = json.loads(run("show", "expected-security")[1])
-    assert len(doc["expected"]) == 33
+    assert len(doc["expected"]) == 34
     doc.update(version="2", expected=doc["expected"][:5])
     file = tmp_path / "expected.json"
     file.write_text(json.dumps(doc), "utf-8")
@@ -289,4 +289,4 @@ def test_the_commands_show_fill_load_and_reset(
     file.write_text("{", "utf-8")
     assert run("load", "countries", str(file), "--by", "ada")[0] == 1
     assert json.loads(run("reset", "expected-security")[1])["written"] is True
-    assert len(knowledge_expect.rows()) == 33 and run("show", "moons")[0] == 1
+    assert len(knowledge_expect.rows()) == 34 and run("show", "moons")[0] == 1

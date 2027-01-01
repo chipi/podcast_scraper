@@ -23,6 +23,11 @@ expected:
   - {ask: behind, name: 2016 Ukraine Electric Power Attack, expect: ["Sandworm Team"]}
   - {ask: used, name: 2016 Ukraine Electric Power Attack, expect: ["Industroyer"]}
   - {ask: countered, name: SolarWinds Compromise, at_least: 3}
+  # A group of the ransomware matrix is the group ATT&CK knows by that name: one entity.
+  - ask: one
+    name: Akira
+    entity_type: security.group
+    datasets: ["MITRE ATT&CK for enterprise", "Ransomware Vulnerability Matrix"]
   - ask: one
     name: APT29
     entity_type: security.group

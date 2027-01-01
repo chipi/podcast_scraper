@@ -96,18 +96,18 @@ def _own(**given: Any) -> ks.Source:
 def test_an_empty_installation_is_filled_with_the_shipped_list_in_its_order(
     conn: Connection,
 ) -> None:
-    assert ks.stored(conn) == [] and len(_SHIPPED) == 20
+    assert ks.stored(conn) == [] and len(_SHIPPED) == 21
     said = ks.ensure(conn)
     assert said == {**NOTHING, "added": sorted(s.name for s in _SHIPPED)}
     held = ks.stored(conn)
     # Every field of every source comes back as it was written, in the order of the list.
     assert [h.source for h in held] == _SHIPPED
-    assert [h.position for h in held] == list(range(1, 21))
+    assert [h.position for h in held] == list(range(1, 22))
     assert all(h.enabled and h.came_from == "shipped" and not h.own for h in held)
     assert {h.changed_by for h in held} == {"the platform"}
     # Again: nothing to do, and nothing logged twice.
     assert ks.ensure(conn) == NOTHING
-    assert len(_log(conn)) == 20 and {w for _, w, _ in _log(conn)} == {"added"}
+    assert len(_log(conn)) == 21 and {w for _, w, _ in _log(conn)} == {"added"}
     # What says nothing is stored as no value, not as the word null.
     nulls = conn.execute(
         select(func.count())
@@ -165,7 +165,7 @@ def test_the_deployments_file_adds_its_own_and_does_without_some(
     said = ks.ensure(conn, file)
     assert "ours" in said["added"] and said["disabled"] == ["capec"]
     held = {h.source.name: h for h in ks.stored(conn)}
-    assert (held["ours"].came_from, held["ours"].position) == ("file", 21)
+    assert (held["ours"].came_from, held["ours"].position) == ("file", 22)
     assert held["ours"].changed_by == "the deployment's file"
     assert (held["capec"].enabled, held["capec"].enabled_by) == (False, "file")
     # The key is not there: the header names the variable.
@@ -285,7 +285,7 @@ def test_a_person_adds_a_source_of_their_own_after_the_seeds_and_removes_it(
     (ours,), _ = ks.read_file(file)
     assert ks.put(conn, ours, by="ada") == "added"
     held = {h.source.name: h for h in ks.stored(conn)}
-    assert (held["ours"].came_from, held["ours"].own, held["ours"].position) == ("person", True, 21)
+    assert (held["ours"].came_from, held["ours"].own, held["ours"].position) == ("person", True, 22)
     assert ks.ensure(conn) == NOTHING
     assert {h.source.name: h for h in ks.stored(conn)}["ours"].enabled
     assert ks.remove(conn, "ours", by="ada") and not ks.remove(conn, "ours", by="ada")
@@ -319,7 +319,7 @@ def test_a_persons_source_is_checked_when_it_is_written(conn: Connection, file: 
     for source, why in cases:
         with pytest.raises(ks.SourceError, match=why):
             ks.put(conn, source, by="ada")
-    assert len(ks.stored(conn)) == 20 and len(_log(conn)) == 20
+    assert len(ks.stored(conn)) == 21 and len(_log(conn)) == 21
     # The shipped one disabled, a mirror of its dataset is taken.
     ks.enable(conn, "cisa-kev", False, by="ada")
     assert (
@@ -427,12 +427,12 @@ def test_the_platform_reads_the_list_from_the_database(
 
     monkeypatch.setattr(engines, "corpus_ro_engine", lambda: _Engine(conn))
     # Not filled yet: what it would be filled from.
-    assert len(ks.listed()) == 20
+    assert len(ks.listed()) == 21
     ks.ensure(conn, file)
     ks.enable(conn, "attack-ics", False, by="ada")
     monkeypatch.delenv(ks.ENV_SOURCES, raising=False)
     names = [s.name for s in ks.listed()]
-    assert names[-1] == "ours" and len(names) == 19
+    assert names[-1] == "ours" and len(names) == 20
     assert "capec" not in names and "attack-ics" not in names
     # The file named in the environment is what a fill reads, not what the platform reads.
     monkeypatch.setenv(ks.ENV_SOURCES, str(file.with_name("gone.yaml")))
@@ -491,10 +491,10 @@ def test_the_commands_show_fill_load_enable_disable_remove_and_reset(
     # A person's first command on an empty list fills it first: the shipped ones are there.
     code, out, _ = run("load", str(file), "--by", "ada")
     assert code == 0 and out == {"capec": "disabled", "ours": "added"}
-    assert [s.name for s in ks.listed()][-1] == "ours" and len(ks.listed()) == 20
+    assert [s.name for s in ks.listed()][-1] == "ours" and len(ks.listed()) == 21
     assert run("fill")[1] == NOTHING
     shown = run("show")[1]
-    assert len(shown) == 21 and shown[0]["name"] == "attack-enterprise"
+    assert len(shown) == 22 and shown[0]["name"] == "attack-enterprise"
     assert (shown[0]["came_from"], shown[0]["enabled_by"]) == ("shipped", "seed")
     capec = next(r for r in shown if r["name"] == "capec")
     assert (capec["enabled"], capec["enabled_by"], capec["changed_by"]) == (False, "person", "ada")
@@ -515,12 +515,12 @@ def test_the_commands_show_fill_load_enable_disable_remove_and_reset(
     # `defaults: false` does without every shipped one.
     file.write_text("defaults: false\n" + OURS.replace("without: [capec]\n", ""), "utf-8")
     code, out, _ = run("load", str(file), "--by", "ada")
-    assert code == 0 and len(out) == 21 and out["ours"] == "added"
+    assert code == 0 and len(out) == 22 and out["ours"] == "added"
     assert [s.name for s in ks.listed()] == ["ours"]
     with committed.connect() as c:
         whats = [w for _, w, _ in _log(c)]
-    assert whats.count("added") == 22 and whats.count("removed") == 1
-    assert whats.count("disabled") == 1 + 1 + 20 and whats.count("enabled") == 1
+    assert whats.count("added") == 23 and whats.count("removed") == 1
+    assert whats.count("disabled") == 1 + 1 + 21 and whats.count("enabled") == 1
 
 
 def test_a_command_that_writes_fills_the_list_first_and_reads_it_from_the_database(
@@ -529,7 +529,7 @@ def test_a_command_that_writes_fills_the_list_first_and_reads_it_from_the_databa
     log = logging.getLogger("test")
     assert run_knowledge_cli(parse_knowledge_argv(["undo", "test/nothing"]), log) == 1
     with committed.connect() as c:
-        assert len(ks.stored(c)) == 20 and len(ontology.stored(c)) == 4
+        assert len(ks.stored(c)) == 21 and len(ontology.stored(c)) == 4
     capsys.readouterr()
     with committed.begin() as c:
         ks.enable(c, "capec", False, by="ada")

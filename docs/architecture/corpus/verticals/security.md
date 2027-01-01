@@ -45,6 +45,7 @@ What the module `security` adds to the core of the [ontology design](../ontology
 | `security.mitigates` | protects against | counters | security.mitigation | security.malware, security.technique, security.tool, security.weakness | The first works against the second. |
 | `security.detects` | detects | none: read by no core rule | security.detection | security.technique | The first notices the second. |
 | `security.targets` | targets | none: read by no core rule | security.campaign, security.group, security.malware, security.technique, security.tool | security.asset, security.identity, security.location, security.weakness | The first is aimed at the second. |
+| `security.exploits` | exploits | none: read by no core rule | security.campaign, security.group, security.malware, security.tool | security.weakness | The first was seen to make use of the fault that the second is, in an attack. |
 | `security.indicates` | is a sign of | none: read by no core rule | security.indicator | security.asset, security.campaign, security.group, security.malware, security.technique, security.tool | The first is a trace of the second. |
 | `security.attributed_to` | is attributed to | attributed_to | security.campaign, security.group | security.group, security.identity | The publisher names who did it. |
 | `security.part_of` | is part of | part_of | security.detection | security.detection | The first is a component of the second, as a data component of its data source. |
@@ -72,6 +73,7 @@ What the module `security` adds to the core of the [ontology design](../ontology
 | AA23-353A ALPHV Blackcat | curator | `security.attributed_to`, `security.based_on`, `security.covers`, `security.detects`, `security.indicates`, `security.located_at`, `security.mitigates`, `security.part_of`, `security.related_to`, `security.serves`, `security.targets`, `security.uses` | One advisory, kept as the example of an older one. | Everything but that advisory. | TLP:CLEAR |
 | CISA advisories on industrial and medical equipment | curator | `security.weakness_in` | The newest 150 advisories on industrial and medical equipment: each vulnerability with its products. | Older advisories; affected versions; whether a vulnerability is exploited. | TLP:CLEAR |
 | Threat actors of the MISP galaxy | curator | `security.related_to` | Threat actors with their other names, the country they are said to be from and their suspected victims. | What an actor uses; campaigns. | CC0-1.0 |
+| Ransomware Vulnerability Matrix | curator | `security.exploits` | Ransomware groups, their affiliates and access brokers, each with the vulnerabilities it was reported to exploit, the product named and the reports that say so. | A permanent key for a group (its name is the key); when a vulnerability was exploited; the words of the reports; groups that are not about ransomware. | CC-BY-4.0 |
 | Attacks taken apart step by step | curator | `security.uses` | Attacks taken apart step by step, each step tied to a technique. | Which product each went through, as a relationship; who did it. | Apache-2.0 |
 | Malpedia, malware and the reports on it | curator | `security.covers`, `security.uses` | Malware families, the actors said to use them, and the reports on either. | Techniques; versions; what a report says beyond its title. | CC BY-NC-SA 3.0 |
 | ORKL, a library of threat reports | curator | `security.covers` | Threat reports with the actors that their titles name. | What a report covers beyond what its title names; the library ties reports to actors by text only. | Not stated where it was read |
@@ -79,7 +81,7 @@ What the module `security` adds to the core of the [ontology design](../ontology
 ## Inventory
 
 Counted on 2027-01-01, on a platform with the default sources loaded and shown.
-2761 entities of these types are one with another catalogue's, in 1366 sets.
+2782 entities of these types are one with another catalogue's, in 1375 sets.
 
 | Entity type | Entities |
 | --- | --- |
@@ -87,7 +89,7 @@ Counted on 2027-01-01, on a platform with the default sources loaded and shown.
 | `security.asset` | 18 |
 | `security.campaign` | 192 |
 | `security.detection` | 3,392 |
-| `security.group` | 1,368 |
+| `security.group` | 1,441 |
 | `security.identity` | 52 |
 | `security.indicator` | 931 |
 | `security.location` | 2 |
@@ -97,7 +99,7 @@ Counted on 2027-01-01, on a platform with the default sources loaded and shown.
 | `security.tactic` | 58 |
 | `security.technique` | 2,164 |
 | `security.tool` | 141 |
-| `security.weakness` | 3,105 |
+| `security.weakness` | 3,116 |
 
 | Relationship type | Stated relationships |
 | --- | --- |
@@ -105,6 +107,7 @@ Counted on 2027-01-01, on a platform with the default sources loaded and shown.
 | `security.based_on` | 2,287 |
 | `security.covers` | 27,111 |
 | `security.detects` | 935 |
+| `security.exploits` | 287 |
 | `security.indicates` | 858 |
 | `security.located_at` | 1 |
 | `security.mitigates` | 3,781 |
@@ -133,6 +136,7 @@ Counted on 2027-01-01, on a platform with the default sources loaded and shown.
 - AA23-353A ALPHV Blackcat: Everything but that advisory.
 - CISA advisories on industrial and medical equipment: Older advisories; affected versions; whether a vulnerability is exploited.
 - Threat actors of the MISP galaxy: What an actor uses; campaigns.
+- Ransomware Vulnerability Matrix: A permanent key for a group (its name is the key); when a vulnerability was exploited; the words of the reports; groups that are not about ransomware.
 - Attacks taken apart step by step: Which product each went through, as a relationship; who did it.
 - Malpedia, malware and the reports on it: Techniques; versions; what a report says beyond its title.
 - ORKL, a library of threat reports: What a report covers beyond what its title names; the library ties reports to actors by text only.

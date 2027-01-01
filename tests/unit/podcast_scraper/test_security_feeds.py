@@ -121,7 +121,114 @@ def test_a_flow_is_an_attack_with_its_steps_and_techniques(made: Any) -> None:
     assert got.version == "2026-01-02" and sum(got.skipped.values()) == 1
 
 
-@pytest.mark.parametrize("reader", [sk.read_misp_actors, sk.read_ics, sk.read_flows])
+_MATRIX = "\n".join(
+    [
+        "## Remote Tools",
+        "- Software for reaching a machine from afar",
+        "",
+        "### `Acme`",
+        "| Product | CVE(s) | Ransomware Group(s) | Source(s) |",
+        "|---|---|---|---|",
+        "| Reach | CVE-2024-0001 & CVE-2024\u20130002 | Bears, *Broker Spider, Kitten+, Helper* "
+        "| [a.test](https://a.test/one) / [b.test](https://b.test/two) |",
+        "| Acme Gate | cve-2024-0001 | Bears, Ghost/Cring, Storm-1 (Warlock) "
+        "| [c.test](https://c.test/three) |",
+        "| Old | no number yet | Bears | [d.test](https://d.test/four) |",
+        "| Gone | CVE-2024-0003 |  | [e.test](https://e.test/five) |",
+        "| Short | CVE-2024-0004 | Bears |",
+        "",
+        "### `Other`",
+        "| Product | CVE(s) | Ransomware Group(s) | Source(s) |",
+        "|---|---|---|---|",
+        "| Thing | CVE-2023-9999 | bears, Broker  spider | [a.test](https://a.test/one) |",
+        "",
+    ]
+)
+
+
+def _matrix(*texts: str) -> bytes:
+    tables = {f"Vulnerabilities/T{n}.md": text for n, text in enumerate(texts)}
+    return json.dumps(tables).encode()
+
+
+def test_the_matrix_says_which_group_was_reported_to_exploit_which_vulnerability() -> None:
+    got = sk.read_matrix(_matrix(_MATRIX))
+    groups = {e.key: e for e in got.entities if e.entity_type == "security.group"}
+    faults = {e.key: e for e in got.entities if e.entity_type == "security.weakness"}
+    # One group out of several rows and two spellings; the mark is what it says, not its name.
+    assert sorted(groups) == ["bears", "brokerspider", "ghost", "helper", "kitten", "storm-1"]
+    assert groups["bears"].label == "Bears" and groups["bears"].props == {}
+    assert groups["bears"].natural_id == "object:bushidouk:bears"
+    # Written with and without a space, it is one group, under the spelling that came first.
+    assert groups["brokerspider"].label == "Broker Spider"
+    assert groups["brokerspider"].props == {"role": "initial access broker"}
+    assert groups["helper"].props == {"role": "ransomware affiliate"}
+    assert groups["kitten"].props == {"role": "suspected state-sponsored"}
+    # One group under two names is one group, with the other name kept.
+    assert groups["ghost"].props == {"aliases": ["Cring"]}
+    assert groups["storm-1"].props == {"aliases": ["Warlock"]}
+    # A vulnerability is the one its number names, whichever list states it: a long dash and
+    # small letters are the writer's hand.
+    assert sorted(faults) == ["CVE-2023-9999", "CVE-2024-0001", "CVE-2024-0002"]
+    assert faults["CVE-2024-0002"].natural_id == "object:cve:CVE-2024-0002"
+    assert faults["CVE-2024-0002"].identifiers == (("cve", "CVE-2024-0002"),)
+    said = {r.key: r for r in got.relationships}
+    assert {r.type for r in got.relationships} == {"security.exploits"}
+    assert len(said) == 4 * 2 + 2 + 2
+    both = said["bears|exploits|CVE-2024-0001"]
+    assert (both.from_key, both.to_key) == ("bears", "CVE-2024-0001")
+    assert both.props == {
+        "products": ["Acme Reach", "Acme Gate"],
+        "technology": "Remote Tools",
+        "references": ["https://a.test/one", "https://b.test/two", "https://c.test/three"],
+    }
+    assert said["bears|exploits|CVE-2023-9999"].props["products"] == ["Other Thing"]
+    # What is left out is counted: no number, no group, a row that is not whole.
+    assert got.skipped == {
+        "row with no number or no group": 2,
+        "row with other cells than its table's head": 1,
+    }
+    assert got.version == "undated" and sk.read_matrix(_matrix(_MATRIX)) == got
+
+
+def test_a_matrix_that_is_not_whole_is_refused() -> None:
+    other = (
+        "### `Acme`\n| Product | Number | Who |\n|---|---|---|\n| Reach | CVE-2024-0001 | Bears |\n"
+    )
+    with pytest.raises(UnreadableDataset, match="a table with other columns"):
+        sk.read_matrix(_matrix(_MATRIX, other))
+    with pytest.raises(UnreadableDataset, match="holds no group with a vulnerability"):
+        sk.read_matrix(_matrix("## Remote Tools\nNothing yet.\n"))
+
+
+def test_the_matrix_is_gathered_from_its_files_of_vulnerabilities() -> None:
+    tree = {
+        "tree": [
+            {"path": "README.md"},
+            {"path": "GroupProfiles/Bears.md"},
+            {"path": "Vulnerabilities/Remote Tools.md"},
+            {"path": "Vulnerabilities/Edge.md"},
+            {"path": "Vulnerabilities/picture.png"},
+        ]
+    }
+    asked: list[str] = []
+
+    def fetch(url: str) -> bytes:
+        asked.append(url)
+        return json.dumps(tree).encode() if "api.github.com" in url else _MATRIX.encode()
+
+    spec = DatasetSpec("bushidouk", "matrix", "Matrix", "https://api.github.com/x", "", "", "", "")
+    got = json.loads(sk.gather_matrix(fetch, spec))
+    assert sorted(got) == ["Vulnerabilities/Edge.md", "Vulnerabilities/Remote Tools.md"]
+    assert sorted(asked)[-1].endswith("/main/Vulnerabilities/Remote%20Tools.md")
+    assert len(sk.read_matrix(json.dumps(got).encode()).relationships) == 12
+    with pytest.raises(UnreadableDataset, match="not the list of the matrix's files"):
+        sk.gather_matrix(lambda url: b"{}", spec)
+
+
+@pytest.mark.parametrize(
+    "reader", [sk.read_misp_actors, sk.read_ics, sk.read_flows, sk.read_matrix]
+)
 def test_what_is_something_else_is_refused(reader: Any) -> None:
     for raw in (b"<html>", b"[]", b"{}"):
         with pytest.raises(UnreadableDataset):

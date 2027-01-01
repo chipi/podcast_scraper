@@ -265,6 +265,27 @@ sources:
       show: "yes"
       commercial: "yes"
     about: Many more groups than ATT&CK has, and the many names each goes by.
+  - name: ransomware-vulnerabilities
+    authority: curator
+    asserts: [security.exploits]
+    covers: "Ransomware groups, their affiliates and access brokers, each with the vulnerabilities it was reported to exploit, the product named and the reports that say so."
+    lacks: "A permanent key for a group (its name is the key); when a vulnerability was exploited; the words of the reports; groups that are not about ransomware."
+    reader: ransomware-matrix
+    provider: bushidouk
+    dataset_id: ransomware-vulnerability-matrix
+    title: Ransomware Vulnerability Matrix
+    url: https://api.github.com/repos/BushidoUK/Ransomware-Vulnerability-Matrix/git/trees/main?recursive=1
+    landing_url: https://github.com/BushidoUK/Ransomware-Vulnerability-Matrix
+    licence: CC-BY-4.0
+    licence_url: https://creativecommons.org/licenses/by/4.0/
+    credit: "Ransomware Vulnerability Matrix, copyright (c) 2025 BushidoUK, CC BY 4.0. Read here into groups, vulnerabilities and the relationships between them."
+    terms:
+      url: https://github.com/BushidoUK/Ransomware-Vulnerability-Matrix/blob/main/LICENSE
+      says: "This work is licensed under the Creative Commons Attribution 4.0 International License."
+      checked_on: 2027-01-01
+      show: "yes"
+      commercial: "yes"
+    about: Who is reported to exploit which vulnerability. The one public list that states it as group and number, each with its reports.
   - name: attack-flow
     authority: curator
     asserts: [security.uses]

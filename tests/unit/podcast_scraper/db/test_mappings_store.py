@@ -80,7 +80,7 @@ def test_every_shipped_reader_has_a_mapping_and_no_table_of_words_is_left_in_cod
     from podcast_scraper.modules.security import libraries as rk
 
     shipped = {m.name: m for m in km.seed()}
-    assert len(shipped) == 14
+    assert len(shipped) == 15
     for module in (sk, ek, rk):
         for kind, reader in module.dataset_readers.items():
             assert (reader.mapping or kind) in shipped, kind
@@ -147,9 +147,9 @@ def test_an_empty_installation_is_filled_and_what_is_read_back_is_what_was_writt
 ) -> None:
     assert km.stored(conn) == []
     loaded = km.ensure(conn)
-    assert len(loaded) == 14 and km.ensure(conn) == []
+    assert len(loaded) == 15 and km.ensure(conn) == []
     assert km.stored(conn) == sorted(km.seed(), key=lambda m: m.name)
-    assert _count(conn, t.knowledge_mappings) == 14 == _count(conn, t.knowledge_mapping_versions)
+    assert _count(conn, t.knowledge_mappings) == 15 == _count(conn, t.knowledge_mapping_versions)
     assert _count(conn, t.knowledge_mapping_terms) == sum(len(m.terms()) for m in km.seed())
     # The order of a table is kept: it is what a person wrote and reads.
     stix = next(m for m in km.stored(conn) if m.name == "stix")
@@ -395,10 +395,10 @@ def test_the_commands_show_fill_and_load(
     code, out, err = run("show")
     assert (code, out) == (0, "") and "holds no mappings yet" in err
     code, out, _ = run("fill")
-    assert code == 0 and len(json.loads(out)["loaded"]) == 14
+    assert code == 0 and len(json.loads(out)["loaded"]) == 15
     assert json.loads(run("fill")[1]) == {"loaded": [], "kept": []}
     shown = run("show")[1].splitlines()
-    assert len(shown) == 14 and shown[-3].startswith("stix ")
+    assert len(shown) == 15 and shown[-3].startswith("stix ")
     assert all(line.endswith("loaded by the platform") for line in shown)
     # What `show <name>` prints is a file that `load` reads: one's own version starts from it.
     printed = run("show", "stix")[1]

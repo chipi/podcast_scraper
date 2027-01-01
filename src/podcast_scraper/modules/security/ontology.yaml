@@ -306,6 +306,22 @@ relationship_types:
   - security.weakness
   origins:
   - reference
+- name: security.exploits
+  core: ''
+  label: exploits
+  inverse_label: is exploited by
+  edge_class: descriptive
+  definition: The first was seen to make use of the fault that the second is, in an attack.
+  is_not: Aimed at it without a report that it was used (targets), or able to use it.
+  from_types:
+  - security.campaign
+  - security.group
+  - security.malware
+  - security.tool
+  to_types:
+  - security.weakness
+  origins:
+  - reference
 - name: security.indicates
   core: ''
   label: is a sign of
