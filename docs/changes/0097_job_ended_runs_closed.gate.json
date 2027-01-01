@@ -1,0 +1,79 @@
+{
+  "applied_before": [
+    "0055_seed_embeddings_from_lance",
+    "0063_podcasting_tags",
+    "0066_topic_ids_one_per_label",
+    "0068_summaries_from_stored_replies",
+    "0070_entity_type_counts",
+    "0071_source_publishers",
+    "0072_published_names_completed",
+    "0073_voice_records_agree",
+    "0074_quotes_inside_one_turn",
+    "0075_insight_voice_flags",
+    "0076_turns_from_rows",
+    "0077_summaries_from_unparsed_replies",
+    "0078_news_items_source_title",
+    "0079_operations_rows_from_files",
+    "0080_host_names_guarded",
+    "0081_bridge_ids_on_their_rows",
+    "0082_adfree_cut_on_rows",
+    "0083_segment_speakers_by_stored_label",
+    "0084_cleaned_documents_deleted",
+    "0085_asr_loops_cut",
+    "0087_unquoted_insights_not_surfaceable",
+    "0088_unnamed_voice_reasons_current",
+    "0089_insight_support_nli_score",
+    "0091_short_form_voices_listed",
+    "0092_quote_speakers_attributed_again",
+    "0093_misattributed_quotes_listed",
+    "0094_shared_name_voices_unnamed",
+    "0095_grounding_confidence_from_support",
+    "0096_about_edges_ranked"
+  ],
+  "apply_counts": {
+    "runs_closable": 1,
+    "runs_closed": 1,
+    "runs_of_several_jobs": 0
+  },
+  "apply_message": "1 run(s) left running after their job ended, closed",
+  "clone": "postgresql+psycopg://migrator@127.0.0.1:33400/pub0096",
+  "code": {
+    "dirty": false,
+    "sha": "b9b927bd060c6fe2a40212b0aaee5baa0d877793"
+  },
+  "code_digest": "bb575425815d09beb664aa89302234806cd1d6e0dfb12d4ee58179fb717e8d48",
+  "computed_class": "full",
+  "episode_deltas": {},
+  "gating_metrics": [],
+  "gating_moves": {},
+  "kind": "rows",
+  "measured_at": "2027-01-01T08:36:02Z",
+  "migration": "0097_job_ended_runs_closed",
+  "plan": [
+    {
+      "counts": {
+        "ingestion_runs": 1
+      },
+      "inputs_sha256": "8c87251e42a2d2c1b442f39053f2309516bf2b0f900d424a0fb38d1a4c6e77c5",
+      "meta": "sha256:a860d782f3db816a3d1f51ab6f8fc9d158bdc49157531b31fc8b1154c8c8b88e",
+      "written_sha256": "a860d782f3db816a3d1f51ab6f8fc9d158bdc49157531b31fc8b1154c8c8b88e"
+    }
+  ],
+  "plan_sha256": "c78e17f049567cf244028b60b6006cd627287cccec5ebefb8ed52cf278986471",
+  "rows_changed": 1,
+  "rows_changed_by_table": {
+    "ingestion_runs": 1
+  },
+  "scoreboard_after": {},
+  "scoreboard_before": {},
+  "snapshot": "prod-pg-20261218T203156Z-2661f7e219c6",
+  "verdicts_sha256": null,
+  "verify": {
+    "message": "no run is left running after its job ended",
+    "ok": true
+  },
+  "why": [
+    "1 row(s) of ingestion_runs written",
+    "no row scoreboard registered: gated on the plan only"
+  ]
+}

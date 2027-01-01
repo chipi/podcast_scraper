@@ -232,12 +232,28 @@ libpq's pgpass by path), `run_migration(..., dry_run=True)`, with the changed qu
 after its job ended"). Run 9587 read the same before and after the dry run (`running`, no end, no
 summary). That matches §4 row for row.
 
-**Not yet run, Database's in the row-29 re-gate:**
+**The change gate (2027-01-01T08:36Z, Public, on Database's ask with the operator's yes):**
+`corpus_change_gate.py --migration 0097_job_ended_runs_closed --database-url
+postgresql+psycopg://migrator@127.0.0.1:33400/pub0096 --snapshot
+prod-pg-20261218T203156Z-2661f7e219c6`, from a clean tree at b9b927bd0, rolled back. Exit 0:
+`{"computed_class": "full", "gating_moves": {}, "rows_changed": 1}`, `rows_changed_by_table`
+`{"ingestion_runs": 1}` as predicted, verify "no run is left running after its job ended". The
+report is [0097_job_ended_runs_closed.gate.json](0097_job_ended_runs_closed.gate.json), code digest
+bb575425815d.
 
-- the change gate (`corpus_change_gate.py --migration 0097_job_ended_runs_closed --database-url …`),
-  and with it `rows_changed_by_table`, `gating_moves` and `verify_regressions`;
+- **Why pub0096, not g95:** prod runs 0096 before 0097, and the outcome hook refuses an apply
+  unless the outcome's `applied_before` is prod's applied set. pub0096 is 0096's gate clone with
+  0096 applied and committed (`corpus.corpus_migrations`, finished 2026-12-28 12:37:10Z): its 29
+  applied are 0096's `applied_before` plus 0096, read before the run, and the report's
+  `applied_before` is those 29. g95 lacks 0096.
+- **Rolled back:** after the run, run 9587 on pub0096 is still `running` with no end, it is the
+  one running run, and no 0097 row is in `corpus.corpus_migrations`.
+
+**Not yet run:**
+
 - the clone's undo from the receipts, and a second apply writing nothing;
-- `build_outcome.py`.
+- `build_outcome.py`: it refuses until §8 has a GO verdict ("the record's last verdict is not GO",
+  2027-01-01), so `upgrade/outcomes/0097_job_ended_runs_closed.json` is not written yet.
 
 **Derived-surface census:**
 
