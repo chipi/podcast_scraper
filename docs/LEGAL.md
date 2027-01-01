@@ -101,6 +101,9 @@ If you are unsure whether a specific use is allowed, seek legal advice or reques
   and by [stix2icons](https://github.com/muchdogesec/stix2icons), under the Apache License 2.0.
 - **Tabler icons** in `src/podcast_scraper/ontology/icons/tabler/` and `src/podcast_scraper/modules/event/icons/tabler/` are by Paweł Kuna
   ([tabler-icons](https://github.com/tabler/tabler-icons)), under the MIT licence.
+- **Each icon carries its credit.** A module's ontology file says, with each icon, whose it is and under
+  which licence (`icon_credit`). The credit is stored with the icon and Studio says it in the details of an
+  entity that shows the icon.
 - **Country names** in `src/podcast_scraper/data/countries.json` are from the Unicode CLDR, under the
   [Unicode licence](https://www.unicode.org/license.txt), with our own additions beside them.
 - **The platform is shipped empty.** This repository holds code and the names and addresses of the sources it

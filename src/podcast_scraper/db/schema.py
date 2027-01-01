@@ -2899,6 +2899,7 @@ ontology_looks = Table(
     Column("icon_media", Text, nullable=False, server_default=""),
     Column("icon_data", Text, nullable=False, server_default=""),
     Column("icon_sha", Text, nullable=False, server_default=""),
+    Column("icon_credit", Text, nullable=False, server_default=""),
     ForeignKeyConstraint(
         ["module"], ["ontology_modules.name"], name="ontology_looks_fkey", ondelete="CASCADE"
     ),

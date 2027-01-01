@@ -85,6 +85,8 @@ export interface KnowledgeIcon {
   disc?: string
   /** The drawing, when it is one: the viewer colours it. */
   svg?: string
+  /** Whose picture it is and under which licence: said where the icon is shown. */
+  credit?: string
 }
 
 /** How the entities of a type are drawn, as the module that brings the type declares it. */

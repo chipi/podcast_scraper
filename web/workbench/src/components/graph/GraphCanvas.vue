@@ -28,6 +28,7 @@ import { useGraphLensesStore } from '../../stores/graphLenses'
 import {
   graphCanvasPlugins,
   graphLenses as registeredGraphLenses,
+  graphStylesheet,
   graphTypeTraits,
 } from '../../extensions'
 import { useGraphAnalyticsStore } from '../../stores/graphAnalytics'
@@ -4269,6 +4270,22 @@ function reopenGestureOverlay(): void {
 function hideMinimap(): void {
   ge.minimapOpen = false
 }
+
+// Rules that a build registered may depend on what arrives after the graph is drawn (the looks of
+// catalogued types come from the platform). Each says so with a version: when one changes, the
+// stylesheet is built again for what is on the canvas.
+watch(
+  () =>
+    graphStylesheet
+      .list()
+      .map((entry) => entry.version?.() ?? 0)
+      .join(','),
+  () => {
+    if (cy) {
+      restyleCy(cy)
+    }
+  },
+)
 
 watch(
   () => artifacts.selectedRelPaths.length,

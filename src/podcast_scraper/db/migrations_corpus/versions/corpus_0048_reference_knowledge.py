@@ -859,7 +859,15 @@ def _ontology(schema: str) -> None:
         sa.Column("size", sa.Integer(), nullable=False, server_default="0"),
         *(
             sa.Column(name, sa.Text(), nullable=False, server_default="")
-            for name in ("icon", "icon_form", "icon_disc", "icon_media", "icon_data", "icon_sha")
+            for name in (
+                "icon",
+                "icon_form",
+                "icon_disc",
+                "icon_media",
+                "icon_data",
+                "icon_sha",
+                "icon_credit",
+            )
         ),
         of_module("ontology_looks"),
         schema=schema,

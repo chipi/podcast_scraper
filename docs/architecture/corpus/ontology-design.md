@@ -571,6 +571,22 @@ whatever their type: a source has types of its own, finer than ours, and its pub
 looks, and `GET /api/knowledge/icons/<id>` the file of an icon by the hash of its content. Studio keeps no
 table of looks and no folder of icons; a type that declares no look gets a spare colour and shows its letter.
 
+What holds for a look:
+
+- **An icon is a file, never text in the module.** The platform reads the file, works out its media type
+  and its hash, and refuses a module that writes `icon_data`, `icon_media` or `icon_sha` itself. Whatever
+  way a module reaches the registry, an icon that is not a PNG or an SVG of the allowed weight, named by the
+  hash of its own content, is refused: the platform gives icons out under the stored media type and name.
+- **A look by the beginning of an id is for a catalogue's own entities.** The beginning starts with
+  `object:<catalogue>:`, so a module cannot redraw a person, a topic or any other node of the graph. Such a
+  look is an icon, and may say a shape; the colour and the size are the type's.
+- **A size is from 1 to 200.** `icon_disc` is the middle of a drawing laid on a disc, and is said only for
+  that form.
+- **Only a drawing (SVG) is shown as lines or on a disc.** Lines are drawn for a box of 24 by 24, as Tabler's
+  are. A drawing laid on a disc is square, begins at 0, and is made of `path` elements.
+- **An icon says whose it is** (`icon_credit`): the maker and the licence. Studio says it in the details of
+  an entity that shows the icon, which is what a licence such as CC BY-SA asks for where a picture is shown.
+
 **How a process reads it.** A process reads the ontology again every 30 seconds, so a running server sees a
 loaded module after at most that long. A command that writes names the ontology it checked against, and
 everything it calls reads that one. A database that is there and cannot be read does not swap an installation's

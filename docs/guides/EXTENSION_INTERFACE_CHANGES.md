@@ -82,7 +82,12 @@ Dates are the commit dates on `main`.
   (`ontology_looks`), and a module's hash covers its icons. `GET /api/knowledge/types` gives each type's
   `look` and the `looks_by_id`; `GET /api/knowledge/icons/<id>` gives an icon's file. Studio's table of 18
   module types and its icon folders are gone: the icons moved into the modules that own them, with their
-  licences.
+  licences. An icon is named by its file only (a module that writes `icon_data` itself is refused), a look
+  by the beginning of an id begins with `object:<catalogue>:`, and an icon says whose it is (`icon_credit`),
+  which Studio shows with the entity.
+- **A stylesheet entry of Studio's graph may say when its rules change.** `GraphStylesheetEntry.version()`
+  is optional: a number read reactively. When it changes, the canvas builds its stylesheet again for what is
+  drawn. For rules that depend on what arrives after the graph is drawn, as the looks of catalogued types do.
 - **A module's relationships are in the graph with no graph code**
   ([ADR-191](../adr/ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md), decision 10). The
   graph engine has one reference layer, the preset `slice.reference`: a catalogued entity with what

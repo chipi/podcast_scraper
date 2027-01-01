@@ -404,7 +404,14 @@ def test_the_types_route_says_how_each_type_is_drawn_and_gives_its_icon() -> Non
     assert answer.media_type == "image/png" and answer.body[:4] == b"\x89PNG"
     assert hashlib.sha256(answer.body).hexdigest() == group["icon"]["sha"]
     assert answer.headers["cache-control"] == "private, max-age=31536000, immutable"
-    assert answer.headers["content-security-policy"].startswith("default-src 'none'")
+    policy = answer.headers["content-security-policy"]
+    assert policy.startswith("default-src 'none'") and "sandbox" in policy
+    assert "form-action 'none'" in policy
+    # Whose picture it is goes with the look: the licence of the STIX icons asks for it.
+    assert group["icon"]["credit"].startswith("STIX icons by Bret Jordan")
+    assert "CC BY-SA 4.0" in group["icon"]["credit"]
+    assert all(look["icon"]["credit"] for look in looks.values())
+    assert all(b["icon"]["credit"] for b in got["looks_by_id"])
     # Lines are given as the drawing itself.
     disaster = looks["event.disaster"]["icon"]
     assert disaster["form"] == "lines" and disaster["svg"].lstrip().startswith("<")

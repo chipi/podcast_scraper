@@ -424,6 +424,12 @@ export const graphLenses = extensionPoint<GraphLens>('graphLenses')
 export interface GraphStylesheetEntry extends Entry {
   layer: 'base' | 'end'
   rules(options: { compact: boolean }): Record<string, unknown>[]
+  /**
+   * A number that changes when the rules would come out otherwise, read reactively: the canvas
+   * builds its stylesheet again when it does. For rules that depend on what arrives later, such
+   * as looks the platform gives after the graph is drawn.
+   */
+  version?(): number
 }
 
 export const graphStylesheet = extensionPoint<GraphStylesheetEntry>('graphStylesheet')

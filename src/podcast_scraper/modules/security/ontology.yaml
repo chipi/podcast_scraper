@@ -522,49 +522,49 @@ properties:
 # (icons/stix/LICENSE.md); a type MITRE adds has MITRE's own, or one made for it
 # (icons/mitre/LICENSE.md).
 looks:
-- {type: security.campaign, colour: '#a0457f', border: '#672a51', shape: ellipse, size: 44, icon: icons/stix/campaign.png, icon_form: whole}
-- {type: security.group, colour: '#8c2f5b', border: '#591a38', shape: ellipse, size: 38, icon: icons/stix/intrusion-set.png, icon_form: whole}
-- {type: security.weakness, colour: '#b5552f', border: '#76331a', shape: ellipse, size: 36, icon: icons/stix/vulnerability.png, icon_form: whole}
-- {type: security.malware, colour: '#a83a3a', border: '#6e2020', shape: ellipse, size: 34, icon: icons/stix/malware.png, icon_form: whole}
-- {type: security.analysis, colour: '#55608f', border: '#343c5c', shape: ellipse, size: 34, icon: icons/stix/report.png, icon_form: whole}
-- {type: security.tool, colour: '#6a6f2f', border: '#43471a', shape: ellipse, size: 30, icon: icons/stix/tool.png, icon_form: whole}
-- {type: security.identity, colour: '#4f7078', border: '#3a5156', shape: ellipse, size: 30, icon: icons/stix/identity.png, icon_form: whole}
-- {type: security.asset, colour: '#4c6272', border: '#2d3c47', shape: ellipse, size: 30, icon: icons/stix/infrastructure.png, icon_form: whole}
-- {type: security.location, colour: '#3f7563', border: '#2e564a', shape: ellipse, size: 28, icon: icons/stix/location.png, icon_form: whole}
-- {type: security.tactic, colour: '#7a4b1e', border: '#4d2d0f', shape: ellipse, size: 32, icon: icons/mitre/x-mitre-tactic.png, icon_form: whole}
-- {type: security.technique, colour: '#a8601f', border: '#6e3c0f', shape: ellipse, size: 26, icon: icons/stix/attack-pattern.png, icon_form: whole}
-- {type: security.mitigation, colour: '#3d7f4e', border: '#24502f', shape: ellipse, size: 24, icon: icons/stix/coa.png, icon_form: whole}
-- {type: security.detection, colour: '#4a6aa5', border: '#2c4169', shape: ellipse, size: 24, icon: icons/mitre/x-mitre-detection-strategy.svg, icon_form: on_disc, icon_disc: '42.5'}
-- {type: security.indicator, colour: '#7d6e24', border: '#574c16', shape: ellipse, size: 22, icon: icons/stix/indicator.png, icon_form: whole}
-- {type: security.observation, colour: '#77698c', border: '#4b4159', shape: ellipse, size: 22, icon: icons/stix/observed-data.png, icon_form: whole}
+- {type: security.campaign, colour: '#a0457f', border: '#672a51', shape: ellipse, size: 44, icon: icons/stix/campaign.png, icon_form: whole, icon_credit: &stix "STIX icons by Bret Jordan, copyright 2016-2019, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); most are scaled to 128 pixels"}
+- {type: security.group, colour: '#8c2f5b', border: '#591a38', shape: ellipse, size: 38, icon: icons/stix/intrusion-set.png, icon_form: whole, icon_credit: *stix}
+- {type: security.weakness, colour: '#b5552f', border: '#76331a', shape: ellipse, size: 36, icon: icons/stix/vulnerability.png, icon_form: whole, icon_credit: *stix}
+- {type: security.malware, colour: '#a83a3a', border: '#6e2020', shape: ellipse, size: 34, icon: icons/stix/malware.png, icon_form: whole, icon_credit: *stix}
+- {type: security.analysis, colour: '#55608f', border: '#343c5c', shape: ellipse, size: 34, icon: icons/stix/report.png, icon_form: whole, icon_credit: *stix}
+- {type: security.tool, colour: '#6a6f2f', border: '#43471a', shape: ellipse, size: 30, icon: icons/stix/tool.png, icon_form: whole, icon_credit: *stix}
+- {type: security.identity, colour: '#4f7078', border: '#3a5156', shape: ellipse, size: 30, icon: icons/stix/identity.png, icon_form: whole, icon_credit: *stix}
+- {type: security.asset, colour: '#4c6272', border: '#2d3c47', shape: ellipse, size: 30, icon: icons/stix/infrastructure.png, icon_form: whole, icon_credit: *stix}
+- {type: security.location, colour: '#3f7563', border: '#2e564a', shape: ellipse, size: 28, icon: icons/stix/location.png, icon_form: whole, icon_credit: *stix}
+- {type: security.tactic, colour: '#7a4b1e', border: '#4d2d0f', shape: ellipse, size: 32, icon: icons/mitre/x-mitre-tactic.png, icon_form: whole, icon_credit: &mitre_own "Copyright 2015-2026 The MITRE Corporation, Apache License 2.0; cut out of the ATT&CK data model diagram and scaled"}
+- {type: security.technique, colour: '#a8601f', border: '#6e3c0f', shape: ellipse, size: 26, icon: icons/stix/attack-pattern.png, icon_form: whole, icon_credit: *stix}
+- {type: security.mitigation, colour: '#3d7f4e', border: '#24502f', shape: ellipse, size: 24, icon: icons/stix/coa.png, icon_form: whole, icon_credit: *stix}
+- {type: security.detection, colour: '#4a6aa5', border: '#2c4169', shape: ellipse, size: 24, icon: icons/mitre/x-mitre-detection-strategy.svg, icon_form: on_disc, icon_disc: '42.5', icon_credit: &mitre_made "From stix2icons (https://github.com/muchdogesec/stix2icons), Apache License 2.0, unchanged"}
+- {type: security.indicator, colour: '#7d6e24', border: '#574c16', shape: ellipse, size: 22, icon: icons/stix/indicator.png, icon_form: whole, icon_credit: *stix}
+- {type: security.observation, colour: '#77698c', border: '#4b4159', shape: ellipse, size: 22, icon: icons/stix/observed-data.png, icon_form: whole, icon_credit: *stix}
 # An entity read from STIX has the icon of its own STIX type, which its id begins with. Any
 # other STIX type has the one OASIS shows for what is outside the standard.
-- {type: security.*, id_prefix: 'object:stix:', icon: icons/stix/custom-object.svg, icon_form: on_disc, icon_disc: '90'}
-- {type: security.*, id_prefix: 'object:stix:attack-pattern--', icon: icons/stix/attack-pattern.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:campaign--', icon: icons/stix/campaign.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:course-of-action--', icon: icons/stix/coa.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:domain-name--', icon: icons/stix/domain-name.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:file--', icon: icons/stix/file.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:grouping--', icon: icons/stix/grouping.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:identity--', icon: icons/stix/identity.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:indicator--', icon: icons/stix/indicator.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:infrastructure--', icon: icons/stix/infrastructure.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:intrusion-set--', icon: icons/stix/intrusion-set.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:ipv4-addr--', icon: icons/stix/ipv4-addr.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:location--', icon: icons/stix/location.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:malware--', icon: icons/stix/malware.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:observed-data--', icon: icons/stix/observed-data.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:report--', icon: icons/stix/report.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:sighting--', icon: icons/stix/sighting.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:threat-actor--', icon: icons/stix/threat-actor.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:tool--', icon: icons/stix/tool.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:url--', icon: icons/stix/url.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:vulnerability--', icon: icons/stix/vulnerability.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:windows-registry-key--', icon: icons/stix/windows-registry-key.png, icon_form: whole}
-- {type: security.*, id_prefix: 'object:stix:x-mitre-analytic--', icon: icons/mitre/x-mitre-analytic.svg, icon_form: on_disc, icon_disc: '42.5'}
-- {type: security.*, id_prefix: 'object:stix:x-mitre-asset--', icon: icons/mitre/x-mitre-asset.svg, icon_form: on_disc, icon_disc: '42.5'}
-- {type: security.*, id_prefix: 'object:stix:x-mitre-data-component--', icon: icons/mitre/x-mitre-data-component.svg, icon_form: on_disc, icon_disc: '42.5'}
-- {type: security.*, id_prefix: 'object:stix:x-mitre-data-source--', icon: icons/mitre/x-mitre-data-source.svg, icon_form: on_disc, icon_disc: '42.5'}
-- {type: security.*, id_prefix: 'object:stix:x-mitre-detection-strategy--', icon: icons/mitre/x-mitre-detection-strategy.svg, icon_form: on_disc, icon_disc: '42.5'}
+- {type: security.*, id_prefix: 'object:stix:', icon: icons/stix/custom-object.svg, icon_form: on_disc, icon_disc: '90', icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:attack-pattern--', icon: icons/stix/attack-pattern.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:campaign--', icon: icons/stix/campaign.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:course-of-action--', icon: icons/stix/coa.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:domain-name--', icon: icons/stix/domain-name.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:file--', icon: icons/stix/file.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:grouping--', icon: icons/stix/grouping.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:identity--', icon: icons/stix/identity.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:indicator--', icon: icons/stix/indicator.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:infrastructure--', icon: icons/stix/infrastructure.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:intrusion-set--', icon: icons/stix/intrusion-set.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:ipv4-addr--', icon: icons/stix/ipv4-addr.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:location--', icon: icons/stix/location.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:malware--', icon: icons/stix/malware.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:observed-data--', icon: icons/stix/observed-data.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:report--', icon: icons/stix/report.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:sighting--', icon: icons/stix/sighting.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:threat-actor--', icon: icons/stix/threat-actor.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:tool--', icon: icons/stix/tool.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:url--', icon: icons/stix/url.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:vulnerability--', icon: icons/stix/vulnerability.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:windows-registry-key--', icon: icons/stix/windows-registry-key.png, icon_form: whole, icon_credit: *stix}
+- {type: security.*, id_prefix: 'object:stix:x-mitre-analytic--', icon: icons/mitre/x-mitre-analytic.svg, icon_form: on_disc, icon_disc: '42.5', icon_credit: *mitre_made}
+- {type: security.*, id_prefix: 'object:stix:x-mitre-asset--', icon: icons/mitre/x-mitre-asset.svg, icon_form: on_disc, icon_disc: '42.5', icon_credit: *mitre_made}
+- {type: security.*, id_prefix: 'object:stix:x-mitre-data-component--', icon: icons/mitre/x-mitre-data-component.svg, icon_form: on_disc, icon_disc: '42.5', icon_credit: *mitre_made}
+- {type: security.*, id_prefix: 'object:stix:x-mitre-data-source--', icon: icons/mitre/x-mitre-data-source.svg, icon_form: on_disc, icon_disc: '42.5', icon_credit: *mitre_made}
+- {type: security.*, id_prefix: 'object:stix:x-mitre-detection-strategy--', icon: icons/mitre/x-mitre-detection-strategy.svg, icon_form: on_disc, icon_disc: '42.5', icon_credit: *mitre_made}
 # MITRE draws a tactic as a square.
-- {type: security.*, id_prefix: 'object:stix:x-mitre-tactic--', icon: icons/mitre/x-mitre-tactic.png, icon_form: whole, shape: round-rectangle}
+- {type: security.*, id_prefix: 'object:stix:x-mitre-tactic--', icon: icons/mitre/x-mitre-tactic.png, icon_form: whole, shape: round-rectangle, icon_credit: *mitre_own}

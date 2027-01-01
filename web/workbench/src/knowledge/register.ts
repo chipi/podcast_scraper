@@ -36,6 +36,8 @@ graphTypeTraits.register({
 graphStylesheet.register({
   id: 'knowledge',
   layer: 'end',
+  // The looks come from the platform after the viewer has started.
+  version: () => useKnowledgeStore().looksVersion,
   rules({ compact }) {
     const store = useKnowledgeStore()
     const scale = compact ? 0.6 : 1

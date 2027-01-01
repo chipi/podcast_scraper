@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { NodeDetailContext } from '../extensions'
 import { useKnowledgeStore } from '../stores/knowledge'
 import { web } from '../utils/webLink'
+import { iconCreditOf } from './kinds'
 import { sameShown, shownProperties, type ShownProperty } from './properties'
 
 const props = defineProps<{ ctx: NodeDetailContext }>()
@@ -72,6 +73,9 @@ const same = computed(() =>
     ].join('; '),
   })),
 )
+
+/** Whose picture its icon is: the licence of some asks that it be said where the icon is shown. */
+const iconCredit = computed(() => (thing.value ? iconCreditOf(thing.value.id, thing.value.entity_type) : null))
 
 const heldBack = computed(() =>
   (store.left.get(props.ctx.nodeId) ?? []).map(
@@ -205,6 +209,7 @@ const heldBack = computed(() =>
         </li>
       </ul>
     </div>
+    <p v-if="iconCredit" class="text-muted" data-testid="knowledge-icon-credit">Icon: {{ iconCredit }}.</p>
     <div v-if="same.length" data-testid="knowledge-same">
       <h4 class="font-semibold text-surface-foreground">One entity in several catalogues</h4>
       <ul class="mt-1 space-y-1">

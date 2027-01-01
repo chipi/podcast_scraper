@@ -27,6 +27,8 @@ export interface KindLook {
   icon?: string
   /** For the graph, which draws the shape and colour itself: the white lines alone. */
   glyph?: string
+  /** Whose picture the icon is and under which licence. */
+  credit?: string
 }
 
 const uri = (svg: string): string => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
@@ -93,13 +95,19 @@ export const CHROME: Record<
  * The looks by the beginning of an id, the longest beginning first: a source has types of its
  * own, finer than a kind, and its publisher has an icon for each.
  */
-export const BY_ID: { prefix: string; icon: string; shape?: KindShape }[] = []
+export const BY_ID: { prefix: string; icon: string; shape?: KindShape; credit?: string }[] = []
 
 /** The icon of a thing: of what its id begins with when a module says so, else of its kind. */
 export function iconOf(id: string, kind?: string): string | null {
   const by = BY_ID.find((b) => id.startsWith(b.prefix))
   if (by) return by.icon
   return (kind && LOOKS[kind]?.icon) || null
+}
+
+/** Whose picture the icon of a thing is, and under which licence, as its module says. */
+export function iconCreditOf(id: string, kind?: string): string | null {
+  const by = BY_ID.find((b) => id.startsWith(b.prefix))
+  return (by ? by.credit : kind && LOOKS[kind]?.credit) || null
 }
 
 /**
@@ -127,6 +135,7 @@ export function learnKinds(
         shape,
         size: own.size ?? 30,
         ...(own.icon ? shown(own.icon, own.colour) : {}),
+        credit: own.icon?.credit,
       }
     } else {
       const [background, border] = SPARE[spare++ % SPARE.length]!
@@ -155,6 +164,7 @@ export function learnKinds(
       prefix: b.id_prefix,
       icon: shown(b.icon, '#ffffff').icon,
       shape: SHAPES.find((s) => s === b.shape),
+      credit: b.icon.credit,
     })
   }
   BY_ID.sort((a, b) => b.prefix.length - a.prefix.length || a.prefix.localeCompare(b.prefix))

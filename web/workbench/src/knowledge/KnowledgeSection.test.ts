@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { NodeDetailContext } from '../extensions'
+import { learnKinds } from './kinds'
 import { useKnowledgeStore } from '../stores/knowledge'
 import KnowledgeSection from './KnowledgeSection.vue'
 
@@ -134,6 +135,27 @@ describe('the details of a catalogued entity are shown by what its type declares
     // relationship that says nothing more than that it holds is not listed again.
     expect(said.text()).not.toContain('Versions listed')
     expect(said.text()).not.toContain('Other')
+  })
+
+  it('says whose picture the icon is, when its module says so', () => {
+    expect(open().find('[data-testid="knowledge-icon-credit"]').exists()).toBe(false)
+    learnKinds([
+      {
+        name: 'security.group',
+        label: 'Threat group',
+        look: {
+          colour: '#8c2f5b',
+          border: '#591a38',
+          shape: 'ellipse',
+          size: 38,
+          icon: { form: 'whole', media: 'image/png', sha: 'x', credit: 'STIX icons by Bret Jordan, CC BY-SA 4.0' },
+        },
+      },
+    ])
+    expect(open().get('[data-testid="knowledge-icon-credit"]').text()).toBe(
+      'Icon: STIX icons by Bret Jordan, CC BY-SA 4.0.',
+    )
+    learnKinds([])
   })
 
   it('shows what each joined catalogue says more than the first', () => {

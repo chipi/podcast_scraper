@@ -13,7 +13,7 @@ vi.mock('../api/knowledgeApi', () => api)
 
 import { artifactTransforms, graphStylesheet, graphTypeTraits } from '../extensions'
 import '../knowledge/register'
-import { BY_ID, iconOf, learnKinds, LOOKS } from '../knowledge/kinds'
+import { BY_ID, iconCreditOf, iconOf, learnKinds, LOOKS } from '../knowledge/kinds'
 import { graphNodeFill, GRAPH_NODE_UNKNOWN_FILL } from '../utils/colors'
 import { graphTypeAvatarLetter, graphTypeIcon } from '../utils/graphTypeAvatar'
 import { toCytoElements } from '../utils/parsing'
@@ -119,7 +119,7 @@ describe('useKnowledgeStore', () => {
   const LINES = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="currentColor"><path d="M1 1h2"/></svg>'
   const HOLES = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 85 85"><path d="M1 1h2"/></svg>'
   const lines = { form: 'lines', media: 'image/svg+xml', sha: 'lines', svg: LINES }
-  const whole = (sha: string) => ({ form: 'whole', media: 'image/png', sha })
+  const whole = (sha: string) => ({ form: 'whole', media: 'image/png', sha, credit: `By the makers of ${sha}` })
   const disc = (at: string) => ({ form: 'on_disc', media: 'image/svg+xml', sha: `disc-${at}`, disc: at, svg: HOLES })
   const kind = (name: string, look?: object, event = false) => ({
     name,
@@ -155,6 +155,16 @@ describe('useKnowledgeStore', () => {
     ],
   }
   const rules = () => graphStylesheet.list().flatMap((s) => s.rules({ compact: false }))
+
+  it('tells the graph when the looks arrive, so that what is drawn already is drawn again', async () => {
+    api.fetchKnowledgeTypes.mockResolvedValue(DECLARED)
+    const version = () => graphStylesheet.list().find((s) => s.id === 'knowledge')!.version!()
+    const before = version()
+    await useKnowledgeStore().hydrate()
+    expect(version()).toBe(before + 1)
+    await useKnowledgeStore().hydrate()
+    expect(version()).toBe(before + 2)
+  })
 
   it('draws every kind as its module declares it, and gives a spare colour to one that declares none', async () => {
     api.fetchKnowledgeTypes.mockResolvedValue(DECLARED)
@@ -218,6 +228,10 @@ describe('useKnowledgeStore', () => {
     expect(decodeURIComponent(general!)).toContain('<circle cx="90" cy="90"')
     expect(graphTypeIcon('security.group', id('threat-actor'))).toBe('/api/knowledge/icons/threat-actor')
     expect(BY_ID.map((b) => b.prefix)).not.toContain('object:"x')
+    // Whose picture it is goes with the icon that is shown: of the id's beginning, else of the kind.
+    expect(iconCreditOf(id('threat-actor'), 'security.group')).toBe('By the makers of threat-actor')
+    expect(iconCreditOf('object:misp:x', 'security.group')).toBe('By the makers of intrusion-set')
+    expect(iconCreditOf('object:misp:x', 'product')).toBeNull()
     // The canvas: the last rule that fits a node wins, and it is the same icon.
     const onCanvas = (type: string) =>
       rules()

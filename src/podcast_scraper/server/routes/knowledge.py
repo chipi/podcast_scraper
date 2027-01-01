@@ -71,6 +71,8 @@ def _look(look: Any) -> Optional[dict[str, Any]]:
         icon: dict[str, Any] = {"form": look.icon_form, "media": look.icon_media, "sha": sha}
         if look.icon_disc:
             icon["disc"] = look.icon_disc
+        if look.icon_credit:
+            icon["credit"] = look.icon_credit
         if look.icon_media == "image/svg+xml":
             icon["svg"] = raw.decode("utf-8", "replace")
         out["icon"] = icon
@@ -92,7 +94,10 @@ def knowledge_icon(id: str, _viewer: Viewer = Depends(operator_viewer)) -> Respo
                     # Named by its content: another picture has another address.
                     "Cache-Control": "private, max-age=31536000, immutable",
                     # A drawing is shown as a picture and nothing in it is run.
-                    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+                    "Content-Security-Policy": (
+                        "default-src 'none'; style-src 'unsafe-inline'; sandbox; "
+                        "form-action 'none'"
+                    ),
                     "X-Content-Type-Options": "nosniff",
                 },
             )

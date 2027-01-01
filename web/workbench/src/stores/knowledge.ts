@@ -61,6 +61,8 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   /** Neighbours the server held back, by the thing that was opened. */
   const left = shallowRef<ReadonlyMap<string, KnowledgeLeft[]>>(new Map())
   const focusId = ref<string | null>(null)
+  /** Counts the times the looks were learned: what is drawn by them is drawn again. */
+  const looksVersion = ref(0)
   const withCorpus = ref(false)
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -82,6 +84,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
         LINK_LAYOUT[canonicalArtifactEdgeType(l.name)] = { length: 170, elasticity: 60 }
       }
       learnKinds(types.entity_types ?? [], types.looks_by_id ?? [])
+      looksVersion.value += 1
       // A server that answers without the lists has nothing loaded.
       datasets.value = held.datasets ?? []
     } catch {
@@ -265,6 +268,7 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     kindPlural,
     linkLabel,
     propertiesOf,
+    looksVersion,
     facts,
     has,
     open,

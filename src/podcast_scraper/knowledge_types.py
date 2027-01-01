@@ -12,6 +12,8 @@ none. Writers refuse a name the ontology does not hold.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import re
 from dataclasses import dataclass, field, replace
 from typing import Any, Iterable, Mapping, Sequence, Tuple
@@ -173,7 +175,7 @@ PROPERTY_KINDS = (
 #: What the platform reads a property as, beside showing it.
 PROPERTY_ROLES = ("", "event_day")
 
-_DAY = re.compile(r"\d{4}(-\d{2}(-\d{2}([T ].*)?)?)?")
+_DAY = re.compile(r"\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01])([T ]\d{2}:\d{2}\S*)?)?)?")
 
 
 def _scalar(value: Any) -> bool:
@@ -185,7 +187,12 @@ def _web(value: Any) -> bool:
 
 
 def _count(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and value == value
+        and abs(value) != float("inf")
+    )
 
 
 def fits(kind: str, value: Any) -> bool:
@@ -244,7 +251,14 @@ class Property:
 #: itself; bare lines, drawn in white on the type's colour; or a drawing with holes, laid on a disc.
 LOOK_SHAPES = ("ellipse", "round-rectangle", "round-hexagon", "round-octagon")
 ICON_FORMS = ("", "whole", "lines", "on_disc")
+#: The kinds of file an icon may be, by the end of its name, and the most one may weigh.
+ICON_MEDIA = {".png": "image/png", ".svg": "image/svg+xml"}
+ICON_BYTES = 256 * 1024
+#: The largest a type is drawn on a graph.
+LOOK_SIZES = range(1, 201)
 _COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
+#: A look by the beginning of an id is for the entities of one catalogue's own namespace.
+_ID_PREFIX = re.compile(r"object:[a-z0-9_-]+:[\x21-\x7e]*")
 
 
 @dataclass(frozen=True)
@@ -274,6 +288,8 @@ class Look:
     icon_data: str = ""
     #: The SHA-256 of the file, which a surface asks for it by: another picture, another name.
     icon_sha: str = ""
+    #: Whose picture it is and under which licence, for a surface to say where it shows it.
+    icon_credit: str = ""
 
 
 @dataclass(frozen=True)
@@ -507,6 +523,36 @@ def _check_ends(
         )
 
 
+def _icon_holds(look: Look, where: str) -> None:
+    """Refuse an icon that is not what it says: a picture of a kind that is allowed, no heavier
+    than allowed, named by the hash of its own content, and a drawing where its form draws it.
+    The platform gives an icon out under the media type and the name stored with it, so nothing
+    but a checked picture may be stored."""
+    if look.icon_disc:
+        try:
+            middle = float(look.icon_disc)
+        except ValueError:
+            middle = 0.0
+        if look.icon_form != "on_disc" or not 0 < middle < 10_000:
+            raise TypeRegistryError(f"{where}: icon_disc is the middle of a drawing laid on a disc")
+    if not look.icon_data:
+        if look.icon_media or look.icon_sha:
+            raise TypeRegistryError(f"{where}: an icon's media type and hash come with its file")
+        return
+    try:
+        raw = base64.b64decode(look.icon_data, validate=True)
+    except ValueError as exc:
+        raise TypeRegistryError(f"{where}: the icon is not a file in base64") from exc
+    if look.icon_media not in ICON_MEDIA.values() or not 0 < len(raw) <= ICON_BYTES:
+        raise TypeRegistryError(
+            f"{where}: an icon is a PNG or an SVG of at most {ICON_BYTES} bytes"
+        )
+    if look.icon_sha != hashlib.sha256(raw).hexdigest():
+        raise TypeRegistryError(f"{where}: the icon is not the file its hash names")
+    if look.icon_form in ("lines", "on_disc") and look.icon_media != "image/svg+xml":
+        raise TypeRegistryError(f"{where}: only a drawing (SVG) is shown as {look.icon_form}")
+
+
 def _looks(
     modules: Sequence[Module], things: Mapping[str, EntityType]
 ) -> tuple[dict[str, Look], Tuple[Look, ...]]:
@@ -530,11 +576,22 @@ def _looks(
                     f"{where}: an icon says its form, one of "
                     f"{', '.join(f for f in ICON_FORMS if f)}, and a form has an icon"
                 )
+            _icon_holds(look, where)
             if look.id_prefix:
                 if look.type != f"{module.name}.*" or module.name in (CORE, PLATFORM):
                     raise TypeRegistryError(
                         f"{where}: a look by the beginning of an id is of all the types of the "
                         "vertical that declares it"
+                    )
+                if not _ID_PREFIX.fullmatch(look.id_prefix):
+                    raise TypeRegistryError(
+                        f"{where}: the beginning of an id names a catalogue's own entities, as "
+                        "in object:stix:, and no other node of the graph"
+                    )
+                if look.colour or look.border or look.size or not look.icon_form:
+                    raise TypeRegistryError(
+                        f"{where}: a look by the beginning of an id is an icon, and may say a "
+                        "shape; the colour and the size are the type's"
                     )
                 if look.id_prefix in by_id:
                     raise TypeRegistryError(f"{where} is declared twice")
@@ -543,8 +600,11 @@ def _looks(
             prefix = look.type.partition(".")[0] if "." in look.type else PLATFORM
             if look.type not in things or prefix != module.name:
                 raise TypeRegistryError(f"{where}: a module declares the look of its own types")
-            if not (look.colour and look.border and look.shape and look.size > 0):
-                raise TypeRegistryError(f"{where} needs a colour, a border, a shape and a size")
+            if not (look.colour and look.border and look.shape) or look.size not in LOOK_SIZES:
+                raise TypeRegistryError(
+                    f"{where} needs a colour, a border, a shape and a size from "
+                    f"{LOOK_SIZES[0]} to {LOOK_SIZES[-1]}"
+                )
             if look.type in by_type:
                 raise TypeRegistryError(f"{where} is declared twice")
             by_type[look.type] = look

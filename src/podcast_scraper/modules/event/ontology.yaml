@@ -119,6 +119,6 @@ properties:
 - {type: event.shortage, name: updated_on, label: Updated, kind: day, definition: "The day its source last changed the entry."}
 # How events are drawn: what happens is an octagon. The icons are Tabler's (icons/tabler/LICENSE.md).
 looks:
-- {type: event.disaster, colour: '#a8452a', border: '#6c2a18', shape: round-octagon, size: 44, icon: icons/tabler/alert-triangle.svg, icon_form: lines}
-- {type: event.shortage, colour: '#94591c', border: '#5e3810', shape: round-octagon, size: 44, icon: icons/tabler/package-off.svg, icon_form: lines}
-- {type: event.rule, colour: '#73539c', border: '#483364', shape: round-octagon, size: 44, icon: icons/tabler/gavel.svg, icon_form: lines}
+- {type: event.disaster, colour: '#a8452a', border: '#6c2a18', shape: round-octagon, size: 44, icon: icons/tabler/alert-triangle.svg, icon_form: lines, icon_credit: &tabler "Tabler Icons, copyright 2020-2026 Paweł Kuna, MIT License"}
+- {type: event.shortage, colour: '#94591c', border: '#5e3810', shape: round-octagon, size: 44, icon: icons/tabler/package-off.svg, icon_form: lines, icon_credit: *tabler}
+- {type: event.rule, colour: '#73539c', border: '#483364', shape: round-octagon, size: 44, icon: icons/tabler/gavel.svg, icon_form: lines, icon_credit: *tabler}
