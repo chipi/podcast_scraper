@@ -32,6 +32,7 @@ from podcast_scraper.server import app_sessions
 from podcast_scraper.server.app import create_app
 from podcast_scraper.server.app_access import AccessPolicy
 from podcast_scraper.server.app_user_store import get_or_create_user
+from tests._corpus_rows import import_corpus
 from tests.integration.test_mixed_corpus_guards import corpora  # noqa: F401 - the fixture
 
 pytestmark = [pytest.mark.integration]
@@ -250,6 +251,22 @@ def test_every_public_route_answers_the_same_with_no_extension(
         _compare_every_get_route(baseline_and_mixed, tmp_path)
 
 
+def _clear_query_log() -> None:
+    from sqlalchemy import create_engine, delete
+
+    from podcast_scraper.db.schema import search_queries
+    from tests._database import worker_database_url
+
+    url = worker_database_url()
+    assert url, "the rows harness needs a test database"
+    engine = create_engine(url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(delete(search_queries))
+    finally:
+        engine.dispose()
+
+
 def _compare_every_get_route(baseline_and_mixed: Tuple[Path, Path], tmp_path: Path) -> None:
     baseline, mixed = baseline_and_mixed
     clients = {
@@ -262,17 +279,25 @@ def _compare_every_get_route(baseline_and_mixed: Tuple[Path, Path], tmp_path: Pa
     with_app = slug is not None
     params = dict(_PARAMS)
     params.update({k: v for k, v in (("slug", slug), ("ref", ref)) if v is not None})
+    urls = [u for p, r in _get_routes(baseline) if (u := _url(p, r, params)) is not None]
+    # Every route of one side, then every route of the other: the rows harness holds one corpus
+    # root at a time, so alternating the two re-imported a corpus on each route that reads rows
+    # (72 imports in one test, 124 s; 18 on main 62656d6c5, 2027-01-01).
+    # Each pass starts from its own corpus: a route that reads rows without naming a root
+    # (/api/version's manifest row) reads the rows as they are, and /api/search's query log is a
+    # table every import keeps. Alternating, each side read what the route before had left.
+    answers: Dict[str, List[Tuple[int, str]]] = {}
+    for side, root in (("baseline", baseline), ("mixed", mixed)):
+        import_corpus(root)
+        _clear_query_log()
+        # ``path`` is the corpus root itself (``/api/artifacts``): each side is asked for its own.
+        answers[side] = [
+            _masked(clients[side].get(url.replace("{CORPUS}", str(root))), (baseline, mixed))
+            for url in urls
+        ]
     compared: List[str] = []
     differ: List[str] = []
-    for path, route in _get_routes(baseline):
-        url = _url(path, route, params)
-        if url is None:
-            continue
-        # ``path`` is the corpus root itself (``/api/artifacts``): each side is asked for its own.
-        b_url = url.replace("{CORPUS}", str(baseline))
-        m_url = url.replace("{CORPUS}", str(mixed))
-        b = _masked(clients["baseline"].get(b_url), (baseline, mixed))
-        m = _masked(clients["mixed"].get(m_url), (baseline, mixed))
+    for url, b, m in zip(urls, answers["baseline"], answers["mixed"]):
         compared.append(f"{b[0]} {url}")
         if b != m:
             at = next(
