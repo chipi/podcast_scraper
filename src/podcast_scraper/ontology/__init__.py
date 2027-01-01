@@ -216,6 +216,8 @@ def seed() -> list[Module]:
 KEEP_SECONDS = 30.0
 #: When it was read, what was read, and whether the database gave it.
 _kept: Optional[tuple[float, Registry, bool]] = None
+#: The installed modules' files that a kept ontology was built from, when no database gave it.
+_for_modules: tuple[str, ...] = ()
 #: The ontology a write names for everything it calls (:func:`within`).
 _named: ContextVar[Optional[Registry]] = ContextVar("ontology_named", default=None)
 
@@ -336,11 +338,30 @@ def _mapped(conn: Connection, registry: Registry) -> None:
             )
 
 
+def _kinds_kept(registry: Registry) -> None:
+    """Refuse an ontology under which an installed content type has no kind of source: every
+    process that reads that type would stop. A module that is removed whole is read from its
+    file again, so only a module that stays and drops the kind is refused."""
+    from podcast_scraper import content_types as ct
+
+    known, _ = ct.declared_source_kinds(registry)
+    lost = sorted(
+        f"{t.name} ({t.source_kind})" for t in ct.installed_types() if t.source_kind not in known
+    )
+    if lost:
+        raise TypeRegistryError(
+            "the ontology would no longer declare the kind of source of these content types: "
+            + ", ".join(lost)
+        )
+
+
 def _checked(conn: Connection, registry: Registry) -> None:
-    """The two checks of an ontology against what the database holds: the types that datasets
-    state something of today, and the types that mappings map to."""
+    """The checks of an ontology against what depends on it: the types that datasets state
+    something of today, the types that mappings map to, and the kinds of source of the content
+    types this installation has."""
     _in_use(conn, registry)
     _mapped(conn, registry)
+    _kinds_kept(registry)
 
 
 def _rows(module: Module, things: Sequence[Any]) -> list[dict[str, Any]]:
@@ -569,6 +590,13 @@ def for_writing(conn: Connection) -> Registry:
     return build(stored(conn))
 
 
+def _installed() -> tuple[str, ...]:
+    """The ontology files of the installed extensions, by their paths."""
+    from podcast_scraper.extensions import load_extensions
+
+    return tuple(str(path) for e in load_extensions() for path in getattr(e, "ontology", ()))
+
+
 def forget() -> None:
     """Read the ontology again at the next question: after a load, and between tests."""
     global _kept
@@ -610,13 +638,16 @@ def current() -> Registry:
 
     A database that is there and cannot be read does not swap an installation's ontology for the
     shipped one: what it gave last is kept, and the fault is said aloud each time."""
-    global _kept
+    global _kept, _for_modules
     named = _named.get()
     if named is not None:
         return named
     now = time.monotonic()
     if _kept is not None and now - _kept[0] < KEEP_SECONDS:
-        return _kept[1]
+        # What no database gave was built from the installed modules' files: it stands for
+        # those modules only.
+        if _kept[2] or _for_modules == _installed():
+            return _kept[1]
     try:
         found = _from_database()
     except Exception as exc:  # noqa: BLE001 - a reader goes on with what it has
@@ -626,5 +657,6 @@ def current() -> Registry:
             _kept = (now, _kept[1], True)
             return _kept[1]
         found = None
+    _for_modules = _installed()
     _kept = (now, found if found is not None else build(seed()), found is not None)
     return _kept[1]

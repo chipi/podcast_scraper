@@ -5,8 +5,9 @@ relationships.
 - ``GET /api/knowledge/datasets``: the datasets loaded, with release, licence and what is shown.
 - ``GET /api/knowledge/entities?q=&entity_type=``: entities by name, alias or public number.
 - ``GET /api/knowledge/facts?q=``: the relationships that carry the words they rest on.
-- ``GET /api/knowledge/entity?id=``: one entity, its neighbours and the relationships between
-  them, each with the datasets that state it. 404 when no dataset that may be shown states it.
+
+One entity with its neighbours is not served here: it is the graph engine's reference layer
+(``GET /api/graph/presets/slice.reference``, ``db.graph.slice_reference``).
 
 Only datasets an operator cleared are read (``db.knowledge``).
 """
@@ -15,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.server.viewer_access import operator_viewer
@@ -143,20 +144,4 @@ def knowledge_facts(
     from podcast_scraper.db import knowledge
 
     out: dict[str, Any] = _read(lambda c: knowledge.facts(c, q=q, limit=limit, offset=offset))
-    return out
-
-
-@router.get("/knowledge/entity")
-def knowledge_entity(
-    id: str = Query(min_length=1, max_length=1200),
-    per_group: int = Query(default=12, ge=1, le=200),
-    _viewer: Viewer = Depends(operator_viewer),
-) -> dict[str, Any]:
-    """One thing with its neighbours."""
-    from podcast_scraper.db import knowledge
-
-    found = _read(lambda conn: knowledge.neighbourhood(conn, id, per_group=per_group))
-    if found is None:
-        raise HTTPException(status_code=404, detail="no dataset that may be shown states this")
-    out: dict[str, Any] = found
     return out

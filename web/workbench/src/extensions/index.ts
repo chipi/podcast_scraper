@@ -325,7 +325,20 @@ export interface MainTab extends Entry {
   component: Component
 }
 
-export const mainTabs = extensionPoint<MainTab>('mainTabs')
+/** The viewer's own tabs. A module's tab takes none of their ids: the two would be shown as one. */
+export const BUILT_IN_TABS: readonly string[] = ['digest', 'library', 'search', 'graph', 'dashboard', 'ops', 'admin']
+
+const registeredTabs = extensionPoint<MainTab>('mainTabs')
+
+export const mainTabs: ExtensionPoint<MainTab> = {
+  ...registeredTabs,
+  register(entry) {
+    if (BUILT_IN_TABS.includes(entry.id)) {
+      throw new Error(`extension point mainTabs: "${entry.id}" is a tab of the viewer itself`)
+    }
+    registeredTabs.register(entry)
+  },
+}
 
 /**
  * A view inside a main tab that hosts views (`tab` is that tab's id), so that a module adds its

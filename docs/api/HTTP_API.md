@@ -146,7 +146,8 @@ own gating, and nothing here describes rate limits, CORS, or the reverse proxy a
 | GET | `/api/corpus/news/item` | news | One news item's detail. | `item_id` (required), `path` |
 | GET | `/api/corpus/news/summary` | news | Counts over every shown news item: items, publishers, teasers (and videos), paywalled. | `path` |
 | GET | `/api/corpus/news/publishers` | news | Every publisher a shown news item names, with its item count, most items first. | `path` |
-| GET | `/api/graph/catalogue` | graph | The graph engine's constants ([ADR-183](../adr/ADR-183-the-graph-api.md)). | — |
+| GET | `/api/graph/catalogue` | graph | The graph engine's constants ([ADR-183](../adr/ADR-183-the-graph-api.md)), and under `reference` the entity types and edge types of the reference layer, which are the ontology's and are read from the database. | — |
+| GET | `/api/graph/presets/slice.reference` | graph, admin | The reference layer: one catalogued entity with its relationships and neighbours, each with the datasets and releases that state it, as a `graph-slice/1`. `seed` is the id it is shown as; an id that no shown dataset states is in `unknown_seeds`. Computed for each request. | `node`, `per_group` |
 | GET, POST | `/api/graph/presets/{name}` | graph | A graph preset with its parameters (as query strings on `GET`, as a JSON body on `POST` for long id lists). `GET` answers `If-None-Match` with 304; a bad parameter is 422 naming it. | preset parameters |
 | GET | `/api/graph/labels` | graph | The shown label of each id. | `ids` (repeats) |
 | POST | `/internal/jobs/enrichment`, `/internal/jobs/reindex` | internal | Enqueue an enrichment or reindex job for an agent-tools server that cannot write the job table (202, always queued). Gated by the `X-Internal-Token` header against `INTERNAL_JOBS_TOKEN`: 503 when unset, 401 on mismatch. Mounted with the jobs API. | — |
@@ -246,7 +247,6 @@ resolve against [`server/schemas.py`][schemas-py].
 | GET | `/api/knowledge/types` | JSON: `entity_types`, `relationship_types` | admin | — | The declared entity types and relationship types, each with its core type or core parent, its words and its definition. |
 | GET | `/api/knowledge/datasets` | JSON: `datasets` | admin | — | The loaded datasets with their current release, licence, credit and what may be shown. |
 | GET | `/api/knowledge/entities` | JSON: `entities` | admin | `q`, `entity_type`, `limit` | Entities of shown datasets by name, other name or number. What several datasets state of one entity is one result. |
-| GET | `/api/knowledge/entity` | JSON: `id`, `asked`, `nodes`, `edges`, `left` | admin | `id`, `per_group` | One entity with its relationships and neighbours, each with the datasets and releases that state it. 404 when no shown dataset states it. |
 | GET | `/api/knowledge/possibly` | JSON: `entities` | admin | `id` | For an entity found in a text: the catalogued entities of the same name and a fitting type. A suggestion; nothing is stored. |
 | GET | `/api/knowledge/facts` | JSON: `total`, `facts` | admin | `q`, `limit`, `offset` | Stated relationships that carry the words they rest on. |
 | GET | `/api/attacks` | JSON: `total`, `attacks` | admin | `q`, `touching`, `over`, `limit`, `offset`, `as_of` | Events and conditions, latest first, with how many are stated to depend on what each bears on. `as_of` (a day) reads the releases of that day; a day that has not come is 422. |

@@ -73,6 +73,17 @@ The work that replaced it made nine decisions. None had an ADR.
    every source type and says "One build keeps every join's evidence in one ledger"; it speaks of content
    and says nothing of catalogues. Proposed amendment to ADR-186: the one build joins the corpus's own entities; joins among dataset
    entities are stored beside the datasets, until the build takes the scope `object`.
+10. **The reference graph is a layer of the graph engine, and a module's edges are data** (operator,
+    2027-01-01). The engine of ADR-183 serves a catalogued entity with what datasets state of it as the
+    preset `slice.reference`, in the shape `graph-slice/1`. The layer is one, in core, and holds no edge in
+    code: an edge's type is a relationship type of the ontology, with the class that type declares. The
+    relationships specific to a module are declared by that module in its ontology file; the general ones
+    are the platform's. So a module's part of the graph is there when its ontology module is loaded, and a
+    module writes no graph code. The engine's catalogue lists these types under `reference`, read from the
+    database. The layer keeps the show rule of a dataset and reads joined entities as one. It is an
+    admin's, as `/api/knowledge` is, and is computed for each request, because what it reads changes
+    without the corpus revision moving. This extends ADR-183, decision 2, with a layer inside the corpus
+    schema.
 
 ## Rationale
 
@@ -106,8 +117,10 @@ The work that replaced it made nine decisions. None had an ADR.
 - **Positive.** An event's page answers from stated relationships, each with its source and release. The same
   entity in two catalogues is one. A new vocabulary is a module of declarations and readers.
 - **Negative.** Two places decide that two records are one (decision 9) until ADR-186 is amended or the build
-  takes over. The reference graph is served by routes of its own (`/api/knowledge/entity`) and not by the graph
-  engine of ADR-183; one of the two has to move. The routes return untyped answers.
+  takes over. The reference layer of the graph is not joined to the content graph yet: an entity that an
+  episode or an article names is not the catalogued entity of the same name until a person says so
+  (decision 9 and RFC-152). The rule's derived statement ("potentially affects") is named in the engine's
+  catalogue and is still worked out by the events page, not by the layer. The routes return untyped answers.
 - **Neutral.** Who depends on what is in no public catalogue. It comes from an installation's own records, which
   is the next piece of work and will need its own decision.
 
@@ -117,7 +130,7 @@ The work that replaced it made nine decisions. None had an ADR.
 | --- | --- |
 | 1 | Accept decision 9 with the amendment to ADR-186, or move the joins to the identity build before this lands |
 | 2 | ~~Accept a third built-in content type, or make it an extension's type~~ Decided 2027-01-01: the security module's type (decision 8) |
-| 3 | ~~The reference graph: stay on its own routes, or be read by the graph engine~~ Decided 2027-01-01: one reference layer in the graph engine; the edges specific to a module are declared by that module, as relationship types of its ontology. Not built yet |
+| 3 | ~~The reference graph: stay on its own routes, or be read by the graph engine~~ Decided 2027-01-01: one reference layer in the graph engine; the edges specific to a module are declared by that module, as relationship types of its ontology. Built as decision 10 |
 | 4 | ~~Whether RFC-148, RFC-149, RFC-151 and RFC-152 are closed by this ADR~~ Decided 2027-01-01: yes |
 
 ## References

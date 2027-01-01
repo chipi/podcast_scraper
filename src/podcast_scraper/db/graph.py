@@ -24,6 +24,10 @@ Built here, the walk core:
 - node ``groups`` and the slice's groups catalogue (CRFC-004 §2) from the published cluster build:
   a topic is in a group when a member of its canonical is, and the catalogue holds every group a
   served node is in and that group's parent;
+- ``slice.reference``: the reference layer (ADR-191 decision 10): one catalogued entity with
+  what shown datasets state of it. Its edge types are the ontology's relationship types, read
+  from the database, so a module's are served when its ontology module is loaded; the engine
+  holds no constant for them (:func:`reference_catalogue`);
 - ``groups.summary``: every group of one kind with its parent and child count, and
   ``cluster_links``' weights between them, from the published cluster build, in one statement.
 
@@ -2405,6 +2409,163 @@ def _catalogue(
     return [catalogue[g] for g in sorted(wanted) if g in catalogue]
 
 
+#: The class of an edge that a rule derived, and of one that only says two entities may be one.
+DERIVED, CANDIDATE = "derived", "candidate"
+
+
+def _module_of(name: str, modules: Collection[str]) -> str:
+    """The ontology module that declares the type ``name``: its prefix, or the platform's."""
+    prefix = name.partition(".")[0] if "." in name else ""
+    return prefix if prefix in modules else "platform"
+
+
+def slice_reference(conn: Connection, node_id: str, *, per_group: int = 12) -> dict[str, Any]:
+    """``slice.reference``: one catalogued entity, the entities its relationships reach and those
+    relationships, as the reference layer of the graph (ADR-191 decision 10).
+
+    The layer has no edge of its own in code. An edge's type is a relationship type of the
+    ontology, which a module declares as data, so a module's relationships are in the graph when
+    its ontology module is loaded. What is read is what ``db.knowledge.neighbourhood`` reads:
+
+    - only what a dataset that may be shown states today (the dataset's show rule);
+    - entities that are one (``entity_same``) as one node, under the id the set is shown as, which
+      ``seed`` names; ``same`` on the node lists the others with why each is joined;
+    - at most ``per_group`` neighbours of one relationship type, direction and entity type;
+      ``truncated.groups_left`` counts the others.
+
+    A node is an ``Object`` with its ``entity_type`` from the ontology and the datasets that state
+    it (``sources``). An edge carries its ``class``: the relationship type's own, or ``candidate``
+    for the two that only say "these may be one". An id that no shown dataset states is in
+    ``unknown_seeds``, with no node: a guessed id gives nothing away.
+
+    It reads no item: ``items`` and ``groups`` are empty, and no budget applies beyond
+    ``per_group``.
+    """
+    from podcast_scraper.db import knowledge
+    from podcast_scraper.knowledge_types import registry
+
+    if isinstance(per_group, bool) or not 1 <= per_group <= knowledge.MAX_PER_GROUP:
+        raise BadParameter(f"per_group must be between 1 and {knowledge.MAX_PER_GROUP}")
+    r = _revision()
+    row = conn.execute(select(r.c.revision, r.c.graph_build_id)).one_or_none()
+    found = knowledge.neighbourhood(conn, node_id, per_group=per_group)
+    types = registry().relationship_types
+    candidate = {knowledge.SAME_NUMBER, knowledge.SAME_NAME}
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, Any]] = []
+    left: list[dict[str, Any]] = []
+    if found is not None:
+        left = found["left"]
+        for n in found["nodes"]:
+            node = {
+                "id": n["id"],
+                "type": ENTITY_TYPES["object"],
+                "entity_type": n["entity_type"],
+                "label": n["label"],
+                "retired": n["retired"],
+                "properties": n["props"],
+                "sources": n["sources"],
+            }
+            if n.get("same"):
+                node["same"] = n["same"]
+            nodes.append(node)
+        for e in found["edges"]:
+            declared = types.get(e["type"])
+            edges.append(
+                {
+                    "type": e["type"],
+                    "class": (
+                        CANDIDATE
+                        if e["type"] in candidate
+                        else (declared.edge_class if declared else "")
+                    ),
+                    "from": e["from"],
+                    "to": e["to"],
+                    "weight": 1,
+                    "properties": e["props"],
+                    "sources": e["sources"],
+                }
+            )
+    return {
+        "format": FORMAT,
+        "corpus_revision": row.revision if row is not None else None,
+        "graph_build_id": row.graph_build_id if row is not None else None,
+        "preset": "slice.reference",
+        "params": {"node": node_id, "per_group": per_group},
+        "applied_window": None,
+        "unknown_seeds": [] if found is not None else [node_id],
+        "seed": found["id"] if found is not None else None,
+        "nodes": nodes,
+        "edges": edges,
+        "items": [],
+        "groups": [],
+        "truncated": {
+            "reasons": ["per_group"] if left else [],
+            "fanout_capped": [],
+            "groups_left": left,
+        },
+    }
+
+
+def reference_catalogue() -> dict[str, Any]:
+    """The reference layer's part of the catalogue: what the ontology holds now, so it is read
+    from the database (``knowledge_types.registry``), not from constants as the rest is.
+
+    The edge types are the ontology's relationship types, each with the module that declares it,
+    its class, its core relationship and its ends; the derived ones are the ontology's rules, in
+    the rule's own words; the candidate ones say two entities may be one. A module that is loaded
+    adds its types here with no change to the engine.
+    """
+    from podcast_scraper.db import knowledge
+    from podcast_scraper.knowledge_types import registry
+
+    found = registry()
+    modules = set(found.modules)
+    return {
+        "preset": "slice.reference",
+        "ontology": found.version,
+        "node_type": ENTITY_TYPES["object"],
+        "entity_types": [
+            {
+                "name": t.name,
+                "label": t.label,
+                "core": t.core,
+                "module": _module_of(t.name, modules),
+            }
+            for t in sorted(found.entity_types.values(), key=lambda t: t.name)
+        ],
+        "edge_types": [
+            {
+                "type": t.name,
+                "class": t.edge_class,
+                "label": t.label,
+                "inverse_label": t.inverse_label,
+                "core": t.core,
+                "from": sorted(t.from_types),
+                "to": sorted(t.to_types),
+                "module": _module_of(t.name, modules),
+            }
+            for t in sorted(found.relationship_types.values(), key=lambda t: t.name)
+        ],
+        "derived_edge_types": [
+            {
+                "type": rule.says.replace(" ", "_"),
+                "class": DERIVED,
+                "label": rule.says,
+                "rule": name,
+            }
+            for name, rule in sorted(found.rules.items())
+        ],
+        "candidate_edge_types": [
+            {"type": knowledge.SAME_NAME, "class": CANDIDATE},
+            {"type": knowledge.SAME_NUMBER, "class": CANDIDATE},
+        ],
+        "bounds": {
+            "per_group": {"default": knowledge.PER_GROUP, "max": knowledge.MAX_PER_GROUP},
+        },
+    }
+
+
 #: Decision 7's presets and the parameters each takes besides ``budget`` and ``edge_budget``.
 PRESETS: dict[str, tuple[str, ...]] = {
     "slice.recent": ("window", "sources", "content_types", "min_items", "expand_groups", "with"),
@@ -2412,7 +2573,11 @@ PRESETS: dict[str, tuple[str, ...]] = {
     "slice.neighbourhood": ("node", "path", "with"),
     "slice.group": ("group", "with"),
     "groups.summary": ("kind",),
+    "slice.reference": ("node", "per_group"),
 }
+#: The presets that take only their own parameters: no ``budget``, ``edge_budget`` or
+#: ``exclude_items``.
+OWN_PARAMETERS_ONLY = frozenset({"groups.summary", "slice.reference"})
 
 
 def catalogue() -> dict[str, Any]:

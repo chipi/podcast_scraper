@@ -1,6 +1,9 @@
 """The graph API's routes (ADR-183): the catalogue and the presets.
 
-- ``GET /api/graph/catalogue``: the engine's constants (``db.graph.catalogue``).
+- ``GET /api/graph/catalogue``: the engine's constants (``db.graph.catalogue``), and the
+  reference layer's types from the ontology (``db.graph.reference_catalogue``).
+- ``slice.reference`` among the presets: one catalogued entity with what datasets state of it.
+  An admin's alone, as ``/api/knowledge`` is (``app_operator_guard``), and computed per request.
 - ``GET /api/graph/presets/{name}``: a preset with its parameters as query strings (a list repeats
   its key), served once per revision and build (``server.graph_presets``) with its ETag; a
   matching ``If-None-Match`` is 304.
@@ -36,10 +39,10 @@ router = APIRouter(tags=["graph"])
 #: Every preset's parameters besides its own (decision 7); groups.summary takes only its kind.
 _COMMON = ("budget", "edge_budget", "exclude_items")
 _ALLOWED: dict[str, tuple[str, ...]] = {
-    name: params + (_COMMON if name != "groups.summary" else ())
+    name: params + (_COMMON if name not in graph.OWN_PARAMETERS_ONLY else ())
     for name, params in graph.PRESETS.items()
 }
-_INTS = frozenset({"budget", "edge_budget", "min_items", "expand_groups"})
+_INTS = frozenset({"budget", "edge_budget", "min_items", "expand_groups", "per_group"})
 _LISTS = frozenset({"sources", "content_types", "items", "exclude_items", "with"})
 #: The most ids one ``/graph/labels`` ask names: a rail, a palette page, a chip row.
 MAX_LABEL_IDS = 100
@@ -126,10 +129,11 @@ def _serve(name: str, raw: dict[str, Any], where: str, *, viewer: Viewer) -> Any
 
 @router.get("/graph/catalogue")
 def graph_catalogue(response: Response) -> dict[str, Any]:
-    """What this build's graph engine serves (decision 11). The same for every revision, so it is
-    cached as long as the process runs."""
+    """What this build's graph engine serves (decision 11): its constants, the same for every
+    revision, and under ``reference`` the reference layer's types, which are the ontology's and
+    so are read from the database (a loaded module is there within the cache's five minutes)."""
     response.headers["Cache-Control"] = "public, max-age=300"
-    return graph.catalogue()
+    return {**graph.catalogue(), "reference": graph.reference_catalogue()}
 
 
 @router.get("/graph/presets/{name}")

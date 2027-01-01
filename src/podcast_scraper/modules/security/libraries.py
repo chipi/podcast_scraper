@@ -1,7 +1,8 @@
 """Catalogues of published threat reports: who wrote what about which malware and which group.
 
 Only what a catalogue says about a report is read here: its title, publisher, day and address, and
-what it is on. Never its text or its file. The kinds are those of ``security_knowledge``.
+what it is on. Never its text or its file. The entity types are the security module's
+(``ontology.yaml`` beside this file).
 """
 
 from __future__ import annotations

@@ -43,6 +43,18 @@ def test_a_public_server_offers_podcasts_and_news(tmp_path: Path) -> None:
     assert body["transports"] == ["guardian", "hn", "rss", "rss_enclosure"]
 
 
+def test_the_security_module_brings_threat_analyses_from_orkl(tmp_path: Path) -> None:
+    """With the modules this build installs by itself, the vertical's type is offered too."""
+    body = _feeds(tmp_path)
+    names = {t["name"]: t for t in body["content_types"]}
+    assert names["threat_analysis"] == {
+        "name": "threat_analysis",
+        "default_transport": "orkl",
+        "source_kind": "analysis",
+    }
+    assert body["transports"] == ["guardian", "hn", "orkl", "rss", "rss_enclosure"]
+
+
 def test_a_type_an_extension_registers_is_offered_with_its_transport(tmp_path: Path) -> None:
     ext = Extension(name="reports", content_types=lambda: [REPORT], transports=lambda: [REPORT_API])
     with use_extensions([ext]):

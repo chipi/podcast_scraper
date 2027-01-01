@@ -129,8 +129,8 @@ async function mockReferenceData(page: Page): Promise<void> {
     const type = asked.get('entity_type')
     return json(route, { entities: all.filter((e) => !type || e.entity_type === type) })
   })
-  await page.route('**/api/knowledge/entity**', (route) =>
-    json(route, {
+  // One catalogued entity is read from the graph engine's reference layer, as a slice.
+  const around = {
       id: 'object:test:bears',
       asked: 'object:test:bears',
       nodes: [
@@ -154,6 +154,18 @@ async function mockReferenceData(page: Page): Promise<void> {
         { type: 'same_name', from: 'object:test:bears', to: 'object:test:grizzly', props: {}, sources: [] },
       ],
       left: [],
+    }
+  await page.route('**/api/graph/presets/slice.reference**', (route) =>
+    json(route, {
+      format: 'graph-slice/1',
+      preset: 'slice.reference',
+      seed: around.id,
+      unknown_seeds: [],
+      nodes: around.nodes.map(({ props, ...n }) => ({ ...n, type: 'Object', properties: props })),
+      edges: around.edges.map(({ props, ...e }) => ({ ...e, class: 'descriptive', weight: 1, properties: props })),
+      items: [],
+      groups: [],
+      truncated: { reasons: [], fanout_capped: [], groups_left: around.left },
     }),
   )
   await page.route('**/api/attacks?**', (route) => {

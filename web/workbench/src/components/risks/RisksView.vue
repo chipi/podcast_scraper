@@ -3,12 +3,17 @@
  * shortage; the facts it rests on are a later view, not the first. */
 import { computed, ref } from 'vue'
 
-import { tabViews } from '../../extensions'
+import { tabViews, type TabView } from '../../extensions'
 
 const emit = defineEmits<{ 'go-graph': [id: string] }>()
 const views = computed(() => tabViews.list().filter((v) => v.tab === 'risks'))
 const chosen = ref<string | null>(null)
 const view = computed(() => views.value.find((v) => v.id === chosen.value) ?? views.value[0] ?? null)
+
+/** A scrolling box for a view that asks for one; otherwise no box of its own in the layout. */
+function box(v: TabView): string {
+  return v.scrolls ? 'min-h-0 flex-1 overflow-y-auto' : 'contents'
+}
 
 /** A view asks for another one by its id. A view that no module registered is not opened. */
 function open(id: string): void {
@@ -33,18 +38,20 @@ function open(id: string): void {
       </button>
     </div>
     <template v-for="v in views" :key="v.id">
-      <keep-alive v-if="v.keepAlive">
-        <component :is="v.component" v-if="view?.id === v.id" @go-graph="emit('go-graph', $event)" @go-view="open" />
-      </keep-alive>
-      <div v-else-if="view?.id === v.id && v.scrolls" class="min-h-0 flex-1 overflow-y-auto">
+      <!-- A kept view's box stays, hidden, so that the view inside keeps its state. -->
+      <div v-if="v.keepAlive" v-show="view?.id === v.id" :class="box(v)">
+        <keep-alive>
+          <component
+            :is="v.component"
+            v-if="view?.id === v.id"
+            @go-graph="emit('go-graph', $event)"
+            @go-view="open"
+          />
+        </keep-alive>
+      </div>
+      <div v-else-if="view?.id === v.id" :class="box(v)">
         <component :is="v.component" @go-graph="emit('go-graph', $event)" @go-view="open" />
       </div>
-      <component
-        :is="v.component"
-        v-else-if="view?.id === v.id"
-        @go-graph="emit('go-graph', $event)"
-        @go-view="open"
-      />
     </template>
   </div>
 </template>

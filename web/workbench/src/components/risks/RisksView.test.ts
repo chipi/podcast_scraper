@@ -73,6 +73,19 @@ describe('the Risks tab hosts the views that modules register', () => {
     expect(page.get('[data-testid="second-count"]').text()).toBe('0')
   })
 
+  it('gives a kept view its scrolling box too', async () => {
+    tabViews.register({ id: 'first', tab: 'risks', label: 'First', keepAlive: true, scrolls: true, component: view('first') })
+    tabViews.register({ id: 'second', tab: 'risks', label: 'Second', order: 10, component: view('second') })
+    const page = mount(RisksView)
+    const box = page.get('[data-testid="view-first"]').element.parentElement as HTMLElement
+    expect(box.className).toContain('overflow-y-auto')
+    await page.get('[data-testid="first-count"]').trigger('click')
+    await page.get('[data-testid="risks-second"]').trigger('click')
+    expect(page.get('[data-testid="view-second"]').element.parentElement?.className).toBe('contents')
+    await page.get('[data-testid="risks-first"]').trigger('click')
+    expect(page.get('[data-testid="first-count"]').text()).toBe('1')
+  })
+
   it('says nothing when no module registered a view', () => {
     const page = mount(RisksView)
     expect(page.findAll('button')).toHaveLength(0)

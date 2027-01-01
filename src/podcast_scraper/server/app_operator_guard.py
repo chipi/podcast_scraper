@@ -66,6 +66,9 @@ _OPERATOR_BASES = (
     # The ontology, the loaded datasets and what they state: an admin's, as the two above are
     # (operator, 2027-01-01). Search's "known things" is then an admin's too.
     "/api/knowledge",
+    # The same entities as the graph's reference layer: one preset of an API that is otherwise
+    # every signed-in person's.
+    "/api/graph/presets/slice.reference",
 )
 
 

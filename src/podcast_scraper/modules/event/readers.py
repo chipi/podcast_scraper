@@ -1,6 +1,6 @@
 """Events other than attacks that can hurt those who depend on what they strike: a shortage, a
-disaster, a new rule on trade. In the shape of a vocabulary, as
-``security_knowledge`` is.
+disaster, a new rule on trade. The readers of the event module's sources, as
+``modules.security.readers`` is of the security module's.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from podcast_scraper.knowledge_data import (
 
 name = "event"
 #: Its entity types, relationship types and the questions it must answer are data: the module
-#: ``event`` of the ontology (``ontology/event.yaml``, kept in the database).
+#: ``event`` of the ontology (``ontology.yaml`` beside this file, kept in the database).
 
 
 def _text(value: Any, most: int = 2000) -> str:

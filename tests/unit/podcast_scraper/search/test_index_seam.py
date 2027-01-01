@@ -67,6 +67,11 @@ def test_podcast_and_news_are_the_indexed_types_of_the_platform_itself() -> None
         assert [t.name for t in ct.indexed_types()] == BUILT_IN
 
 
+def test_the_security_modules_analyses_are_indexed_after_the_platforms_own() -> None:
+    """With the modules this build installs by itself: a written type with a part of its own."""
+    assert [t.name for t in ct.indexed_types()] == [*BUILT_IN, "threat_analysis"]
+
+
 def test_a_type_with_no_part_is_not_indexed_and_one_with_a_part_comes_after_the_builtins() -> None:
     with _installed(_filing(ct.IndexSpec(document_kinds=("primary",), searchable=True))):
         assert [t.name for t in ct.indexed_types()] == BUILT_IN

@@ -7,8 +7,9 @@ name and parameters, with one build per key at a time (``perf_cache``'s single f
 (revision, ``graph_build_id``), read by one probe statement before the cache is asked.
 
 Not cached: a request with ``exclude_items`` (the held set is one client's, so its key would never
-be asked again). The namespace is cleared when it passes :data:`MAX_ENTRIES` keys: crude, but
-bounded; the next requests rebuild what they ask.
+be asked again), and ``slice.reference`` (:data:`PER_REQUEST`), whose ETag is of its answer. The
+namespace is cleared when it passes :data:`MAX_ENTRIES` keys: crude, but bounded; the next
+requests rebuild what they ask.
 
 Generic queries (``POST /api/graph/query``) are not served here: they are computed per request.
 """
@@ -38,7 +39,11 @@ FUNCS: dict[str, Callable[..., dict[str, Any]]] = {
     "slice.neighbourhood": graph.slice_neighbourhood,
     "slice.group": graph.slice_group,
     "groups.summary": graph.groups_summary,
+    "slice.reference": graph.slice_reference,
 }
+#: Presets computed for each request. What ``slice.reference`` reads changes without the corpus
+#: revision moving: a join of two catalogued entities, a person's word on one, the ontology.
+PER_REQUEST = frozenset({"slice.reference"})
 
 
 class UnknownPreset(graph.BadParameter):
@@ -89,6 +94,15 @@ def serve(engine: Engine, name: str, params: dict[str, Any], *, viewer: Viewer) 
         return graph.read_slice(engine, run)
 
     revision, build = _probe(engine)
+    if name in PER_REQUEST:
+        body = compute()
+        # No revision names this answer, so its ETag is of the answer itself.
+        said = json.dumps(body, sort_keys=True, default=str).encode()
+        return Served(
+            body,
+            etag(name, {**params, "viewer": viewer.value}, body.get("corpus_revision"), None)[:-1]
+            + f'-{hashlib.sha256(said).hexdigest()[:16]}"',
+        )
     if params.get("exclude_items"):
         body = compute()
     else:

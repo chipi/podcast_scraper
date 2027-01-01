@@ -660,6 +660,10 @@ def _run(args: argparse.Namespace, specs: Mapping[str, tuple[Reader, DatasetSpec
                     print(f"cannot ask: {exc}", file=sys.stderr)
                     return 2
                 print(json.dumps(checked, indent=2))
+                if not checked["asked"]:
+                    # Nothing asked is not a pass: no installed module brings expected answers.
+                    print("nothing was asked: no module brings expected answers", file=sys.stderr)
+                    return 2
                 return 0 if checked["hold"] == checked["asked"] else 1
             if args.action == "list":
                 print(json.dumps(knowledge.dataset_list(conn), indent=2))

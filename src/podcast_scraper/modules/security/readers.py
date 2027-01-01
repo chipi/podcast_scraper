@@ -31,7 +31,7 @@ from podcast_scraper.knowledge_mappings import SourceMapping
 
 name = "security"
 #: Its entity types, relationship types and the questions it must answer are data: the module
-#: ``security`` of the ontology (``ontology/security.yaml``, kept in the database).
+#: ``security`` of the ontology (``ontology.yaml`` beside this file, kept in the database).
 
 
 # --- STIX 2.1 -------------------------------------------------------------------------------

@@ -44,18 +44,18 @@ def _number(link: str) -> Tuple[str, str]:
 
 
 def _identity(item: SourceItem) -> str:
-    """One page is one report, whichever library lists it."""
+    """One page is one analysis, whichever library lists it."""
     return url_identity(item.url) if item.url else item.item_id
 
 
 def _shape(doc: Dict[str, Any], item: ItemContext) -> Dict[str, Any]:
     """The shared document, with the library's own name in place of its address."""
-    feed = {**(doc.get("feed") or {}), "title": LIBRARIES.get(str(item.transport), "Reports")}
+    feed = {**(doc.get("feed") or {}), "title": LIBRARIES.get(str(item.transport), "Analyses")}
     return {"content_type": NAME, **doc, "feed": feed}
 
 
 def _restore(doc: Dict[str, Any], body: str) -> SourceItem:
-    """A stored report as its library listed it, so that ``rederive_only`` reads it again under
+    """A stored analysis as its library listed it, so that ``rederive_only`` reads it again under
     the same id, with its title, day and address. Without this it comes back as its id alone."""
     episode = doc.get("episode") or {}
     written = str(episode.get("guid") or doc.get("item_id") or "")

@@ -1,7 +1,8 @@
 """Ask a loaded platform what a vertical is expected to answer, and say which answers hold.
 
-The expectations are a file of real entities with the answers their publishers give
-(``security_expected.yaml``), written before a run. This is the check on real data beside the
+The expectations are a list of real entities with the answers their publishers give, written
+before a run and brought by a module (the security module's ``expected.yaml``). This is the
+check on real data beside the
 competency tests, which prove the same questions on a fixture: it needs the sources loaded, so it
 is run by hand and not by the test suite. A row that fails is a finding about a source or a
 mapping.

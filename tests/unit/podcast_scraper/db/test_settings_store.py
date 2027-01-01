@@ -18,6 +18,7 @@ from podcast_scraper import knowledge_settings as ks
 from podcast_scraper.assets import findings
 from podcast_scraper.db import exposure, schema as t
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.extensions import load_extensions
 from podcast_scraper.knowledge_cli import parse_knowledge_argv, run_knowledge_cli
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
@@ -127,7 +128,7 @@ def test_a_person_sets_a_value_that_stays_and_the_code_reads_it(
         ks.set_value(conn, "assets.colour", "red", by="ada")
     # A build that changes a default moves what the platform set, and not what a person set.
     later = {name: replace(one, default=one.default // 2) for name, one in ks.declared().items()}
-    monkeypatch.setattr(ks, "_declared", later)
+    monkeypatch.setattr(ks, "_declared", (tuple(load_extensions()), later))
     assert sorted(ks.ensure(conn)) == sorted(set(later) - {"assets.watch_km"})
     assert findings.watch_km() == 500 and exposure.max_listed() == 100
     # A build that narrows the bounds past a person's value gives it back to the default.
@@ -135,7 +136,7 @@ def test_a_person_sets_a_value_that_stays_and_the_code_reads_it(
         **later,
         "assets.watch_km": replace(later["assets.watch_km"], maximum=400, default=250),
     }
-    monkeypatch.setattr(ks, "_declared", narrow)
+    monkeypatch.setattr(ks, "_declared", (tuple(load_extensions()), narrow))
     assert findings.watch_km() == 250
     assert ks.ensure(conn) == ["assets.watch_km"]
     assert ks.stored(conn)["assets.watch_km"] == (250, "the platform")

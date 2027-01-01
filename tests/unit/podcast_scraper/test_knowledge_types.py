@@ -336,9 +336,15 @@ def test_the_routes_of_reference_knowledge_ask_for_an_admin() -> None:
 
     for path in (
         "/api/knowledge/types",
-        "/api/knowledge/entity",
+        "/api/knowledge/facts",
         "/api/attacks",
         "/api/assets/map",
+        # The same entities, read through the graph engine.
+        "/api/graph/presets/slice.reference",
     ):
         assert guard.is_operator_path(path), path
     assert not guard.is_operator_path("/api/knowledgeable")
+    # The rest of the graph API stays every signed-in person's.
+    assert not guard.is_operator_path("/api/graph/presets/slice.recent")
+    assert not guard.is_operator_path("/api/graph/presets/slice.references")
+    assert not guard.is_operator_path("/api/graph/catalogue")

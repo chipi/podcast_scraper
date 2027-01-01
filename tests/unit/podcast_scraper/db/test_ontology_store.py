@@ -14,9 +14,15 @@ import pytest
 from sqlalchemy import create_engine, delete, func, select
 from sqlalchemy.engine import Connection
 
-from podcast_scraper import knowledge_mappings as km, knowledge_types as kt, ontology
+from podcast_scraper import (
+    content_types as ct,
+    knowledge_mappings as km,
+    knowledge_types as kt,
+    ontology,
+)
 from podcast_scraper.db import engines, schema as t
 from podcast_scraper.db.settings import normalize_url
+from podcast_scraper.extensions import Extension, use_extensions
 from podcast_scraper.knowledge_cli import parse_knowledge_argv, run_knowledge_cli
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.test_ontology import SHOP
@@ -202,6 +208,78 @@ def test_the_platform_reads_the_ontology_from_the_database(
     ontology.load(conn, ontology.parse(SHOP), by="ada")
     assert "shop.gadget" in kt.registry().entity_types
     assert kt.competency_questions()["shop"][0].number == 1
+
+
+MEMOS = """
+module: memos
+version: '1'
+title: Memos
+source_kinds:
+- {name: memo, label: Memo desk, definition: A desk that writes memos.}
+"""
+MEMO_FEED = ct.Transport(name="memo_feed", list_items=lambda source, cursor: ([], cursor))
+MEMO = ct.ContentType(
+    name="memo",
+    id_scheme="item",
+    stage_profile=ct.StageProfile(name="memo"),
+    default_transport="memo_feed",
+    source_kind="memo",
+)
+MEMO_DESK = Extension(name="memos", content_types=lambda: [MEMO], transports=lambda: [MEMO_FEED])
+
+
+def test_the_database_says_which_kinds_of_source_there_are(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A kind is data, so a module a person loaded declares one as a shipped module does: the
+    content type of that kind is registered from then on, with no file of the extension's."""
+    monkeypatch.setattr(engines, "corpus_ro_engine", lambda: _Engine(conn))
+    ontology.ensure(conn)
+    with use_extensions([MEMO_DESK]):
+        ontology.forget()
+        with pytest.raises(ct.RegistryError, match="nobody declares the kind of source 'memo'"):
+            ct.registry()
+        assert ontology.load(conn, ontology.parse(MEMOS, "memos.yaml"), by="ada")
+        ontology.forget()
+        assert "memo" in ct.registry()[0] and "memo" in ct.source_kinds()
+        assert kt.registry().source_kinds["memo"].label == "Memo desk"
+        # The module stays and drops the kind: every process that reads memos would stop.
+        dropped = MEMOS.replace("version: '1'", "version: '2'").split("source_kinds:")[0]
+        with pytest.raises(kt.TypeRegistryError, match=r"content types: memo \(memo\)"):
+            ontology.load(conn, ontology.parse(dropped, "memos.yaml"), by="ada")
+        assert "memo" in kt.build(ontology.stored(conn)).source_kinds
+
+
+def test_an_installed_module_the_database_does_not_hold_is_read_from_its_file(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A module is installed before its part of the ontology is filled: the content type it
+    brings is read all the same, its kind from the module's own file."""
+    monkeypatch.setattr(engines, "corpus_ro_engine", lambda: _Engine(conn))
+    # Filled by a build that had no module installed: the core and the platform's own types.
+    with use_extensions([]):
+        assert ontology.ensure(conn) == ["core", "platform"]
+    ontology.forget()
+    assert "analysis" not in kt.registry().source_kinds
+    assert "threat_analysis" in ct.registry()[0] and "analysis" in ct.source_kinds()
+
+
+def test_a_module_whose_file_cannot_be_read_does_not_stop_the_other_types(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One module's fault is its own: its type is left out and said aloud, and a podcast is still
+    read. A kind that is simply not declared, with every file read, is refused as before."""
+    bad = tmp_path / "memos.yaml"
+    bad.write_text("module: memos\nversion: '1'\nbogus: 1\n", "utf-8")
+    broken = Extension(
+        name="memos", content_types=lambda: [MEMO], transports=lambda: [MEMO_FEED], ontology=(bad,)
+    )
+    ontology.forget()
+    with use_extensions([broken]), caplog.at_level(logging.ERROR):
+        types, _ = ct.registry()
+    ontology.forget()
+    assert "memo" not in types and {"podcast_episode", "news_article"} <= set(types)
+    assert "content type 'memo' is left out" in caplog.text and "unknown bogus" in caplog.text
 
 
 def test_a_fill_brings_an_earlier_version_up_to_the_shipped_one(conn: Connection) -> None:

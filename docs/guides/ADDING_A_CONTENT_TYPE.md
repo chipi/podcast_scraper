@@ -12,7 +12,8 @@ repository then act on that declaration, with no change to its code:
 At the end you have a registered type, tested through each of them.
 
 A worked example ships with the tests: the sample memo type in `tests/_sample_content_type.py`,
-tested end to end in `tests/integration/test_sample_content_type.py`. Copy both.
+tested end to end in `tests/integration/test_sample_content_type.py`. Copy both. The sample's
+`source_kind="test"` is the test-only kind: give your type a kind of its own (step 2).
 
 ## Before you start
 
@@ -50,7 +51,7 @@ tested end to end in `tests/integration/test_sample_content_type.py`. Copy both.
        stage_profile=ct.StageProfile(name="memo", stages=frozenset({"summary", "kg"})),
        default_transport=MEMO_API.name,
        prompt_profile="memo",
-       source_kind="report",
+       source_kind="memo",
        text_shape=ct.WRITTEN,
        document_kinds=("memo", "appendix"),
        keeps_versions=False,
@@ -76,8 +77,26 @@ tested end to end in `tests/integration/test_sample_content_type.py`. Copy both.
        content_types=lambda: [MEMO],
        transports=lambda: [MEMO_API],
        prompt_dirs=lambda: [Path(__file__).parent / "prompts"],
+       ontology=(Path(__file__).parent / "ontology.yaml",),
    )
    ```
+
+   The type names the kind of its sources (`source_kind="memo"`). The list of kinds is open: your
+   module declares its own in the file that `ontology` names, beside the module:
+
+   ```yaml
+   module: memos
+   version: '1'
+   title: Memos
+   source_kinds:
+   - name: memo
+     label: Memo desk
+     definition: A desk that writes memos for its own readers.
+   ```
+
+   The platform declares `podcast` and `news`; use one of them if your sources are of that kind, and
+   then you need no file. A type whose kind nobody declares is refused when the types are registered:
+   `RegistryError: content type 'memo': nobody declares the kind of source 'memo'`.
 
    With the package installed, `content_types.content_type("memo")` returns `MEMO`.
 

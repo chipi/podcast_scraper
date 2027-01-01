@@ -2656,7 +2656,7 @@ knowledge_reference_versions = Table(
 )
 
 # How each source's own words are read in the ontology's terms: one mapping per reader, as data.
-# What the platform reads; seeded from ``knowledge_mappings.yaml`` and loaded by a person.
+# What the platform reads; seeded from each module's ``mappings.yaml`` and loaded by a person.
 knowledge_mappings = Table(
     "knowledge_mappings",
     corpus_metadata,

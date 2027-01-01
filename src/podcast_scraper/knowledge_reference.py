@@ -234,21 +234,23 @@ def read(name: str, path: Path) -> Document:
     return made(name, doc, path.name)
 
 
-_seeded: dict[str, Document] = {}
+#: By the list's name and its file: another set of extensions may bring the name with another file.
+_seeded: dict[tuple[str, str], Document] = {}
 
 
 def shipped(name: str) -> Document:
     """The list as this package ships it: what an installation is filled from."""
-    if name not in _seeded:
-        kind = lists()[name]
+    kind = lists()[name]
+    key = (name, str(kind.file))
+    if key not in _seeded:
         if isinstance(kind.file, Path):
             text, said = kind.file.read_text("utf-8"), kind.file.name
         else:
             text = resources.files("podcast_scraper").joinpath(kind.file).read_text("utf-8")
             said = str(kind.file)
         doc = yaml.safe_load(text) if said.endswith((".yaml", ".yml")) else json.loads(text)
-        _seeded[name] = made(name, doc, said)
-    return _seeded[name]
+        _seeded[key] = made(name, doc, said)
+    return _seeded[key]
 
 
 # --- In the database: what the platform reads. ---

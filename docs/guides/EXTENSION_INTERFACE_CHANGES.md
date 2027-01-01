@@ -53,7 +53,7 @@ Dates are the commit dates on `main`.
 
   The five kinds of data are loaded into the database, which is what the platform reads; no type is
   declared in code. `podcast_scraper.modules.security` is an example: it also brings a content type
-  through `content_types`, which is no longer a built-in of the platform. The corpus schema gains 25
+  through `content_types`, which is no longer a built-in of the platform. The corpus schema gains 26
   tables and `entities.entity_type` (`db upgrade`). A dataset shows nothing until an operator sets it:
   `podcast_scraper knowledge show <name> yes --by <who>`.
 - **The kinds of source are an open list.** `ContentType.source_kind` was checked against a fixed list in
@@ -61,6 +61,16 @@ Dates are the commit dates on `main`.
   sources in its ontology file, under `source_kinds` (name, label, definition); the platform declares
   `podcast` and `news`. A type whose kind nobody declares is refused when the types are registered, not
   when the type is built. An extension whose type used `social`, `advisory` or `report` declares that kind.
+  The kinds are read from the ontology in the database; a module that is installed and whose part the
+  database does not hold yet is read from its own file. A load that would leave an installed type without
+  its kind is refused.
+- **A module's relationships are in the graph with no graph code**
+  ([ADR-191](../adr/ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md), decision 10). The
+  graph engine has one reference layer, the preset `slice.reference`: a catalogued entity with what
+  datasets state of it, as a `graph-slice/1`. Its edge types are the ontology's relationship types, so a
+  relationship type that a module declares in its ontology file is served, and is listed in
+  `GET /api/graph/catalogue` under `reference`, when that module is loaded. `GET /api/knowledge/entity` is
+  removed; Studio reads the preset.
 - **Studio: a module adds a main tab, and a view inside a tab.** Two new points in
   `web/workbench/src/extensions`: `mainTabs` (a tab after Graph, with `adminOnly` for a page whose routes
   ask for an admin) and `tabViews` (a view inside a tab that hosts views, named by the tab's id). The Risks

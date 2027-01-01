@@ -23,6 +23,9 @@ from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 
 pytestmark = pytest.mark.unit
 
+#: Where the shipped list of countries is kept once read: by its name and its file.
+_COUNTRIES = ("countries", str(kr.lists()["countries"].file))
+
 
 def _empty(conn: Connection) -> None:
     conn.execute(delete(t.knowledge_reference))
@@ -135,7 +138,7 @@ def test_a_persons_version_is_theirs_and_a_version_names_one_content(
     # neither stops the fill.
     for version in ("2", "3"):
         theirs = _mine("countries", version, lambda d: d.update(about="Rewritten."))
-        monkeypatch.setitem(kr._seeded, "countries", theirs)
+        monkeypatch.setitem(kr._seeded, _COUNTRIES, theirs)
         assert kr.ensure(conn) == [] and kr.kept(conn) == ["countries"]
         assert kr.stored(conn, "countries").document["also"]["NLD"] == ["Netherlands", "Holland"]
     assert kr.reset(conn, "countries") and not kr.reset(conn, "countries")
@@ -147,7 +150,7 @@ def test_a_persons_version_is_theirs_and_a_version_names_one_content(
     # The person's version 2 is kept as history. A build that later ships its own version 2 is
     # not refused for the number: every content is kept, under who loaded it.
     theirs = _mine("countries", "2", lambda d: d.update(about="The build's second."))
-    monkeypatch.setitem(kr._seeded, "countries", theirs)
+    monkeypatch.setitem(kr._seeded, _COUNTRIES, theirs)
     assert kr.ensure(conn) == ["countries"]
     versions = t.knowledge_reference_versions
     kept = conn.execute(

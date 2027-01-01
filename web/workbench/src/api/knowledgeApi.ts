@@ -143,9 +143,35 @@ export function fetchKnowledgePossibly(id: string) {
   )
 }
 
-export function fetchKnowledgeThing(id: string) {
-  const params = new URLSearchParams({ id })
-  return get<KnowledgeNeighbourhood>(`/api/knowledge/entity?${params.toString()}`)
+/** The graph engine's answer for one catalogued entity (`slice.reference`, format `graph-slice/1`). */
+export interface ReferenceSlice {
+  /** The entity as it is shown; null when no dataset that may be shown states what was asked. */
+  seed: string | null
+  unknown_seeds: string[]
+  nodes: (Omit<KnowledgeNode, 'props'> & { type: string; properties: Record<string, unknown> })[]
+  edges: (Omit<KnowledgeEdge, 'props'> & { class: string; weight: number; properties: Record<string, unknown> })[]
+  truncated: { reasons: string[]; groups_left: KnowledgeLeft[] }
+}
+
+/** A slice of the reference layer as the entity, its neighbours and what is stated between them. */
+export function neighbourhoodOf(slice: ReferenceSlice, asked: string): KnowledgeNeighbourhood {
+  if (slice.seed === null) throw new Error('no dataset that may be shown states this')
+  return {
+    id: slice.seed,
+    asked,
+    nodes: slice.nodes.map(({ type: _type, properties, ...n }) => ({ ...n, props: properties })),
+    edges: slice.edges.map(({ class: _class, weight: _weight, properties, ...e }) => ({ ...e, props: properties })),
+    left: slice.truncated.groups_left,
+  }
+}
+
+/**
+ * One catalogued entity with its neighbours, read from the graph engine's reference layer: the
+ * same graph API that serves episodes and articles, so that there is one graph and not two.
+ */
+export async function fetchKnowledgeThing(id: string) {
+  const params = new URLSearchParams({ node: id })
+  return neighbourhoodOf(await get<ReferenceSlice>(`/api/graph/presets/slice.reference?${params.toString()}`), id)
 }
 
 export function fetchStatedFacts(q: string, limit: number, offset: number) {

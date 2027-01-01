@@ -77,30 +77,38 @@ class Setting:
 
 
 _WORDS = {"number": "number", "whole": "whole number", "yes_no": "yes or no", "text": "text"}
-_declared: Optional[dict[str, Setting]] = None
+#: The extensions the settings were read for, held themselves, and the settings.
+_declared: Optional[tuple[tuple[Any, ...], dict[str, Setting]]] = None
 
 
 def declared() -> dict[str, Setting]:
     """Every setting there is, by name: the platform's own, and those the installed modules
     declare."""
     global _declared
-    if _declared is None:
-        from podcast_scraper.extensions import load_extensions
+    from podcast_scraper.extensions import load_extensions
 
-        own = resources.files("podcast_scraper").joinpath("knowledge_settings.yaml")
-        texts = [own.read_text("utf-8")]
-        for extension in sorted(load_extensions(), key=lambda e: e.name):
-            texts += [Path(p).read_text("utf-8") for p in getattr(extension, "settings", ())]
-        found: dict[str, Setting] = {}
-        for text in texts:
-            for row in yaml.safe_load(text)["settings"]:
-                one = Setting(**row)
-                if one.kind not in KINDS or one.name in found:
-                    raise SettingError(f"setting {one.name!r} is declared twice or has no kind")
-                one.checked(one.default)
-                found[one.name] = one
-        _declared = found
-    return _declared
+    installed = tuple(load_extensions())
+    kept = _declared
+    if (
+        kept is not None
+        and len(kept[0]) == len(installed)
+        and all(a is b for a, b in zip(kept[0], installed))
+    ):
+        return kept[1]
+    own = resources.files("podcast_scraper").joinpath("knowledge_settings.yaml")
+    texts = [own.read_text("utf-8")]
+    for extension in sorted(installed, key=lambda e: e.name):
+        texts += [Path(p).read_text("utf-8") for p in getattr(extension, "settings", ())]
+    found: dict[str, Setting] = {}
+    for text in texts:
+        for row in yaml.safe_load(text)["settings"]:
+            one = Setting(**row)
+            if one.kind not in KINDS or one.name in found:
+                raise SettingError(f"setting {one.name!r} is declared twice or has no kind")
+            one.checked(one.default)
+            found[one.name] = one
+    _declared = (installed, found)
+    return found
 
 
 def _of(name: str) -> Setting:

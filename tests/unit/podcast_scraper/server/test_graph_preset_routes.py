@@ -87,12 +87,41 @@ def test_post_carries_the_etag_and_never_answers_304(client: TestClient) -> None
         ("/api/graph/presets/slice.items", ["query", "items"]),
         ("/api/graph/presets/slice.neighbourhood?node=topic:ai", ["query", "path"]),
         ("/api/graph/presets/slice.group", ["query", "group"]),
+        ("/api/graph/presets/slice.reference", ["query", "node"]),
+        ("/api/graph/presets/slice.reference?node=object:x&per_group=0", ["query", "per_group"]),
+        ("/api/graph/presets/slice.reference?node=object:x&per_group=many", ["query", "per_group"]),
+        ("/api/graph/presets/slice.reference?node=object:x&budget=5", ["query", "budget"]),
     ],
 )
 def test_a_bad_parameter_is_422_naming_it(client: TestClient, url: str, loc: list[str]) -> None:
     got = client.get(url)
     assert got.status_code == 422
     assert got.json()["detail"][0]["loc"] == loc
+
+
+def test_the_reference_layer_is_read_for_every_request_and_its_etag_is_of_its_answer(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What it reads changes without the corpus revision moving (a join, the ontology), so no
+    revision may stand for its answer: it is computed each time, and a changed answer has a
+    changed ETag."""
+    answers = iter(
+        [
+            {"corpus_revision": 3, "nodes": [{"id": "object:x"}], "edges": []},
+            {"corpus_revision": 3, "nodes": [{"id": "object:x"}], "edges": []},
+            {"corpus_revision": 3, "nodes": [{"id": "object:x"}, {"id": "object:y"}], "edges": []},
+        ]
+    )
+    monkeypatch.setattr(graph, "read_slice", lambda engine, fn: next(answers))
+    url = "/api/graph/presets/slice.reference?node=object:x&per_group=3"
+    first = client.get(url)
+    assert first.status_code == 200 and first.headers["etag"].startswith('"3:')
+    same = client.get(url, headers={"If-None-Match": first.headers["etag"]})
+    assert same.status_code == 304 and same.headers["etag"] == first.headers["etag"]
+    changed = client.get(url, headers={"If-None-Match": first.headers["etag"]})
+    assert changed.status_code == 200 and changed.headers["etag"] != first.headers["etag"]
+    assert len(changed.json()["nodes"]) == 2
+    assert perf_cache.stats().get(graph_presets.NAMESPACE, {}).get("entries", 0) == 0
 
 
 def test_a_read_past_the_deadline_is_503_retry_narrower(
