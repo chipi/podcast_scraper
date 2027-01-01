@@ -268,8 +268,8 @@ sources:
   - name: ransomware-vulnerabilities
     authority: curator
     asserts: [security.exploits]
-    covers: "Ransomware groups, their affiliates and access brokers, each with the vulnerabilities it was reported to exploit, the product named and the reports that say so."
-    lacks: "A permanent key for a group (its name is the key); when a vulnerability was exploited; the words of the reports; groups that are not about ransomware."
+    covers: "Ransomware groups, their affiliates and access brokers, each with the vulnerabilities it was reported to exploit, the product named, the name a vulnerability goes by and the reports that say so."
+    lacks: "A permanent key for a group (its name is the key); whether a name is a gang or a ransomware family (both stand in one column and are read as groups); when a vulnerability was exploited; the words of the reports."
     reader: ransomware-matrix
     provider: bushidouk
     dataset_id: ransomware-vulnerability-matrix
@@ -285,7 +285,7 @@ sources:
       checked_on: 2027-01-01
       show: "yes"
       commercial: "yes"
-    about: Who is reported to exploit which vulnerability. The one public list that states it as group and number, each with its reports.
+    about: Who is reported to exploit which vulnerability, as group and number, each with the reports that say so.
   - name: attack-flow
     authority: curator
     asserts: [security.uses]

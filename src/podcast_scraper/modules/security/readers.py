@@ -1029,6 +1029,9 @@ def read_flows(raw: bytes) -> Release:
 _MATRIX_RAW = "https://raw.githubusercontent.com/BushidoUK/Ransomware-Vulnerability-Matrix/main/"
 #: A table's row: the product, the vulnerabilities, the groups and the reports.
 _MATRIX_HEAD = ("Product", "CVE(s)", "Ransomware Group(s)", "Source(s)")
+#: A group's name as the matrix writes one, its mark and other names taken off. A name with
+#: another sign (a footnote, bold, "A & B") is not guessed at.
+_MATRIX_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._'!-]*")
 #: What the matrix says with a mark at a group's name (its front page).
 _MATRIX_MARKS = {
     "front": "initial access broker",
@@ -1047,7 +1050,10 @@ def gather_matrix(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
     paths = sorted(p for p in paths if p.startswith("Vulnerabilities/") and p.endswith(".md"))
     with ThreadPoolExecutor(4) as pool:
         raws = list(pool.map(lambda p: fetch(_MATRIX_RAW + quote(p)), paths))
-    tables = {p: raw.decode("utf-8") for p, raw in zip(paths, raws)}
+    try:
+        tables = {p: raw.decode("utf-8") for p, raw in zip(paths, raws)}
+    except UnicodeDecodeError as exc:
+        raise UnreadableDataset(f"a table of the matrix is not text: {exc!r}") from exc
     return json.dumps(tables, sort_keys=True).encode()
 
 
@@ -1076,24 +1082,30 @@ def read_matrix(raw: bytes) -> Release:
         tables = json.loads(raw)
         groups: dict[str, Entity] = {}
         others: dict[str, set[str]] = {}
+        roles: dict[str, str] = {}
+        nicknames: dict[str, set[str]] = {}
         faults: dict[str, Entity] = {}
         links: dict[str, dict[str, Any]] = {}
         skipped: Counter[str] = Counter()
         rows_read = Rows(skipped)
         for path in sorted(tables):
-            technology = vendor = ""
+            technology = heading = ""
             head: Optional[list[str]] = None
             for line in str(tables[path]).splitlines():
-                title = re.match(r"^(#{2,3})\s+`?(.*?)`?\s*$", line)
+                line = line.strip()
+                title = re.match(r"^(#{2,3})\s+`?(.*?)`?$", line)
                 if title:
                     if title[1] == "##":
                         technology = _text(title[2])
                     else:
-                        vendor, head = _text(title[2]), None
+                        heading = _text(title[2])
+                    head = None
                     continue
                 if not line.startswith("|"):
+                    # A table ends where its rows end: the next one says its own columns.
+                    head = None
                     continue
-                cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                cells = [c.strip() for c in line.strip("|").split("|")]
                 if not "".join(cells).strip("-: "):
                     continue
                 if head is None:
@@ -1106,61 +1118,69 @@ def read_matrix(raw: bytes) -> Release:
                         skipped["row with other cells than its table's head"] += 1
                         continue
                     product, numbers, names, reports = cells
-                    # The numbers are written by hand: some with a long dash.
+                    # The numbers are written by hand: some with a long dash. A name the
+                    # vulnerability goes by stands beside them, as ("Log4Shell").
+                    called = [_text(n) for n in re.findall(r'\("([^"]+)"\)', numbers)]
+                    numbers = re.sub(r'\("[^"]+"\)', "", numbers)
                     numbers = re.sub("[\u2010-\u2015]", "-", numbers).upper()
                     cves = sorted(set(_CVE.findall(numbers)))
                     written = [n for n in names.split(",") if n.strip()]
                     if not cves or not written:
                         skipped["row with no number or no group"] += 1
                         continue
+                    if re.sub(r"[&,\s]|\bAND\b", "", _CVE.sub("", numbers)):
+                        # What is read is stated; that something more stood there is said.
+                        skipped["row with more among its numbers than CVE numbers"] += 1
                     urls = re.findall(r"\]\((https?://[^)\s]+)\)", reports)
-                    whole = product if vendor.lower() in product.lower() else f"{vendor} {product}"
-                    for cve in cves:
-                        faults.setdefault(
-                            cve,
-                            Entity(
-                                key=cve,
-                                scheme="cve",
-                                entity_type="security.weakness",
-                                label=cve,
-                                props={
-                                    "number": cve,
-                                    "url": f"https://nvd.nist.gov/vuln/detail/{cve}",
-                                },
-                                identifiers=(("cve", cve),),
-                            ),
-                        )
                     for one in written:
                         label, also, role = _matrix_group(one)
-                        if not label:
-                            skipped["group without a name"] += 1
+                        if not all(_MATRIX_NAME.fullmatch(n) for n in (label, *also)):
+                            skipped["group whose name is empty or has other signs"] += 1
                             continue
                         # Its name is its key, without the spaces: the matrix writes
                         # "Black Basta" in one table and "BlackBasta" in another.
                         key = re.sub(r"\s+", "", label).casefold()
                         others.setdefault(key, set()).update(also)
-                        props = {"role": role} if role else {}
-                        groups.setdefault(
-                            key, Entity(key, "bushidouk", "security.group", label, props)
-                        )
+                        if role:
+                            roles.setdefault(key, role)
+                        groups.setdefault(key, Entity(key, "bushidouk", "security.group", label))
                         for cve in cves:
+                            nicknames.setdefault(cve, set()).update(n for n in called if n)
+                            faults.setdefault(
+                                cve,
+                                Entity(
+                                    key=cve,
+                                    scheme="cve",
+                                    entity_type="security.weakness",
+                                    label=cve,
+                                    props={
+                                        "number": cve,
+                                        "url": f"https://nvd.nist.gov/vuln/detail/{cve}",
+                                    },
+                                    identifiers=(("cve", cve),),
+                                ),
+                            )
                             link = links.setdefault(
                                 f"{key}|exploits|{cve}",
-                                {"from": key, "to": cve, "products": [], "references": []},
+                                {"from": key, "to": cve, "products": [], "under": [], "refs": []},
                             )
-                            if whole.strip() and whole.strip() not in link["products"]:
-                                link["products"].append(whole.strip())
-                            link["references"] += [u for u in urls if u not in link["references"]]
+                            # The product as the matrix writes it, and the heading it stands
+                            # under apart: a heading is a maker, or a kind of software.
+                            for held, value in (("products", product), ("under", heading)):
+                                if value and value not in link[held]:
+                                    link[held].append(value)
+                            link["refs"] += [u for u in urls if u not in link["refs"]]
                             link["technology"] = technology
         rows_read.check()
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise UnreadableDataset(f"not the tables of the matrix: {exc!r}") from exc
     if not links:
         raise UnreadableDataset("the matrix holds no group with a vulnerability")
-    things = [
-        replace(g, props={**g.props, "aliases": sorted(others[k])}) if others[k] else g
-        for k, g in sorted(groups.items())
-    ]
+    things = []
+    for key, group in sorted(groups.items()):
+        # A mark stands at a name in some rows and not in others: one row that has it is enough.
+        props = {"role": roles.get(key, ""), "aliases": sorted(others[key])}
+        things.append(replace(group, props={k: v for k, v in props.items() if v}))
     stated = [
         Relationship(
             key=key,
@@ -1171,15 +1191,19 @@ def read_matrix(raw: bytes) -> Release:
                 k: v
                 for k, v in (
                     ("products", link["products"]),
+                    ("listed_under", link["under"]),
                     ("technology", link.get("technology", "")),
-                    ("references", link["references"][:20]),
+                    ("references", link["refs"][:20]),
                 )
                 if v
             },
         )
         for key, link in sorted(links.items())
     ]
-    return Release("undated", None, (*things, *faults.values()), tuple(stated), skipped)
+    for cve, fault in sorted(faults.items()):
+        also = sorted(nicknames.get(cve, ()))
+        things.append(replace(fault, props={**fault.props, "aliases": also}) if also else fault)
+    return Release("undated", None, tuple(things), tuple(stated), skipped)
 
 
 #: How many answers of a TAXII collection are asked for at once, and how many pages at most.

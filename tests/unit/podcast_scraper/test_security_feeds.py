@@ -129,7 +129,8 @@ _MATRIX = "\n".join(
         "### `Acme`",
         "| Product | CVE(s) | Ransomware Group(s) | Source(s) |",
         "|---|---|---|---|",
-        "| Reach | CVE-2024-0001 & CVE-2024\u20130002 | Bears, *Broker Spider, Kitten+, Helper* "
+        '| Reach | CVE-2024-0001 & CVE-2024\u20130002 ("ReachBleed") '
+        "| Bears, *Broker Spider, Kitten+, Helper "
         "| [a.test](https://a.test/one) / [b.test](https://b.test/two) |",
         "| Acme Gate | cve-2024-0001 | Bears, Ghost/Cring, Storm-1 (Warlock) "
         "| [c.test](https://c.test/three) |",
@@ -140,7 +141,8 @@ _MATRIX = "\n".join(
         "### `Other`",
         "| Product | CVE(s) | Ransomware Group(s) | Source(s) |",
         "|---|---|---|---|",
-        "| Thing | CVE-2023-9999 | bears, Broker  spider | [a.test](https://a.test/one) |",
+        " | Thing | CVE-2023-9999 | bears, Broker  spider, Helper* "
+        "| [a.test](https://a.test/one) |",
         "",
     ]
 )
@@ -162,6 +164,7 @@ def test_the_matrix_says_which_group_was_reported_to_exploit_which_vulnerability
     # Written with and without a space, it is one group, under the spelling that came first.
     assert groups["brokerspider"].label == "Broker Spider"
     assert groups["brokerspider"].props == {"role": "initial access broker"}
+    # The mark stands at the name in a later row only: one row that has it is enough.
     assert groups["helper"].props == {"role": "ransomware affiliate"}
     assert groups["kitten"].props == {"role": "suspected state-sponsored"}
     # One group under two names is one group, with the other name kept.
@@ -174,21 +177,61 @@ def test_the_matrix_says_which_group_was_reported_to_exploit_which_vulnerability
     assert faults["CVE-2024-0002"].identifiers == (("cve", "CVE-2024-0002"),)
     said = {r.key: r for r in got.relationships}
     assert {r.type for r in got.relationships} == {"security.exploits"}
-    assert len(said) == 4 * 2 + 2 + 2
+    assert len(said) == 4 * 2 + 2 + 3
+    # The name a vulnerability goes by is kept with it.
+    assert faults["CVE-2024-0001"].props["aliases"] == ["ReachBleed"]
+    assert faults["CVE-2024-0002"].props["aliases"] == ["ReachBleed"]
+    assert "aliases" not in faults["CVE-2023-9999"].props
     both = said["bears|exploits|CVE-2024-0001"]
     assert (both.from_key, both.to_key) == ("bears", "CVE-2024-0001")
+    # The product is the matrix's own words; the heading it stands under is kept apart, because
+    # a heading is a maker in one table and a kind of software in another.
     assert both.props == {
-        "products": ["Acme Reach", "Acme Gate"],
+        "products": ["Reach", "Acme Gate"],
+        "listed_under": ["Acme"],
         "technology": "Remote Tools",
         "references": ["https://a.test/one", "https://b.test/two", "https://c.test/three"],
     }
-    assert said["bears|exploits|CVE-2023-9999"].props["products"] == ["Other Thing"]
+    # A row that is moved in by a space is a row all the same.
+    assert said["bears|exploits|CVE-2023-9999"].props["products"] == ["Thing"]
+    assert said["bears|exploits|CVE-2023-9999"].props["listed_under"] == ["Other"]
     # What is left out is counted: no number, no group, a row that is not whole.
     assert got.skipped == {
         "row with no number or no group": 2,
         "row with other cells than its table's head": 1,
     }
     assert got.version == "undated" and sk.read_matrix(_matrix(_MATRIX)) == got
+
+
+def test_what_the_matrix_writes_another_way_is_counted_and_not_guessed_at() -> None:
+    """The tables are written by hand. A number in a short form, two groups joined by a sign, a
+    name with a footnote or in bold: what is sure is stated, and the rest is said to be left out."""
+    rows = "\n".join(
+        [
+            "### `Acme`",
+            "| Product | CVE(s) | Ransomware Group(s) | Source(s) |",
+            "|---|---|---|---|",
+            "| Reach | CVE-2024-0001/0002 | Bears | [a.test](https://a.test/one) |",
+            "| Gate | CVE-2024-0003 | Bears & Wolves, Lynx[^1], **Owls**, `Fog`, Foxes | |",
+        ]
+    )
+    got = sk.read_matrix(_matrix(rows))
+    assert sorted(r.key for r in got.relationships) == [
+        "bears|exploits|CVE-2024-0001",
+        "foxes|exploits|CVE-2024-0003",
+    ]
+    assert got.skipped == {
+        "row with more among its numbers than CVE numbers": 1,
+        "group whose name is empty or has other signs": 4,
+    }
+
+
+def test_a_second_table_says_its_own_columns() -> None:
+    """A table ends where its rows end. One that follows under the same heading is read by its
+    own head, so another layout is refused and not read by position."""
+    second = _MATRIX + "\n| Who | Number |\n|---|---|\n| Bears | CVE-2024-0009 |\n"
+    with pytest.raises(UnreadableDataset, match="a table with other columns"):
+        sk.read_matrix(_matrix(second))
 
 
 def test_a_matrix_that_is_not_whole_is_refused() -> None:
@@ -221,9 +264,13 @@ def test_the_matrix_is_gathered_from_its_files_of_vulnerabilities() -> None:
     got = json.loads(sk.gather_matrix(fetch, spec))
     assert sorted(got) == ["Vulnerabilities/Edge.md", "Vulnerabilities/Remote Tools.md"]
     assert sorted(asked)[-1].endswith("/main/Vulnerabilities/Remote%20Tools.md")
-    assert len(sk.read_matrix(json.dumps(got).encode()).relationships) == 12
+    assert len(sk.read_matrix(json.dumps(got).encode()).relationships) == 13
     with pytest.raises(UnreadableDataset, match="not the list of the matrix's files"):
         sk.gather_matrix(lambda url: b"{}", spec)
+    with pytest.raises(UnreadableDataset, match="a table of the matrix is not text"):
+        sk.gather_matrix(
+            lambda url: json.dumps(tree).encode() if "api.github.com" in url else b"\xff\xfe", spec
+        )
 
 
 @pytest.mark.parametrize(
