@@ -2411,6 +2411,8 @@ def _catalogue(
 
 #: The class of an edge that a rule derived, and of one that only says two entities may be one.
 DERIVED, CANDIDATE = "derived", "candidate"
+#: The longest id ``slice.reference`` is asked for: what is longer names no entity.
+MAX_NODE_ID = 1200
 
 
 def _module_of(name: str, modules: Collection[str]) -> str:
@@ -2446,11 +2448,20 @@ def slice_reference(conn: Connection, node_id: str, *, per_group: int = 12) -> d
 
     if isinstance(per_group, bool) or not 1 <= per_group <= knowledge.MAX_PER_GROUP:
         raise BadParameter(f"per_group must be between 1 and {knowledge.MAX_PER_GROUP}")
+    if not 1 <= len(node_id) <= MAX_NODE_ID:
+        raise BadParameter(f"node must be 1 to {MAX_NODE_ID} characters")
     r = _revision()
     row = conn.execute(select(r.c.revision, r.c.graph_build_id)).one_or_none()
     found = knowledge.neighbourhood(conn, node_id, per_group=per_group)
     types = registry().relationship_types
     candidate = {knowledge.SAME_NUMBER, knowledge.SAME_NAME}
+    if found is not None and {e["type"] for e in found["edges"]} - candidate - set(types):
+        # A relationship type that a module loaded after this process last read the ontology:
+        # read it again, so that the edge says its class.
+        from podcast_scraper import ontology
+
+        ontology.forget()
+        types = registry().relationship_types
     nodes: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
     left: list[dict[str, Any]] = []
@@ -2508,8 +2519,9 @@ def slice_reference(conn: Connection, node_id: str, *, per_group: int = 12) -> d
 
 
 def reference_catalogue() -> dict[str, Any]:
-    """The reference layer's part of the catalogue: what the ontology holds now, so it is read
-    from the database (``knowledge_types.registry``), not from constants as the rest is.
+    """The reference layer's catalogue (``GET /api/graph/reference/catalogue``, an admin's as the
+    ontology is): what the ontology holds now, so it is read from the database
+    (``knowledge_types.registry``), not from constants as the engine's own catalogue is.
 
     The edge types are the ontology's relationship types, each with the module that declares it,
     its class, its core relationship and its ends; the derived ones are the ontology's rules, in

@@ -553,17 +553,25 @@ def installed_types() -> List[ContentType]:
     return [*BUILTIN_TYPES, *_public_builtins()[0], *_from_extensions()[0]]
 
 
+@dataclass(frozen=True)
+class DeclaredKinds:
+    """The kinds of source that are declared, and what could not be read while asking."""
+
+    names: FrozenSet[str]
+    #: The ontology in the database could not be read: it may declare kinds nobody sees now.
+    ontology_fault: str = ""
+    #: The extensions whose own ontology file could not be read, each with why.
+    file_faults: Mapping[str, str] = field(default_factory=dict)
+
+
 #: The extensions the files were read for, and what the files say (:func:`_kinds_in_files`).
-_in_files: Optional[
-    Tuple[Tuple[Any, ...], FrozenSet[str], Dict[str, FrozenSet[str]], Tuple[str, ...]]
-] = None
+_in_files: Optional[Tuple[Tuple[Any, ...], FrozenSet[str], Dict[str, str]]] = None
 
 
-def _kinds_in_files() -> Tuple[FrozenSet[str], Dict[str, FrozenSet[str]], Tuple[str, ...]]:
-    """What the files of this installation declare: the platform's own kinds, each module's
-    kinds by the module's name, and the files that could not be read. Read once for a set of
-    installed extensions; the extensions themselves are held, so that no other set is taken
-    for it."""
+def _kinds_in_files() -> Tuple[FrozenSet[str], Dict[str, str]]:
+    """What the files of this installation declare: the platform's own kinds and every installed
+    module's, and the extensions whose file could not be read. Read once for a set of installed
+    extensions; the extensions themselves are held, so that no other set is taken for it."""
     global _in_files
     from podcast_scraper import ontology
     from podcast_scraper.extensions import load_extensions
@@ -575,88 +583,93 @@ def _kinds_in_files() -> Tuple[FrozenSet[str], Dict[str, FrozenSet[str]], Tuple[
         and len(kept[0]) == len(installed)
         and all(a is b for a, b in zip(kept[0], installed))
     ):
-        return kept[1], kept[2], kept[3]
-    own = frozenset(k.name for module in ontology.shipped() for k in module.source_kinds)
-    by_module: Dict[str, FrozenSet[str]] = {}
-    faults: List[str] = []
+        return kept[1], kept[2]
+    found = {k.name for module in ontology.shipped() for k in module.source_kinds}
+    faults: Dict[str, str] = {}
     for extension in installed:
         for path in getattr(extension, "ontology", ()):
             try:
-                module = ontology.read(Path(path))
+                found |= {k.name for k in ontology.read(Path(path)).source_kinds}
             except Exception as exc:  # noqa: BLE001 - one module's fault is not the others'
-                faults.append(f"{extension.name}: its ontology file could not be read ({exc})")
-                continue
-            by_module[module.name] = frozenset(k.name for k in module.source_kinds)
-    _in_files = (installed, own, by_module, tuple(faults))
-    return own, by_module, tuple(faults)
+                faults[extension.name] = f"its ontology file could not be read ({exc})"
+    _in_files = (installed, frozenset(found), faults)
+    return frozenset(found), faults
 
 
-def declared_source_kinds(held: Any = None) -> Tuple[FrozenSet[str], Tuple[str, ...]]:
-    """The kinds of source that are declared, and what could not be read while asking.
+def declared_source_kinds(held: Any = None) -> DeclaredKinds:
+    """The kinds of source that are declared.
 
-    They are data, declared in a module's part of the ontology, so the ontology in the database
-    says which there are (``held``: that ontology, or the one this process reads). Two things
-    stand beside it. A module that is installed and whose part the database does not hold yet is
-    read from its own file, as the whole ontology is before an installation is filled. And the
-    platform's own kinds are there whatever else fails, so that a fault in one module's file
-    does not stop a podcast from being read."""
-    own, by_module, file_faults = _kinds_in_files()
-    faults: List[str] = list(file_faults)
-    found = {TEST_SOURCE_KIND, *own}
-    in_database: FrozenSet[str] = frozenset()
-    try:
-        if held is None:
-            from podcast_scraper.knowledge_types import registry as read_ontology
+    They are data, declared in a module's part of the ontology. Two things say which there are,
+    and a kind that either declares is there:
 
+    - the ontology in the database (``held``: that ontology, or the one this process reads): a
+      module that a person loaded declares a kind as a shipped one does;
+    - the files of what is installed: the platform's own kinds and every installed module's.
+      Installed code stands whatever the database holds, so a database that was filled by an
+      earlier build, or not yet, does not stop a type that this build brings."""
+    in_files, file_faults = _kinds_in_files()
+    found = {TEST_SOURCE_KIND, *in_files}
+    ontology_fault = ""
+    if held is None:
+        from podcast_scraper import ontology
+        from podcast_scraper.knowledge_types import registry as read_ontology
+
+        try:
             held = read_ontology()
+            # Only the database may declare a kind that no installed file does.
+            ontology_fault = ontology.database_fault() or ""
+        except Exception as exc:  # noqa: BLE001 - the types of installed code go on without it
+            ontology_fault = f"the ontology could not be read ({str(exc) or type(exc).__name__})"
+    if held is not None:
         found |= set(held.source_kinds)
-        in_database = frozenset(held.modules)
-    except Exception as exc:  # noqa: BLE001 - the platform's own types go on without it
-        faults.append(f"the ontology could not be read ({(str(exc) or type(exc).__name__)})")
-    for module, kinds in by_module.items():
-        if module not in in_database:
-            found |= kinds
-    return frozenset(found), tuple(faults)
+    return DeclaredKinds(frozenset(found), ontology_fault, file_faults)
 
 
 def source_kinds() -> FrozenSet[str]:
     """The kinds of source there are (:func:`declared_source_kinds`)."""
-    return declared_source_kinds()[0]
+    return declared_source_kinds().names
 
 
 def registry() -> Tuple[Dict[str, ContentType], Dict[str, Transport]]:
     """Every registered type and transport, built-in first; refuses duplicates, a type whose
     default transport nothing registered, and a type whose kind of source nobody declares.
 
-    When the ontology could not be read, a type whose kind is therefore unknown is left out and
-    the fault is logged: nobody can say that its kind is undeclared, and the other types go on."""
+    A type is left out, and the fault logged, where nobody can say that its kind is undeclared:
+    the extension that brings it has an ontology file that could not be read, or the ontology in
+    the database, which may declare the kind, could not be read. The other types go on."""
+    from .extensions import load_extensions
+
     ext_types, ext_transports = _from_extensions()
     pub_types, pub_transports = _public_builtins()
     types: Dict[str, ContentType] = _merge([*BUILTIN_TYPES, *pub_types], ext_types, "content type")
     transports: Dict[str, Transport] = _merge(
         [*BUILTIN_TRANSPORTS, *pub_transports], ext_transports, "transport"
     )
-    known, faults = declared_source_kinds()
+    known = declared_source_kinds()
+    brought_by: Optional[Dict[str, str]] = None
     for t in list(types.values()):
         if t.default_transport not in transports:
             raise RegistryError(
                 f"content type {t.name!r} names transport {t.default_transport!r}, "
                 "which nothing registers"
             )
-        if t.source_kind in known:
+        if t.source_kind in known.names:
             continue
-        if faults:
+        if brought_by is None:
+            brought_by = {x.name: e.name for e in load_extensions() for x in e.content_types()}
+        why = known.file_faults.get(brought_by.get(t.name, "")) or known.ontology_fault
+        if why:
             logger.error(
                 "content type %r is left out: its kind of source %r is not known, and %s",
                 t.name,
                 t.source_kind,
-                "; ".join(faults),
+                why,
             )
             del types[t.name]
             continue
         raise RegistryError(
             f"content type {t.name!r}: nobody declares the kind of source "
-            f"{t.source_kind!r}; there are {sorted(known)}. A module declares its own in "
+            f"{t.source_kind!r}; there are {sorted(known.names)}. A module declares its own in "
             "its part of the ontology (`source_kinds`)"
         )
     return types, transports

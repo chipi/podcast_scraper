@@ -341,6 +341,7 @@ def test_the_routes_of_reference_knowledge_ask_for_an_admin() -> None:
         "/api/assets/map",
         # The same entities, read through the graph engine.
         "/api/graph/presets/slice.reference",
+        "/api/graph/reference/catalogue",
     ):
         assert guard.is_operator_path(path), path
     assert not guard.is_operator_path("/api/knowledgeable")

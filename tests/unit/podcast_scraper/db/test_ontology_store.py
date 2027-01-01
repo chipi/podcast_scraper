@@ -264,6 +264,79 @@ def test_an_installed_module_the_database_does_not_hold_is_read_from_its_file(
     assert "threat_analysis" in ct.registry()[0] and "analysis" in ct.source_kinds()
 
 
+def test_an_older_part_in_the_database_does_not_stop_a_type_this_build_brings(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The database was filled by an earlier build, whose security module declared no kind of
+    source, or holds a person's copy without it. Installed code stands: the type is read, and a
+    fill of the others is not refused over it."""
+    monkeypatch.setattr(engines, "corpus_ro_engine", lambda: _Engine(conn))
+    ontology.ensure(conn)
+    security = next(m for m in ontology.stored(conn) if m.name == "security")
+    older = replace(security, version="1.1", source_kinds=(), sha256="older")
+    assert ontology.load(conn, older, by="ada")
+    ontology.forget()
+    assert "analysis" not in kt.registry().source_kinds
+    assert "threat_analysis" in ct.registry()[0] and "analysis" in ct.source_kinds()
+    # The copy is a person's and stays; a fill of the rest goes through.
+    assert ontology.ensure(conn) == []
+    assert ontology.load(conn, ontology.parse(SHOP), by="ada")
+
+
+def test_a_kind_only_the_database_declares_is_not_refused_while_it_cannot_be_read(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A person's module declares the kind, and the database is down when a process starts:
+    nobody can say the kind is undeclared, so that one type is left out and the others go on."""
+
+    def down() -> Any:
+        raise RuntimeError("connection refused")
+
+    monkeypatch.setattr(engines, "corpus_ro_engine", down)
+    ontology.forget()
+    with use_extensions([MEMO_DESK]), caplog.at_level(logging.ERROR):
+        types, _ = ct.registry()
+        assert "memo" not in types and {"podcast_episode", "news_article"} <= set(types)
+        assert "was not read from the database (connection refused)" in caplog.text
+        # The fault is kept with what was read: the database is not asked again for each question.
+        asked: list[int] = []
+        monkeypatch.setattr(engines, "corpus_ro_engine", lambda: asked.append(1) or down())
+        ct.registry()
+        ct.registry()
+        assert asked == []
+    ontology.forget()
+
+
+def test_a_broken_module_file_is_left_out_of_what_is_read_and_not_asked_for_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """With no database to ask, the ontology is what the files give. One module's broken file
+    is left out and said aloud; the core, the platform's types and the other modules are read,
+    and the files are read once, not with every question."""
+    bad = tmp_path / "memos.yaml"
+    bad.write_text("module: memos\nversion: '1'\nbogus: 1\n", "utf-8")
+    good = tmp_path / "shop.yaml"
+    good.write_text(SHOP, "utf-8")
+    broken = Extension(name="memos", ontology=(bad,))
+    whole = Extension(name="shop", ontology=(good,))
+    reads: list[str] = []
+    real = ontology.read
+    monkeypatch.setattr(ontology, "read", lambda path: reads.append(path.name) or real(path))
+    ontology.forget()
+    with use_extensions([broken, whole]), caplog.at_level(logging.ERROR):
+        found = kt.registry()
+        assert "shop.gadget" in found.entity_types and "product" in found.entity_types
+        assert set(found.modules) == {"core", "platform", "shop"}
+        assert "memos's ontology file is left out" in (ontology.fault() or "")
+        assert "memos's ontology file is left out" in caplog.text
+        before = len(reads)
+        assert kt.registry() is found and len(reads) == before
+        # A fill is not so forgiving: it takes every file or none.
+        with pytest.raises(kt.TypeRegistryError, match="unknown bogus"):
+            ontology.seed()
+    ontology.forget()
+
+
 def test_a_module_whose_file_cannot_be_read_does_not_stop_the_other_types(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -280,6 +353,13 @@ def test_a_module_whose_file_cannot_be_read_does_not_stop_the_other_types(
     ontology.forget()
     assert "memo" not in types and {"podcast_episode", "news_article"} <= set(types)
     assert "content type 'memo' is left out" in caplog.text and "unknown bogus" in caplog.text
+    # Another module's broken file is no reason to let an undeclared kind pass.
+    other = Extension(name="other", ontology=(bad,))
+    ontology.forget()
+    with use_extensions([MEMO_DESK, other]):
+        with pytest.raises(ct.RegistryError, match="nobody declares the kind of source 'memo'"):
+            ct.registry()
+    ontology.forget()
 
 
 def test_a_fill_brings_an_earlier_version_up_to_the_shipped_one(conn: Connection) -> None:

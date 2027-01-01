@@ -1,7 +1,8 @@
 """The graph API's routes (ADR-183): the catalogue and the presets.
 
-- ``GET /api/graph/catalogue``: the engine's constants (``db.graph.catalogue``), and the
-  reference layer's types from the ontology (``db.graph.reference_catalogue``).
+- ``GET /api/graph/catalogue``: the engine's constants (``db.graph.catalogue``).
+- ``GET /api/graph/reference/catalogue``: the reference layer's types, which are the ontology's
+  (``db.graph.reference_catalogue``). An admin's, as the ontology is.
 - ``slice.reference`` among the presets: one catalogued entity with what datasets state of it.
   An admin's alone, as ``/api/knowledge`` is (``app_operator_guard``), and computed per request.
 - ``GET /api/graph/presets/{name}``: a preset with its parameters as query strings (a list repeats
@@ -129,11 +130,19 @@ def _serve(name: str, raw: dict[str, Any], where: str, *, viewer: Viewer) -> Any
 
 @router.get("/graph/catalogue")
 def graph_catalogue(response: Response) -> dict[str, Any]:
-    """What this build's graph engine serves (decision 11): its constants, the same for every
-    revision, and under ``reference`` the reference layer's types, which are the ontology's and
-    so are read from the database (a loaded module is there within the cache's five minutes)."""
+    """What this build's graph engine serves (decision 11). The same for every revision, so it is
+    cached as long as the process runs."""
     response.headers["Cache-Control"] = "public, max-age=300"
-    return {**graph.catalogue(), "reference": graph.reference_catalogue()}
+    return graph.catalogue()
+
+
+@router.get("/graph/reference/catalogue")
+def graph_reference_catalogue(response: Response) -> dict[str, Any]:
+    """What the reference layer serves: the ontology's entity types and relationship types, each
+    with the module that declares it. The ontology is an admin's (``app_operator_guard``), so
+    this is not part of the open catalogue, and it is never kept by a shared cache."""
+    response.headers["Cache-Control"] = "private, no-cache"
+    return graph.reference_catalogue()
 
 
 @router.get("/graph/presets/{name}")

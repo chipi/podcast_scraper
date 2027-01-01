@@ -146,7 +146,8 @@ own gating, and nothing here describes rate limits, CORS, or the reverse proxy a
 | GET | `/api/corpus/news/item` | news | One news item's detail. | `item_id` (required), `path` |
 | GET | `/api/corpus/news/summary` | news | Counts over every shown news item: items, publishers, teasers (and videos), paywalled. | `path` |
 | GET | `/api/corpus/news/publishers` | news | Every publisher a shown news item names, with its item count, most items first. | `path` |
-| GET | `/api/graph/catalogue` | graph | The graph engine's constants ([ADR-183](../adr/ADR-183-the-graph-api.md)), and under `reference` the entity types and edge types of the reference layer, which are the ontology's and are read from the database. | — |
+| GET | `/api/graph/catalogue` | graph | The graph engine's constants ([ADR-183](../adr/ADR-183-the-graph-api.md)). | — |
+| GET | `/api/graph/reference/catalogue` | graph, admin | What the reference layer serves: the ontology's entity types and relationship types, each with the module that declares it, the derived and the candidate edge types, and the bound of `per_group`. Read from the database; never kept by a shared cache. | — |
 | GET | `/api/graph/presets/slice.reference` | graph, admin | The reference layer: one catalogued entity with its relationships and neighbours, each with the datasets and releases that state it, as a `graph-slice/1`. `seed` is the id it is shown as; an id that no shown dataset states is in `unknown_seeds`. Computed for each request. | `node`, `per_group` |
 | GET, POST | `/api/graph/presets/{name}` | graph | A graph preset with its parameters (as query strings on `GET`, as a JSON body on `POST` for long id lists). `GET` answers `If-None-Match` with 304; a bad parameter is 422 naming it. | preset parameters |
 | GET | `/api/graph/labels` | graph | The shown label of each id. | `ids` (repeats) |

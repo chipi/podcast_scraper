@@ -218,6 +218,10 @@ KEEP_SECONDS = 30.0
 _kept: Optional[tuple[float, Registry, bool]] = None
 #: The installed modules' files that a kept ontology was built from, when no database gave it.
 _for_modules: tuple[str, ...] = ()
+#: What the read that gave the kept ontology could not do (:func:`fault`), and the part of it
+#: that is about the database.
+_fault: Optional[str] = None
+_database_fault: Optional[str] = None
 #: The ontology a write names for everything it calls (:func:`within`).
 _named: ContextVar[Optional[Registry]] = ContextVar("ontology_named", default=None)
 
@@ -340,11 +344,12 @@ def _mapped(conn: Connection, registry: Registry) -> None:
 
 def _kinds_kept(registry: Registry) -> None:
     """Refuse an ontology under which an installed content type has no kind of source: every
-    process that reads that type would stop. A module that is removed whole is read from its
-    file again, so only a module that stays and drops the kind is refused."""
+    process that reads that type would stop. What an installed module's own file declares is
+    there whatever the database holds, so this is about a kind that only the database declares:
+    a module that a person loaded, and that is taken out or loses the kind."""
     from podcast_scraper import content_types as ct
 
-    known, _ = ct.declared_source_kinds(registry)
+    known = ct.declared_source_kinds(registry).names
     lost = sorted(
         f"{t.name} ({t.source_kind})" for t in ct.installed_types() if t.source_kind not in known
     )
@@ -599,8 +604,8 @@ def _installed() -> tuple[str, ...]:
 
 def forget() -> None:
     """Read the ontology again at the next question: after a load, and between tests."""
-    global _kept
-    _kept = None
+    global _kept, _fault, _database_fault
+    _kept, _fault, _database_fault = None, None, None
 
 
 @contextmanager
@@ -631,14 +636,49 @@ def _from_database() -> Optional[Registry]:
     return None
 
 
+def _from_files() -> tuple[Registry, Optional[str]]:
+    """The ontology as the files of this installation give it, for a reader that has no
+    database to ask, and what had to be left out. A module's file that cannot be read, or that
+    does not hold together with the others, is left out and said aloud: the platform's own types
+    and the other modules' are read all the same. (A fill takes :func:`seed`, which refuses.)"""
+    modules, faults = shipped(), []
+    from podcast_scraper.extensions import load_extensions
+
+    for extension in sorted(load_extensions(), key=lambda e: e.name):
+        for path in getattr(extension, "ontology", ()):
+            try:
+                one = read(Path(path))
+                build([*modules, one])
+            except Exception as exc:  # noqa: BLE001 - one module's fault is not the others'
+                why = (str(exc) or type(exc).__name__).splitlines()[0]
+                faults.append(f"{extension.name}'s ontology file is left out ({why})")
+                continue
+            modules.append(one)
+    return build(modules), "; ".join(faults) or None
+
+
+def fault() -> Optional[str]:
+    """What the last read of the ontology could not do: the database was there and could not be
+    read, or a module's file was left out. Nothing when what is kept is whole."""
+    return _fault
+
+
+def database_fault() -> Optional[str]:
+    """The part of :func:`fault` that is about the database: it was there and could not be read,
+    so what only it declares is not known to this process."""
+    return _database_fault
+
+
 def current() -> Registry:
     """The ontology this process reads: what the database holds. For a process with no database,
     or an installation that has loaded none yet, what it would be filled from. Read again every
     :data:`KEEP_SECONDS`, so that a module loaded by one process is seen by the others.
 
     A database that is there and cannot be read does not swap an installation's ontology for the
-    shipped one: what it gave last is kept, and the fault is said aloud each time."""
-    global _kept, _for_modules
+    shipped one: what it gave last is kept, and the fault is said aloud each time. What is kept
+    is kept for :data:`KEEP_SECONDS` whatever went wrong, so that a fault is not asked for again
+    with every question; :func:`fault` says what it was."""
+    global _kept, _for_modules, _fault, _database_fault
     named = _named.get()
     if named is not None:
         return named
@@ -648,15 +688,26 @@ def current() -> Registry:
         # those modules only.
         if _kept[2] or _for_modules == _installed():
             return _kept[1]
+    why: Optional[str] = None
     try:
         found = _from_database()
     except Exception as exc:  # noqa: BLE001 - a reader goes on with what it has
-        why = (str(exc) or type(exc).__name__).splitlines()[0]
-        logger.warning("ontology: not read from the database (%s)", why)
+        why = "the ontology was not read from the database ({})".format(
+            (str(exc) or type(exc).__name__).splitlines()[0]
+        )
+        logger.warning("ontology: %s", why)
         if _kept is not None and _kept[2]:
-            _kept = (now, _kept[1], True)
+            _kept, _fault, _database_fault = (now, _kept[1], True), why, why
             return _kept[1]
         found = None
-    _for_modules = _installed()
-    _kept = (now, found if found is not None else build(seed()), found is not None)
+    _database_fault = why
+    if found is None:
+        found_in_files, left_out = _from_files()
+        if left_out:
+            logger.error("ontology: %s", left_out)
+        why = "; ".join(w for w in (why, left_out) if w) or None
+        _kept = (now, found_in_files, False)
+    else:
+        _kept = (now, found, True)
+    _for_modules, _fault = _installed(), why
     return _kept[1]

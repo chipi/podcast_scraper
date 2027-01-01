@@ -73,6 +73,29 @@ def test_an_edges_class_is_what_its_relationship_type_declares(
     assert stated["weight"] == 1 and [s["dataset"] for s in stated["sources"]] == ["Catalogue"]
 
 
+def test_a_type_loaded_since_the_ontology_was_last_read_still_says_its_class(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """A process keeps the ontology for a while. A relationship type that a module brought in
+    the meantime is looked up again, so that no edge is served without its class."""
+    _load(conn, FIRST)
+    _show(conn)
+    whole = kt.registry()
+    without = replace(
+        whole,
+        relationship_types={
+            n: t for n, t in whole.relationship_types.items() if n != "security.uses"
+        },
+    )
+    answers = iter([without, whole])
+    monkeypatch.setattr("podcast_scraper.knowledge_types.registry", lambda: next(answers))
+    got = graph.slice_reference(conn, A.natural_id)
+    assert {e["class"] for e in got["edges"]} == {
+        whole.relationship_types["security.uses"].edge_class
+    }
+    ontology.forget()
+
+
 def test_the_show_rule_of_a_dataset_holds_in_the_graph(conn: Connection) -> None:  # noqa: F811
     _load(conn, FIRST)
     hidden = graph.slice_reference(conn, A.natural_id)

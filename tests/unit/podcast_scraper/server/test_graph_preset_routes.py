@@ -91,6 +91,7 @@ def test_post_carries_the_etag_and_never_answers_304(client: TestClient) -> None
         ("/api/graph/presets/slice.reference?node=object:x&per_group=0", ["query", "per_group"]),
         ("/api/graph/presets/slice.reference?node=object:x&per_group=many", ["query", "per_group"]),
         ("/api/graph/presets/slice.reference?node=object:x&budget=5", ["query", "budget"]),
+        ("/api/graph/presets/slice.reference?node=" + "x" * 1201, ["query", "node"]),
     ],
 )
 def test_a_bad_parameter_is_422_naming_it(client: TestClient, url: str, loc: list[str]) -> None:

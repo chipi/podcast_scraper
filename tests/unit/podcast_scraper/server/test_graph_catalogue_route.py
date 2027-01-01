@@ -45,10 +45,14 @@ def test_the_catalogue_route_serves_it_and_health_says_the_graph_api_is_there(
     monkeypatch.setattr(health, "_corpus_revision", lambda: 7)
     client = TestClient(create_app(output_dir=tmp_path))
     resp = client.get("/api/graph/catalogue")
-    # The engine's constants, and the reference layer's types as the ontology holds them.
-    assert resp.status_code == 200
-    assert resp.json() == {**graph.catalogue(), "reference": graph.reference_catalogue()}
-    assert "slice.reference" in resp.json()["presets"]
+    assert resp.status_code == 200 and resp.json() == graph.catalogue()
+    # The open catalogue names the preset and gives away nothing of the ontology, which is an
+    # admin's: the reference layer's types have a catalogue of their own.
+    assert "slice.reference" in resp.json()["presets"] and "reference" not in resp.json()
+    assert "security." not in resp.text and "potentially" not in resp.text
+    own = client.get("/api/graph/reference/catalogue")
+    assert own.status_code == 200 and own.json() == graph.reference_catalogue()
+    assert own.headers["cache-control"] == "private, no-cache"
     body = client.get("/api/health").json()
     assert body["graph_api"] is True and body["corpus_revision"] == 7
 

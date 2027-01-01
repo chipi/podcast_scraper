@@ -79,10 +79,11 @@ The work that replaced it made nine decisions. None had an ADR.
     code: an edge's type is a relationship type of the ontology, with the class that type declares. The
     relationships specific to a module are declared by that module in its ontology file; the general ones
     are the platform's. So a module's part of the graph is there when its ontology module is loaded, and a
-    module writes no graph code. The engine's catalogue lists these types under `reference`, read from the
-    database. The layer keeps the show rule of a dataset and reads joined entities as one. It is an
-    admin's, as `/api/knowledge` is, and is computed for each request, because what it reads changes
-    without the corpus revision moving. This extends ADR-183, decision 2, with a layer inside the corpus
+    module writes no graph code. The layer has a catalogue of its own, `GET /api/graph/reference/catalogue`,
+    which lists these types as the database holds them; the engine's open catalogue names the preset and
+    nothing of the ontology. The layer keeps the show rule of a dataset and reads joined entities as one.
+    The preset and its catalogue are an admin's, as `/api/knowledge` is. The preset is computed for each
+    request, because what it reads changes without the corpus revision moving. This extends ADR-183, decision 2, with a layer inside the corpus
     schema.
 
 ## Rationale

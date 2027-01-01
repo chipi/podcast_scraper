@@ -61,15 +61,17 @@ Dates are the commit dates on `main`.
   sources in its ontology file, under `source_kinds` (name, label, definition); the platform declares
   `podcast` and `news`. A type whose kind nobody declares is refused when the types are registered, not
   when the type is built. An extension whose type used `social`, `advisory` or `report` declares that kind.
-  The kinds are read from the ontology in the database; a module that is installed and whose part the
-  database does not hold yet is read from its own file. A load that would leave an installed type without
-  its kind is refused.
+  A kind is there when the ontology in the database declares it, or the ontology file of an installed
+  module does: installed code stands whatever the database holds, and a module that a person loaded
+  declares a kind as a shipped one does. A load that would leave an installed type without its kind is
+  refused. A module's ontology file that cannot be read leaves out that module's types, with an error in
+  the log, and no other type.
 - **A module's relationships are in the graph with no graph code**
   ([ADR-191](../adr/ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md), decision 10). The
   graph engine has one reference layer, the preset `slice.reference`: a catalogued entity with what
   datasets state of it, as a `graph-slice/1`. Its edge types are the ontology's relationship types, so a
   relationship type that a module declares in its ontology file is served, and is listed in
-  `GET /api/graph/catalogue` under `reference`, when that module is loaded. `GET /api/knowledge/entity` is
+  `GET /api/graph/reference/catalogue` (an admin's, as the preset is), when that module is loaded. `GET /api/knowledge/entity` is
   removed; Studio reads the preset.
 - **Studio: a module adds a main tab, and a view inside a tab.** Two new points in
   `web/workbench/src/extensions`: `mainTabs` (a tab after Graph, with `adminOnly` for a page whose routes

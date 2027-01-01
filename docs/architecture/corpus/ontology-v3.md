@@ -135,9 +135,8 @@ Every evidence span (GI 4.0's quotes; any later evidence) carries:
   platform declares the kinds of its own types, `podcast` and `news`; a module that brings a
   content type declares the kind of its sources, with a label and a definition, in its part of the
   ontology (`source_kinds`): the security module brings `analysis`. `test` is the test-only
-  type's. A type whose kind nobody declares is refused when the types are registered. The kinds
-  are read from the ontology in the database, and from an installed module's own file until its
-  part is there.
+  type's. A type whose kind nobody declares is refused when the types are registered. A kind
+  is there when the ontology in the database declares it, or an installed module's own file does.
 - **Item times** come from the transport in the item's metadata under the names above
   (`published_at`, `filed_at`, `period_start`, `period_end`, `observed_at`). `ingested_at` is set by
   the run.

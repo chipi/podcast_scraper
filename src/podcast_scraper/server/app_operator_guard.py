@@ -69,6 +69,8 @@ _OPERATOR_BASES = (
     # The same entities as the graph's reference layer: one preset of an API that is otherwise
     # every signed-in person's.
     "/api/graph/presets/slice.reference",
+    # What that layer serves is the ontology: its types and the modules that declare them.
+    "/api/graph/reference",
 )
 
 
