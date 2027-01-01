@@ -4,11 +4,29 @@ default pytest-of-<user> trees filled the X3's /tmp tmpfs to 100% of its inodes 
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+from typing import Iterator
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[4]
+
+
+@pytest.fixture
+def scratch() -> Iterator[Path]:
+    # Not under tmp_path: where TMPDIR is unset (a CI runner) tmp_path is under /tmp, which the
+    # script refuses as TMPDIR, so it would never reach pytest. The checkout's .tmp/ is gitignored.
+    (ROOT / ".tmp").mkdir(exist_ok=True)
+    path = Path(tempfile.mkdtemp(prefix="gates-basetemp-", dir=ROOT / ".tmp"))
+    assert path.parts[:2] != ("/", "tmp"), f"the script refuses a TMPDIR under /tmp: {path}"
+    try:
+        yield path
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
 
 
 def _repo(tmp_path: Path) -> tuple[Path, Path]:
@@ -78,10 +96,8 @@ def _basetemp(run: str) -> str:
     return next(a for a in run.split() if a.startswith("--basetemp=")).removeprefix("--basetemp=")
 
 
-def test_pytest_runs_with_its_basetemp_under_tmpdir(tmp_path: Path) -> None:
+def test_pytest_runs_with_its_basetemp_under_tmpdir(tmp_path: Path, scratch: Path) -> None:
     repo, calls = _repo(tmp_path)
-    scratch = tmp_path / "scratch"
-    scratch.mkdir()
     _gates(repo, str(scratch))
     runs = _pytest_calls(calls)
     assert len(runs) == 1, runs
@@ -89,12 +105,10 @@ def test_pytest_runs_with_its_basetemp_under_tmpdir(tmp_path: Path) -> None:
     assert Path(_basetemp(runs[0])).name.startswith("gates-changed-pytest.")
 
 
-def test_each_run_has_its_own_basetemp_and_removes_it(tmp_path: Path) -> None:
+def test_each_run_has_its_own_basetemp_and_removes_it(tmp_path: Path, scratch: Path) -> None:
     # pytest empties --basetemp when it starts: two runs sharing one would delete each other's
     # live temp trees.
     repo, calls = _repo(tmp_path)
-    scratch = tmp_path / "scratch"
-    scratch.mkdir()
     _gates(repo, str(scratch))
     _gates(repo, str(scratch))
     runs = _pytest_calls(calls)
