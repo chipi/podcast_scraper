@@ -43,12 +43,25 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
         help="store which entities are one, and a person's word on two of them",
         description="`rebuild` works the joins out and stores them, as `refresh` does at its end. "
         "`join` and `apart` record a person's word on two entities, `withdraw` takes it back, and "
-        "each takes effect at once. `decisions` lists the words that stand.",
+        "each takes effect at once. `decisions` lists the words that stand. `check` puts the pairs "
+        "that the rules only propose to the language model of the given configuration, keeps "
+        "its answers, and rebuilds: a `same` joins where no limit of the rules is broken. "
+        "`answers` lists the kept answers.",
     )
-    same.add_argument("what", choices=("rebuild", "join", "apart", "withdraw", "decisions"))
+    same.add_argument(
+        "what",
+        choices=("rebuild", "join", "apart", "withdraw", "decisions", "check", "answers"),
+    )
     same.add_argument("ids", nargs="*", help="the two entities, by id, for join, apart, withdraw")
     same.add_argument("--by", help="who decides this")
     same.add_argument("--reason", default="", help="why")
+    same.add_argument(
+        "--config",
+        help="for check: the platform configuration file whose summary provider is asked",
+    )
+    same.add_argument(
+        "--limit", type=int, default=2000, help="for check: the most questions asked in one run"
+    )
     sub.add_parser(
         "refresh", help="fetch every source that is kept up to date, and load what is new"
     )
@@ -200,6 +213,15 @@ def _same(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
         with read_connection(corpus_ro_engine()) as conn:
             print(json.dumps(knowledge_same.decisions(conn), indent=2))
         return 0
+    if args.what == "answers":
+        from podcast_scraper.db import knowledge_check
+        from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+
+        with read_connection(corpus_ro_engine()) as conn:
+            print(json.dumps(knowledge_check.answers(conn), indent=2))
+        return 0
+    if args.what == "check":
+        return _check(args, engine, order)
     said: Any = None
     if args.what != "rebuild":
         if len(args.ids) != 2 or not (args.by or "").strip():
@@ -228,6 +250,115 @@ def _same(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
         return 1
     print(json.dumps({"decision": said, "stored": stored} if said else stored, indent=2))
     return 0
+
+
+#: How many answers are kept at a time, so that a run that is stopped keeps what it asked.
+_KEPT_AT_A_TIME = 25
+#: After this many questions in a row that the provider fails, the run stops.
+_FAILS = 5
+
+
+def _asker(path: str) -> tuple[Any, str]:
+    """The function that puts a use case to the summary provider of the configuration at
+    ``path``, and the name the answers are kept under: the provider and its model."""
+    from podcast_scraper import config
+    from podcast_scraper.summarization.factory import create_summarization_provider
+    from podcast_scraper.utils.provider_metrics import ProviderCallMetrics
+
+    cfg = config.Config(**config.load_config_file(path))
+    provider: Any = create_summarization_provider(cfg)
+    provider.initialize()
+    model = getattr(cfg, f"{cfg.summary_provider}_summary_model", None) or cfg.summary_model
+
+    def ask(use: Any) -> str:
+        reply = provider.summarize(
+            text="",
+            episode_title=None,
+            episode_description=None,
+            params={"use_case": use},
+            pipeline_metrics=None,
+            call_metrics=ProviderCallMetrics(),
+        )
+        return str(reply.get("summary") or "") if isinstance(reply, dict) else str(reply or "")
+
+    return ask, f"{cfg.summary_provider}:{model}"
+
+
+def _check(args: argparse.Namespace, engine: Any, order: Sequence[str]) -> int:
+    """Put the proposed pairs to the configured language model, keep its answers, and rebuild.
+    No lock is held while the model is asked: the pairs are read first, and the answers are
+    written a few at a time."""
+    from podcast_scraper import knowledge_check as kc, ontology
+    from podcast_scraper.db import knowledge_check, knowledge_same, knowledge_store as store
+    from podcast_scraper.db.engines import corpus_ro_engine, read_connection
+    from podcast_scraper.db.leases import LeaseRefused
+
+    if not args.config:
+        print(
+            "`same check` takes --config: the configuration whose provider is asked",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        ask, checker = _asker(args.config)
+    except Exception as exc:  # noqa: BLE001 - whatever stops a provider from starting
+        print(f"no provider to ask, nothing was written: {exc}", file=sys.stderr)
+        return 1
+    with read_connection(corpus_ro_engine()) as conn:
+        questions, settled, passed_over = knowledge_check.pending(conn, checker, order)
+    said: dict[str, int] = {}
+    left = max(0, len(questions) - max(0, args.limit))
+    rows, fails, stopped = list(settled), 0, ""
+
+    def keep(these: list) -> None:
+        with store.writing(engine, "same-check"), engine.begin() as conn:
+            knowledge_check.record(conn, these)
+
+    try:
+        for question in questions[: max(0, args.limit)]:
+            use = kc.use_case(question.rule, question.why, question.first, question.second)
+            try:
+                got = kc.answer_of(ask(use))
+            except Exception as exc:  # noqa: BLE001 - one question lost, the run goes on
+                fails += 1
+                said["the provider failed"] = said.get("the provider failed", 0) + 1
+                if fails >= _FAILS:
+                    stopped = f"the provider failed {_FAILS} times in a row: {exc}"
+                    break
+                continue
+            fails = 0
+            if got is None:
+                said["a reply that is no answer"] = said.get("a reply that is no answer", 0) + 1
+                continue
+            said[got[0]] = said.get(got[0], 0) + 1
+            rows.append(knowledge_check.answered(question, got[0], got[1], checker))
+            if len(rows) >= _KEPT_AT_A_TIME:
+                keep(rows)
+                rows = []
+        keep(rows)
+        with (
+            store.writing(engine, "same-rebuild"),
+            engine.begin() as conn,
+            ontology.within(ontology.for_writing(conn)),
+        ):
+            stored = knowledge_same.rebuild(conn, order)
+    except LeaseRefused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 1
+    report = {
+        "checker": checker,
+        "question": kc.QUESTION,
+        "asked": sum(v for k, v in said.items()),
+        "answers": said,
+        "answered_without_asking": len(settled),
+        "passed_over": passed_over,
+        "left_for_the_next_run": left,
+        "stored": stored,
+    }
+    if stopped:
+        report["stopped"] = stopped
+    print(json.dumps(report, indent=2))
+    return 1 if stopped else 0
 
 
 def _ontology(args: argparse.Namespace) -> int:
@@ -616,7 +747,9 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         return _reference(args)
     if args.action == "settings":
         return _settings(args)
-    writes = args.action in _WRITES and not (args.action == "same" and args.what == "decisions")
+    writes = args.action in _WRITES and not (
+        args.action == "same" and args.what in ("decisions", "answers")
+    )
     if writes and _filled():
         return 1
     try:

@@ -134,6 +134,8 @@ node with the relationships of them all.
 | `podcast_scraper knowledge same apart <id> <id> --by <who>` | records your word that two entities are not one, against any rule |
 | `podcast_scraper knowledge same withdraw <id> <id> --by <who>` | takes your word back; the record of it stays |
 | `podcast_scraper knowledge same decisions` | lists the words that stand |
+| `podcast_scraper knowledge same check --config <file>` | puts the pairs that the rules only propose to the language model of that configuration's summary provider, keeps its answers and rebuilds. `--limit` caps the questions of one run |
+| `podcast_scraper knowledge same answers` | lists the kept answers, with the reason, the model and when |
 
 Your word takes effect at once. It does not join two entities of one catalogue behind that catalogue's back: such a
 set is held and reported.

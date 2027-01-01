@@ -23,7 +23,7 @@ export interface KnowledgeSame {
   entity_type: string
   props: Record<string, unknown>
   datasets: string[]
-  why: { with: string; rule: 'number' | 'name' | 'person' | string; basis: string }[]
+  why: { with: string; rule: 'number' | 'name' | 'person' | 'declared' | 'checked' | string; basis: string }[]
 }
 
 export interface KnowledgeNode {

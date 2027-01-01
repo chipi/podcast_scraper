@@ -20,6 +20,7 @@ from podcast_scraper.db.schema import (
     dataset_releases,
     datasets,
     entities,
+    entity_same_checks,
     entity_same_decisions,
 )
 from podcast_scraper.knowledge_types import registry
@@ -117,11 +118,21 @@ def found(conn: Connection, order: Sequence[str] = ()) -> tuple[list[kj.Member],
     kinds = kj.Kinds.of(registry().entity_types.values())
     d = entity_same_decisions
     said = conn.execute(select(d.c.a, d.c.b, d.c.kind).where(d.c.withdrawn_at.is_(None))).all()
+    # A person's word on a pair stands above a module's and a checker's.
+    decided = {(r.a, r.b) for r in said}
+    known = [p for p in registry().known_pairs if (p.a, p.b) not in decided]
+    c = entity_same_checks
+    checked = conn.execute(select(c.c.a, c.c.b).where(c.c.answer == "same")).all()
     return things, kj.plan(
         things,
         accept=[(r.a, r.b) for r in said if r.kind == "same"],
-        apart=[(r.a, r.b) for r in said if r.kind == "apart"],
+        apart=[
+            *((r.a, r.b) for r in said if r.kind == "apart"),
+            *((p.a, p.b) for p in known if p.kind == "apart"),
+        ],
         parts=parts(conn),
+        declared=[(p.a, p.b) for p in known if p.kind == "same"],
+        checked=[(r.a, r.b) for r in checked if (r.a, r.b) not in decided],
         order=order,
         kinds=kinds,
     )

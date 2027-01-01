@@ -83,6 +83,93 @@ def test_a_dataset_with_two_things_of_a_name_joins_none_by_it() -> None:
     }
 
 
+def test_a_name_that_any_dataset_uses_twice_joins_nothing() -> None:
+    """Two datasets each have one Medusa, a third has two: the name names more than one thing
+    somewhere, so it does not say that the first two are one."""
+    things = [
+        m("a", "x", "Medusa", MALWARE),
+        m("b", "y", "MEDUSA", MALWARE),
+        m("c", "z", "Medusa", MALWARE),
+        m("d", "z", "Medusa", MALWARE),
+    ]
+    found = plan(things)
+    assert joined(found) == []
+    assert ("a", "b", "a dataset has two things of this name") in {
+        (p.a, p.b, p.why) for p in found.proposed
+    }
+    # With the third dataset's second entry gone, the name joins the three.
+    assert joined(plan(things[:3])) == [("a", "b", "c")]
+
+
+def test_what_a_checker_calls_the_same_joins_behind_the_limits() -> None:
+    lazarus = m("a", "x", "Lazarus Group", names=("Moonstone Sleet",))
+    things = [lazarus, m("b", "y", "Moonstone Sleet")]
+    assert joined(plan(things)) == []
+    found = plan(things, checked=[("b", "a")])
+    assert joined(found) == [("a", "b")] and found.proposed == []
+    assert found.joined[0].reasons == (kj.Reason("a", "b", kj.CHECKED, "read"),)
+
+
+def test_a_checker_cannot_put_two_things_of_one_dataset_into_a_set() -> None:
+    """MISP's FIN7 is ATT&CK's FIN7 by name, and lists Carbanak among its names. A checker that
+    calls it the same as ATT&CK's Carbanak would make one thing of two ATT&CK groups: the pair
+    is refused, and what the name joined stays joined."""
+    things = [
+        m("misp", "x", "FIN7", names=("Carbanak",)),
+        m("fin7", "y", "FIN7"),
+        m("carbanak", "y", "Carbanak"),
+    ]
+    found = plan(things, checked=[("misp", "carbanak")])
+    assert joined(found) == [("fin7", "misp")]
+    assert found.proposed == [
+        kj.Proposal(
+            "carbanak",
+            "misp",
+            "a checker calls them the same, in a set with two things of the dataset y",
+        )
+    ]
+    assert kj.limit_between(plan(things), things, "misp", "carbanak") == (
+        "two things of the dataset y"
+    )
+    assert kj.limit_between(plan(things), things, "misp", "fin7") is None
+
+
+def test_a_checker_joins_no_different_kinds_and_not_against_a_person() -> None:
+    things = [m("a", "x", "Sliver", names=("Slvr",)), m("b", "y", "Slvr", MALWARE)]
+    found = plan(things, checked=[("a", "b")])
+    assert joined(found) == []
+    assert found.proposed[0].why == "a checker calls them the same, and they are of different kinds"
+    groups = [m("a", "x", "One", names=("Uno",)), m("b", "y", "Uno")]
+    assert joined(plan(groups, checked=[("a", "b")], apart=[("a", "b")])) == []
+    # A pair naming an id that is not there is passed over.
+    assert joined(plan(groups, checked=[("a", "gone")])) == []
+
+
+def test_what_a_module_declares_the_same_joins_as_a_checked_pair_does() -> None:
+    things = [m("a", "x", "PwndLocker"), m("b", "y", "ProLock"), m("c", "y", "PwndLocker")]
+    found = plan(things, declared=[("a", "b")])
+    # The name joined a and c first; b is of c's dataset, so the declared pair is refused.
+    assert joined(found) == [("a", "c")]
+    assert found.proposed == [
+        kj.Proposal(
+            "a", "b", "a module declares them the same, in a set with two things of the dataset y"
+        )
+    ]
+    alone = plan(things[:2], declared=[("a", "b")])
+    assert joined(alone) == [("a", "b")]
+    assert alone.joined[0].reasons == (kj.Reason("a", "b", kj.DECLARED, "a module"),)
+
+
+def test_without_declared_or_checked_pairs_the_plan_is_what_it_was() -> None:
+    things = [
+        m("b", "y", "Turla"),
+        m("a", "x", "Turla"),
+        m("d", "y", "Akira"),
+        m("c", "x", "Akira"),
+    ]
+    assert plan(things) == plan(things, declared=[], checked=[])
+
+
 def test_another_name_only_proposes() -> None:
     lazarus = m("a", "x", "Lazarus Group", names=("Moonstone Sleet",))
     found = plan([lazarus, m("b", "y", "Moonstone Sleet")])
@@ -240,6 +327,19 @@ def test_the_joins_are_evidence_one_entry_for_each_number_name_and_person() -> N
     # What is held or only proposed is no evidence.
     apart = [m("a", "x", "FIN7", numbers=["G8"]), m("b", "y", "FIN7", numbers=["G46"])]
     assert kj.evidence(plan(apart), apart, {}) == []
+    # What a module declares and what a checker read are entries of their own, one for each pair.
+    more = [
+        m("a", "x", "One", names=("Uno",)),
+        m("b", "y", "Uno"),
+        m("c", "x", "Two"),
+        m("d", "y", "Dos"),
+    ]
+    later = kj.evidence(plan(more, checked=[("a", "b")], declared=[("c", "d")]), more, releases)
+    assert [(e["source"], e["ids"]) for e in later] == [
+        ("checked", ["a", "b"]),
+        ("declared", ["c", "d"]),
+    ]
+    assert later[0]["rule"] == kj.RULES and "rule" not in later[1]
 
 
 def test_what_is_one_is_asked_by_id() -> None:

@@ -1,0 +1,18 @@
+Why they were put side by side: {{ why }}
+{% for side in sides %}
+ENTRY {{ side.letter }}
+{%- for said in side.says %}
+- catalogue: {{ said.dataset }}
+  name: {{ said.label }}
+{%- for label, value in said.properties %}
+  {{ label }}: {{ value }}
+{%- endfor %}
+{%- endfor %}
+{%- if side.near %}
+  related in the catalogues:
+{%- for words, names in side.near %}
+  - {{ words }}: {{ names | join(", ") }}
+{%- endfor %}
+{%- endif %}
+{% endfor %}
+Are ENTRY A and ENTRY B one and the same thing?

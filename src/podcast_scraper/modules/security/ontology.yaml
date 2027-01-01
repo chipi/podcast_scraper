@@ -49,6 +49,7 @@ entity_types:
   - reference
   is_kind: true
   joins_by_name: true
+  same_by_reading: "The entries are of malware or tools. They are one thing when they are the same program or code family: a port to another operating system, a later version, a rename, and a builder with its payload all count as one. Another program that was derived from it and is tracked as a family of its own is another thing. So is a program of another maker that happens to carry the name."
   family: software
   apart_where:
   - android
@@ -70,6 +71,7 @@ entity_types:
   - reference
   is_kind: true
   joins_by_name: true
+  same_by_reading: "The entries are of malware or tools. They are one thing when they are the same program or code family: a port to another operating system, a later version, a rename, and a builder with its payload all count as one. Another program that was derived from it and is tracked as a family of its own is another thing. So is a program of another maker that happens to carry the name."
   family: software
   apart_where:
   - android
@@ -90,6 +92,7 @@ entity_types:
   origins:
   - reference
   joins_by_name: true
+  same_by_reading: "The entries are of threat groups. They are one thing when they are the same actor: two vendors' names for one actor count as one. A group and a part of it, a group and its successor, two groups of one country, and a group and a campaign of it are two things."
 - name: security.campaign
   core: event
   label: Campaign
@@ -568,3 +571,28 @@ looks:
 - {type: security.*, id_prefix: 'object:stix:x-mitre-detection-strategy--', icon: icons/mitre/x-mitre-detection-strategy.svg, icon_form: on_disc, icon_disc: '42.5', icon_credit: *mitre_made}
 # MITRE draws a tactic as a square.
 - {type: security.*, id_prefix: 'object:stix:x-mitre-tactic--', icon: icons/mitre/x-mitre-tactic.png, icon_form: whole, shape: round-rectangle, icon_credit: *mitre_own}
+known_pairs:
+- a: "object:malpedia:win.pandora"
+  b: "object:stix:malware--a545456a-f9a7-47ad-9ea6-8b017def38d1"
+  kind: apart
+  why: "Malpedia's Pandora is a ransomware obtained in 2022; ATT&CK's Pandora is a kernel rootkit with a backdoor, used by Threat Group-3390 since 2020. One name, two programs."
+- a: "object:malpedia:win.dcrat"
+  b: "object:stix:tool--2f481072-e9f8-4452-be00-d1d7e43c2edc"
+  kind: apart
+  why: "Malpedia's DCRat is DarkCrystal RAT; ATT&CK's DCRAT is described as a variant of the open-source AsyncRAT. Two code bases that share a short name."
+- a: "object:malpedia:win.eternal_petya"
+  b: "object:stix:malware--2eaa5319-5e1e-4dd7-bbc4-566fced3964a"
+  kind: apart
+  why: "EternalPetya is NotPetya, the wiper of June 2017; Bad Rabbit is the ransomware of October 2017. They share code and a name among Malpedia's other names, and are tracked as two families."
+- a: "object:malpedia:win.petrwrap"
+  b: "object:stix:malware--5719af9d-6b16-46f9-9b28-fb019541ddbb"
+  kind: apart
+  why: "PetrWrap is a criminal ransomware of March 2017 that wraps a Petya sample; NotPetya is the wiper of June 2017. 'Petrwrap' among NotPetya's names is an early misnaming."
+- a: "object:malpedia:elf.chaos"
+  b: "object:stix:malware--5bcd5511-6756-4824-a692-e8bb109364af"
+  kind: apart
+  why: "Malpedia's Chaos for Linux is the malware written in Go that evolved from Kaiji; ATT&CK's Chaos is an older Linux backdoor that spreads by SSH brute force and opens a reverse shell. Three programs are called Chaos."
+- a: "object:malpedia:win.chaos"
+  b: "object:stix:malware--5bcd5511-6756-4824-a692-e8bb109364af"
+  kind: apart
+  why: "Malpedia's Chaos for Windows is a ransomware builder of 2021; ATT&CK's Chaos is a Linux backdoor. Three programs are called Chaos."

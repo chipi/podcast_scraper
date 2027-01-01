@@ -63,16 +63,20 @@ const same = computed(() =>
     why: [
       ...new Set(
         one.why.map((w) =>
-          w.rule === 'number'
-            ? `the same number, ${w.basis}`
-            : w.rule === 'name'
-              ? 'the same name'
-              : 'a person joined them',
+          w.rule === 'number' ? `the same number, ${w.basis}` : (JOINED_BY[w.rule] ?? `joined by ${w.rule}`),
         ),
       ),
     ].join('; '),
   })),
 )
+
+/** Why two entries are shown as one, by the rule that joined them; a number says which. */
+const JOINED_BY: Record<string, string> = {
+  name: 'the same name',
+  person: 'a person joined them',
+  declared: 'its module knows them to be one',
+  checked: 'a language model read both and called them one',
+}
 
 /** Whose picture its icon is: the licence of some asks that it be said where the icon is shown. */
 const iconCredit = computed(() => (thing.value ? iconCreditOf(thing.value.id, thing.value.entity_type) : null))

@@ -85,6 +85,13 @@ Dates are the commit dates on `main`.
   licences. An icon is named by its file only (a module that writes `icon_data` itself is refused), a look
   by the beginning of an id begins with `object:<catalogue>:`, and an icon says whose it is (`icon_credit`),
   which Studio shows with the entity.
+- **A module says what makes two entries of a kind one, and which pairs it knows.** Two new things in a
+  module's ontology file. `same_by_reading` on an entity type: the rule a checker of proposed joins is given
+  for that kind (kinds of one family state one rule; none means the kind is never checked). `known_pairs`:
+  pairs of ids the module knows to be `same` or `apart`, with why, which the joining rules read. The checker
+  itself is the platform's and names no vertical: `knowledge same check --config <file>` asks the configured
+  summary provider and keeps the answers (`entity_same_checks`). The joining rules are `reference-joins/2`: a
+  name that any dataset uses twice joins nothing.
 - **A stylesheet entry of Studio's graph may say when its rules change.** `GraphStylesheetEntry.version()`
   is optional: a number read reactively. When it changes, the canvas builds its stylesheet again for what is
   drawn. For rules that depend on what arrives after the graph is drawn, as the looks of catalogued types do.

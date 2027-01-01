@@ -89,7 +89,12 @@ describe('the details of a catalogued entity are shown by what its type declares
               entity_type: 'security.group',
               props: { role: 'initial access broker', aliases: ['Gold Melody'], file: 'https://b.test/y.pdf' },
               datasets: ['Matrix'],
-              why: [{ with: 'g', rule: 'name', basis: 'spider' }],
+              why: [
+                { with: 'g', rule: 'name', basis: 'spider' },
+                { with: 'g', rule: 'checked', basis: 'read' },
+                { with: 'g', rule: 'declared', basis: 'a module' },
+                { with: 'g', rule: 'number', basis: 'mitre-attack:G1' },
+              ],
             },
           ],
         },
@@ -160,6 +165,10 @@ describe('the details of a catalogued entity are shown by what its type declares
 
   it('shows what each joined catalogue says more than the first', () => {
     const same = open().get('[data-testid="knowledge-same"]').text()
+    // Each rule that joined them is said in words: a name, a model that read both, the module, a number.
+    expect(same).toContain(
+      'Joined by the same name; a language model read both and called them one; its module knows them to be one; the same number, mitre-attack:G1.',
+    )
     expect(same).toContain('Role')
     expect(same).toContain('initial access broker')
     // Another catalogue's file is another file, though both are shown by a link alone.

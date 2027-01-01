@@ -82,7 +82,7 @@ def test_the_report_says_what_is_one_what_is_held_and_what_is_proposed(conn: Con
         "Megazord (test/other)",
     ]
     doc = knowledge_members.evidence(conn)
-    assert doc["version"] == 1 and doc["alias_rule"]["rule"] == "reference-joins/1"
+    assert doc["version"] == 1 and doc["alias_rule"]["rule"] == "reference-joins/2"
     assert [(e["source"], e["releases"]) for e in doc["groups"]] == [
         ("alias", {"test/catalogue": "1:v1", "test/other": "1:v1"}),
         ("identifier", {"test/catalogue": "1:v1", "test/other": "1:v1"}),

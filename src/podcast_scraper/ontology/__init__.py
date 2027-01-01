@@ -37,6 +37,7 @@ from podcast_scraper.knowledge_types import (
     EntityType,
     ICON_BYTES,
     ICON_MEDIA,
+    KnownPair,
     Look,
     Module,
     PLATFORM,
@@ -135,6 +136,7 @@ def parse(text: str, source: str = "") -> Module:
         "source_kinds",
         "properties",
         "looks",
+        "known_pairs",
     }
     unknown = sorted(set(doc) - known)
     if unknown:
@@ -177,6 +179,7 @@ def parse(text: str, source: str = "") -> Module:
         source_kinds=each("source_kinds", SourceKind),
         properties=each("properties", Property),
         looks=_from_files_only(each("looks", Look), where),
+        known_pairs=each("known_pairs", KnownPair),
         sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
     )
 
@@ -306,6 +309,7 @@ def stored(conn: Connection) -> list[Module]:
     kinds = of(t.ontology_source_kinds, SourceKind)
     said = of(t.ontology_properties, Property)
     drawn = of(t.ontology_looks, Look)
+    paired = of(t.ontology_known_pairs, KnownPair)
     rules: dict[str, list[Rule]] = {}
     held = select(t.ontology_rules).order_by(t.ontology_rules.c.position)
     for row in conn.execute(held).mappings():
@@ -330,6 +334,7 @@ def stored(conn: Connection) -> list[Module]:
                 source_kinds=tuple(kinds.get(row["name"], ())),
                 properties=tuple(said.get(row["name"], ())),
                 looks=tuple(drawn.get(row["name"], ())),
+                known_pairs=tuple(paired.get(row["name"], ())),
                 sha256=row["sha256"],
             )
             for row in rows
@@ -477,6 +482,7 @@ def _write(conn: Connection, module: Module, by: str) -> None:
         (t.ontology_source_kinds, module.source_kinds),
         (t.ontology_properties, module.properties),
         (t.ontology_looks, module.looks),
+        (t.ontology_known_pairs, module.known_pairs),
     ):
         if things:
             conn.execute(insert(table), _rows(module, things))

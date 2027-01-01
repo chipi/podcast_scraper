@@ -93,6 +93,10 @@ class EntityType:
     #: Values of ``platforms`` that set a thing apart: one that runs on these only is not joined by
     #: name with one that runs on none of them.
     apart_where: frozenset[str] = frozenset()
+    #: What makes two entries of different datasets one entity, for a reader of what each says:
+    #: the rule a checker is given when a pair is proposed and no number settles it. Empty: its
+    #: pairs are never put to a checker. Kinds of one family say the same.
+    same_by_reading: str = ""
 
     #: Why it is modelled so, where that is not plain from the definition.
     note: str = ""
@@ -302,6 +306,21 @@ class SourceKind:
     definition: str
 
 
+@dataclass(frozen=True)
+class KnownPair:
+    """Two entities of different datasets that a module knows to be one (``same``) or two
+    (``apart``), by their ids: what reading the catalogues settled once, so that no rule and no
+    checker has to find it again. The joining rules read it: ``apart`` as a person's decision is
+    read, ``same`` as evidence that the rules' limits still hold."""
+
+    a: str
+    b: str
+    kind: str
+    why: str
+
+
+KNOWN_PAIR_KINDS = ("same", "apart")
+
 #: The rules some code works out, each with the levels that code knows by name and the steps it
 #: follows. A module declares a rule's words, the order of its levels (the most direct first) and
 #: the core relationship each follows; it cannot declare a rule, a level or a number of steps
@@ -362,6 +381,7 @@ class Module:
     source_kinds: Tuple[SourceKind, ...] = ()
     properties: Tuple[Property, ...] = ()
     looks: Tuple[Look, ...] = ()
+    known_pairs: Tuple[KnownPair, ...] = ()
     #: Of the text it was read from, so that the same text is not loaded twice.
     sha256: str = field(default="", compare=False)
 
@@ -394,6 +414,23 @@ class Registry:
     #: the longest beginning first.
     looks: Mapping[str, Look] = field(default_factory=dict)
     looks_by_id: Tuple[Look, ...] = ()
+    #: The pairs the modules know to be one entity or two, each with the smaller id first.
+    known_pairs: Tuple[KnownPair, ...] = ()
+
+    def same_by_reading(self, type_name: str) -> str:
+        """What makes two entries of ``type_name`` one entity for a reader: its own rule, or the
+        one its family states. Empty when none is declared."""
+        one = self.entity_types.get(type_name)
+        if one is None:
+            return ""
+        if one.same_by_reading:
+            return one.same_by_reading
+        stated = sorted(
+            t.same_by_reading
+            for t in self.entity_types.values()
+            if t.same_by_reading and t.compared_as == one.compared_as
+        )
+        return stated[0] if stated else ""
 
     def properties_of(self, type_name: str) -> Tuple[Property, ...]:
         """The properties an entity or a relationship of ``type_name`` may carry: those its type
@@ -551,6 +588,41 @@ def _icon_holds(look: Look, where: str) -> None:
         raise TypeRegistryError(f"{where}: the icon is not the file its hash names")
     if look.icon_form in ("lines", "on_disc") and look.icon_media != "image/svg+xml":
         raise TypeRegistryError(f"{where}: only a drawing (SVG) is shown as {look.icon_form}")
+
+
+def _known_pairs(
+    modules: Sequence[Module], things: Mapping[str, EntityType]
+) -> Tuple[KnownPair, ...]:
+    """The declared pairs, checked, each with the smaller id first: two different ids, one of
+    the two kinds, a reason, and no pair twice. And the kinds of one family state one rule for a
+    reader, or none."""
+    rules: dict[str, set[str]] = {}
+    for one in things.values():
+        if one.same_by_reading.strip():
+            rules.setdefault(one.compared_as, set()).add(one.same_by_reading.strip())
+    for family, stated in sorted(rules.items()):
+        if len(stated) > 1:
+            raise TypeRegistryError(
+                f"the kinds compared as {family!r} state different rules in same_by_reading: "
+                "they are compared as one kind, so they state one rule"
+            )
+    found: dict[tuple[str, str], KnownPair] = {}
+    for module in modules:
+        for pair in module.known_pairs:
+            where = f"known pair of {module.name}, {pair.a!r} and {pair.b!r}"
+            if not (isinstance(pair.a, str) and isinstance(pair.b, str)) or not (
+                pair.a.strip() and pair.b.strip() and pair.a != pair.b
+            ):
+                raise TypeRegistryError(f"{where}: a pair is two different ids")
+            if pair.kind not in KNOWN_PAIR_KINDS or not str(pair.why).strip():
+                raise TypeRegistryError(
+                    f"{where}: it is {' or '.join(KNOWN_PAIR_KINDS)}, and says why"
+                )
+            a, b = sorted((pair.a, pair.b))
+            if (a, b) in found:
+                raise TypeRegistryError(f"{where} is declared twice")
+            found[a, b] = KnownPair(a, b, pair.kind, pair.why)
+    return tuple(found[key] for key in sorted(found))
 
 
 def _looks(
@@ -755,6 +827,7 @@ def build(modules: Iterable[Module]) -> Registry:
         kinds,
         _properties(given, things, links),
         *_looks(given, things),
+        _known_pairs(given, things),
     )
 
 

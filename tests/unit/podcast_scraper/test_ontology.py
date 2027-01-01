@@ -206,7 +206,7 @@ SHIPPED = {
     ("core", "1"): "2277395f851ed5d0a3a92e36ca41f6aa9a8cb5cff3a37544b2b03e602c937a59",
     ("platform", "1"): "49a389f9059a1a6196ba667c6731c7d56c71bf655252f733693f88dbc82e08b5",
     ("event", "1"): "dd3785b9acaa2b1ca423f29ab1fc564f852095504354c59cc1059ebdec5e685f",
-    ("security", "1"): "bc420ed11419c912d823c6b4926811733642eeac336909cd72e565720d50678d",
+    ("security", "1"): "5b6141f3f80194396cf02da3bc0dabc26e2453e2bda32c18950483e0dc59d544",
 }
 
 
@@ -750,3 +750,72 @@ def test_nothing_but_a_checked_picture_is_taken_as_an_icon(over: dict, why: str)
     bad = replace(ontology.parse(SHOP), looks=(_stored_look(**over),))
     with pytest.raises(kt.TypeRegistryError, match=why):
         kt.build([*ontology.shipped(), bad])
+
+
+def test_a_kind_says_what_makes_two_of_it_one_for_a_reader() -> None:
+    """The rule a checker of proposed joins is given is the module's, with the kind. Kinds that
+    are compared as one kind state one rule; a kind that states none is never put to a checker."""
+    known = ontology.build(ontology.seed())
+    software = known.same_by_reading("security.malware")
+    assert "same program or code family" in software
+    assert known.same_by_reading("security.tool") == software
+    assert "same actor" in known.same_by_reading("security.group")
+    assert known.same_by_reading("product") == "" and known.same_by_reading("no.such") == ""
+    reads = "  same_by_reading: The same gadget, by what the shop says of it.\n"
+    shop = SHOP.replace("  origins: [reference]\n", "  origins: [reference]\n" + reads, 1)
+    assert _with(shop).same_by_reading("shop.gadget").startswith("The same gadget")
+    second = """- name: shop.widget
+  core: offering
+  label: Widget
+  plural: Widgets
+  definition: Another thing a shop sells.
+  is_not: The shop.
+  same_when: The shop gives both one number.
+  examples: [a plug, a fuse]
+  counter_examples: [the shop itself]
+  origins: [reference]
+  family: goods
+  same_by_reading: Another rule.
+"""
+    in_a_family = shop.replace(reads, reads + "  family: goods\n", 1)
+    with pytest.raises(kt.TypeRegistryError, match="state different rules in same_by_reading"):
+        _with(in_a_family.replace("relationship_types:\n", second + "relationship_types:\n", 1))
+
+
+def test_a_module_declares_the_pairs_it_knows_to_be_one_or_two() -> None:
+    """What reading the catalogues settled once is data of the module: the joining rules read it,
+    and no checker has to find it again."""
+    shipped = ontology.build(ontology.seed()).known_pairs
+    assert [p.kind for p in shipped] == ["apart"] * 6
+    assert all(p.a < p.b and p.why for p in shipped)
+    assert (
+        "object:malpedia:win.pandora",
+        "object:stix:malware--a545456a-f9a7-47ad-9ea6-8b017def38d1",
+    ) in {(p.a, p.b) for p in shipped}
+    pairs = (
+        "known_pairs:\n- {a: 'object:shop:z', b: 'object:shop:a', kind: same, why: One kettle.}\n"
+    )
+    # Kept with the smaller id first, whichever way the module wrote it.
+    assert kt.KnownPair("object:shop:a", "object:shop:z", "same", "One kettle.") in (
+        _with(SHOP + pairs).known_pairs
+    )
+
+
+@pytest.mark.parametrize(
+    ("lines", "why"),
+    [
+        ("- {a: x, b: x, kind: same, why: w}", "two different ids"),
+        ("- {a: x, b: '', kind: same, why: w}", "two different ids"),
+        ("- {a: x, b: y, kind: maybe, why: w}", "it is same or apart, and says why"),
+        ("- {a: x, b: y, kind: apart, why: ''}", "it is same or apart, and says why"),
+        (
+            "- {a: x, b: y, kind: apart, why: w}\n- {a: y, b: x, kind: same, why: w}",
+            "is declared twice",
+        ),
+        ("- {a: x, b: y, kind: apart}", "why"),
+        ("- {a: x, b: y, kind: apart, why: w, sure: yes}", "sure"),
+    ],
+)
+def test_a_known_pair_that_does_not_hold_together_is_refused(lines: str, why: str) -> None:
+    with pytest.raises(kt.TypeRegistryError, match=why):
+        _with(SHOP + "known_pairs:\n" + lines + "\n")

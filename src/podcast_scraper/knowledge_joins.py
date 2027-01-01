@@ -19,9 +19,11 @@ from itertools import combinations
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
 #: The version of these rules. A change of what joins is a new version: the evidence names it.
-RULES = "reference-joins/1"
+RULES = "reference-joins/2"
 
 PERSON, NUMBER, NAME = "person", "number", "name"
+#: A module declares the two the same; a checker read what each says and called them the same.
+DECLARED, CHECKED = "declared", "checked"
 
 
 @dataclass(frozen=True)
@@ -186,7 +188,9 @@ def _name_reasons(
         for a, b in combinations(sorted(who, key=lambda m: m.id), 2):
             if a.beside(b):
                 continue
-            if any(per[d] > 1 for d in (*a.datasets, *b.datasets)):
+            # A name that any dataset gives to two things names more than one thing somewhere:
+            # it joins nothing, not even two datasets that each have it once.
+            if max(per.values()) > 1:
                 proposed.setdefault(_pair(a.id, b.id), "a dataset has two things of this name")
             elif {_set_apart(a, kinds), _set_apart(b, kinds)} == {True, False}:
                 where = ", ".join(sorted(kinds.apart_where[a.family]))
@@ -246,6 +250,8 @@ def plan(
     accept: Iterable[tuple[str, str]] = (),
     apart: Iterable[tuple[str, str]] = (),
     parts: Iterable[tuple[str, str]] = (),
+    declared: Iterable[tuple[str, str]] = (),
+    checked: Iterable[tuple[str, str]] = (),
     order: Sequence[str] = (),
     kinds: Kinds = Kinds(),
 ) -> Plan:
@@ -255,6 +261,11 @@ def plan(
     its whole, which are kept apart as a person's pair is. ``order`` names the datasets, the one
     whose member is shown first. A pair naming an id that is not among ``members`` is passed over.
     ``kinds`` says which kinds a name may join: with none given, only numbers and people join.
+
+    ``declared`` are pairs a module knows to be one, ``checked`` pairs a checker called the same
+    after reading both. Neither is a person's decision: each is taken after the numbers and the
+    names, one pair at a time, and only when the set it makes still holds every limit. One that
+    would break a limit stays proposed, and takes nothing with it.
     """
     by_id = {m.id: m for m in members}
 
@@ -300,14 +311,93 @@ def plan(
             )
             ordered = tuple(sorted(reasons, key=lambda r: (r.a, r.b, r.rule, r.basis)))
             out.joined.append(Joined(tuple(sorted(ids)), shown, ordered))
+    refused = _later(
+        out,
+        [
+            *(Reason(a, b, DECLARED, "a module") for a, b in sorted(known(declared))),
+            *(Reason(a, b, CHECKED, "read") for a, b in sorted(known(checked))),
+        ],
+        by_id,
+        kept_apart,
+        accepted,
+        rank,
+    )
     one = out.of()
     _other_names(members, proposed, kinds)
+    proposed.update(refused)
     out.proposed = [
         Proposal(a, b, why)
         for (a, b), why in sorted(proposed.items())
         if (a, b) not in kept_apart and b not in one.get(a, ())
     ]
     return out
+
+
+def _later(
+    out: Plan,
+    reasons: Sequence[Reason],
+    by_id: Mapping[str, Member],
+    kept_apart: frozenset[tuple[str, str]],
+    accepted: frozenset[tuple[str, str]],
+    rank: Mapping[str, int],
+) -> dict[tuple[str, str], str]:
+    """Take each of ``reasons`` into ``out.joined`` when the set it makes holds every limit, in
+    the given order, and return the others with why they were not taken. What the numbers and
+    the names joined before stays as it is: a refused pair takes nothing apart."""
+    if not reasons:
+        return {}
+    sets: list[tuple[set[str], list[Reason]]] = [(set(j.ids), list(j.reasons)) for j in out.joined]
+    at = {i: n for n, (ids, _reasons) in enumerate(sets) for i in ids}
+    refused: dict[tuple[str, str], str] = {}
+    words = {DECLARED: "a module declares them the same", CHECKED: "a checker calls them the same"}
+    for r in reasons:
+        pair = _pair(r.a, r.b)
+        if pair in kept_apart:
+            continue
+        if by_id[r.a].family != by_id[r.b].family:
+            refused[pair] = f"{words[r.rule]}, and they are of different kinds"
+            continue
+        for i in pair:
+            if i not in at:
+                at[i] = len(sets)
+                sets.append(({i}, []))
+        first, second = at[r.a], at[r.b]
+        if first == second:
+            sets[first][1].append(r)
+            continue
+        why = _breaks(frozenset(sets[first][0] | sets[second][0]), by_id, kept_apart, accepted)
+        if why is not None:
+            refused[pair] = f"{words[r.rule]}, in a set with {why}"
+            continue
+        sets[first][0].update(sets[second][0])
+        sets[first][1].extend([*sets[second][1], r])
+        for i in sets[second][0]:
+            at[i] = first
+        sets[second] = (set(), [])
+    out.joined = sorted(
+        (
+            Joined(
+                tuple(sorted(ids)),
+                min(ids, key=lambda i: (min(rank.get(d, len(rank)) for d in by_id[i].datasets), i)),
+                tuple(sorted(found, key=lambda r: (r.a, r.b, r.rule, r.basis))),
+            )
+            for ids, found in sets
+            if len(ids) > 1
+        ),
+        key=lambda j: j.ids,
+    )
+    return refused
+
+
+def limit_between(found: Plan, members: Sequence[Member], a: str, b: str) -> Optional[str]:
+    """The limit that joining ``a`` and ``b`` would break, given what ``found`` joins already,
+    or None: what a checker's answer could not get past, so that it is not asked."""
+    by_id = {m.id: m for m in members}
+    one = found.of()
+    whole = frozenset({*one.get(a, (a,)), *one.get(b, (b,))})
+    if by_id[a].family != by_id[b].family:
+        return "different kinds"
+    return _breaks(whole, by_id, frozenset(), frozenset())
 
 
 def _other_names(
@@ -336,7 +426,18 @@ NAME_RULE_MEASURED = {
     "recall": 0.30,
 }
 #: The evidence's word for each rule here (RFC-146, section 2).
-_SOURCES = {PERSON: "reviewed", NUMBER: "identifier", NAME: "alias"}
+_SOURCES = {
+    PERSON: "reviewed",
+    NUMBER: "identifier",
+    NAME: "alias",
+    DECLARED: "declared",
+    CHECKED: "checked",
+}
+_WHY = {
+    PERSON: "a person joined them",
+    DECLARED: "a module declares them the same",
+    CHECKED: "a checker read what each dataset says of them and called them the same",
+}
 
 
 def evidence(
@@ -353,7 +454,7 @@ def evidence(
     grouped: dict[tuple[str, str, str], set[str]] = defaultdict(set)
     for one in found.joined:
         for r in one.reasons:
-            grouped[r.rule, r.basis if r.rule != PERSON else f"{r.a}|{r.b}", one.shown] |= {
+            grouped[r.rule, r.basis if r.rule in (NUMBER, NAME) else f"{r.a}|{r.b}", one.shown] |= {
                 r.a,
                 r.b,
             }
@@ -374,7 +475,9 @@ def evidence(
         elif rule == NAME:
             entry |= {"rule": RULES, "why": "one main name, once in each dataset"}
         else:
-            entry["why"] = "a person joined them"
+            entry["why"] = _WHY[rule]
+            if rule == CHECKED:
+                entry["rule"] = RULES
         out.append(entry)
     return out
 

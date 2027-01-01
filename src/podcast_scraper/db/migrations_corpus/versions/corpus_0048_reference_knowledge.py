@@ -24,6 +24,7 @@ _TABLES = (
     "knowledge_mappings",
     "knowledge_source_changes",
     "knowledge_sources",
+    "ontology_known_pairs",
     "ontology_looks",
     "ontology_properties",
     "ontology_source_kinds",
@@ -35,6 +36,7 @@ _TABLES = (
     "ontology_core_types",
     "ontology_versions",
     "ontology_modules",
+    "entity_same_checks",
     "entity_same_decisions",
     "entity_same",
     "assertions",
@@ -416,6 +418,25 @@ def _same(schema: str) -> None:
     )
     op.create_index("entity_same_shown_idx", "entity_same", ["shown"], schema=schema)
     op.create_table(
+        "entity_same_checks",
+        sa.Column("a", sa.Text(), primary_key=True),
+        sa.Column("b", sa.Text(), primary_key=True),
+        sa.Column("answer", sa.Text(), nullable=False),
+        sa.Column("reason", sa.Text(), nullable=False, server_default=""),
+        sa.Column("checker", sa.Text(), nullable=False),
+        sa.Column("question", sa.Text(), nullable=False),
+        sa.Column("read_hash", sa.Text(), nullable=False),
+        sa.Column("why", sa.Text(), nullable=False, server_default=""),
+        sa.Column(
+            "asked_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+        sa.CheckConstraint(
+            "answer IN ('same', 'apart', 'cannot_tell')", name="entity_same_checks_answer_check"
+        ),
+        sa.CheckConstraint('a COLLATE "C" < b COLLATE "C"', name="entity_same_checks_order_check"),
+        schema=schema,
+    )
+    op.create_table(
         "entity_same_decisions",
         sa.Column("decision_id", sa.BigInteger(), sa.Identity(always=True), primary_key=True),
         sa.Column("a", sa.Text(), nullable=False),
@@ -755,6 +776,7 @@ def _ontology(schema: str) -> None:
         flag("joins_by_name"),
         words("family", True),
         listed("apart_where"),
+        words("same_by_reading", True),
         listed("origins"),
         listed("examples"),
         listed("counter_examples"),
@@ -872,7 +894,20 @@ def _ontology(schema: str) -> None:
         of_module("ontology_looks"),
         schema=schema,
     )
+    op.create_table(
+        "ontology_known_pairs",
+        sa.Column("a", sa.Text(), primary_key=True),
+        sa.Column("b", sa.Text(), primary_key=True),
+        words("module"),
+        sa.Column("position", sa.Integer(), nullable=False),
+        words("kind"),
+        words("why"),
+        sa.CheckConstraint("kind IN ('same', 'apart')", name="ontology_known_pairs_kind_check"),
+        of_module("ontology_known_pairs"),
+        schema=schema,
+    )
     for table, columns in (
+        ("ontology_known_pairs", ("module",)),
         ("ontology_looks", ("module",)),
         ("ontology_properties", ("module",)),
         ("ontology_source_kinds", ("module",)),

@@ -263,6 +263,32 @@ Consequences:
   relationships of every member. The one identity build
   ([ADR-186](../../adr/ADR-186-cross-corpus-identity-is-one-build.md)) joins the corpus's own entities; whether it
   also takes these over is not settled.
+- **A name that any catalogue uses twice joins nothing.** Where one catalogue has two entries called Medusa,
+  the name names more than one thing somewhere: it does not say that two other catalogues' Medusa are one.
+  Such pairs are proposed.
+- **What is only proposed can be checked by reading.** Two entries that share another name, or an ambiguous
+  one, are proposed and not joined. `knowledge same check` puts each such pair to the language model of the
+  configured provider, through the platform's own `summarize`, and keeps the answer (`entity_same_checks`):
+  `same`, `apart` or `cannot_tell`, with a reason, the model, and a hash of everything it read. The same
+  question is not asked twice; a changed description is asked again.
+- **The rule it is given is the module's.** What makes two entries of a kind one entity for a reader is
+  declared with the kind (`same_by_reading`); kinds compared as one kind state one rule. A kind that
+  states none is never checked. What each catalogue says is put in the words the module declares for
+  each property. The question itself names no vertical.
+- **A `same` is evidence, behind the limits.** It joins a pair only when the set it makes still has no
+  two entries of one catalogue and no two different numbers. A refused pair stays proposed and takes
+  nothing apart. A pair that no answer could join is not asked.
+- **It never breaks a join**, and a person's decision stands above it.
+- **Only entries that describe themselves are asked.** Where one of the two states no text, the answer
+  is `cannot_tell` without asking: the model answers `same` to a bare name.
+- **A reply that is not the answer asked for is counted**, and never taken as an answer.
+- **Measured, 2027-01-01, on the development data** (security vertical, the DGX's Qwen3-30B): of 95
+  proposed pairs that two Claude models had labelled alike and that it joined, 1 was two things. On pairs
+  where a join would have put two entries of one catalogue into a set, 16 of its 42 `same` were wrong:
+  those are never asked. The labels are models' and not a person's.
+- **A module says which pairs it knows.** What reading settled once is data of the module (`known_pairs`):
+  two ids, `same` or `apart`, and why. `apart` is read as a person's decision is; `same` as a checker's is,
+  behind the limits. A person's decision on the pair stands above it.
 - **An entity that a text names** is not joined to a catalogue's by a rule. It is offered the catalogue's
   entity of the same name and a fitting type, as a suggestion that nothing stores.
 - **A join can be undone.** Assertions stay on the source's own id; the joined view is recomputed.
@@ -510,6 +536,7 @@ The ontology is data in the database. No program file declares a type.
 | the **core** | `ontology_core_types`, `ontology_core_relationships` | the nine core entity types, with which of them can harm; the sixteen core relationship types, with the core types at their ends and the end that harms |
 | **entity types** and **relationship types** | `ontology_entity_types`, `ontology_relationship_types` | every field of a type's definition, and the core type or core parent it extends |
 | **competency questions** | `ontology_questions` | each question a module must answer, with the test that proves it or what is missing |
+| **known pairs** | `ontology_known_pairs` | the pairs of entities a module knows to be one or two, by their ids, with why |
 | **looks** | `ontology_looks` | how the entities of a type are drawn: a colour, a shape, a size and an icon, whose file is held here; and the looks by what an id begins with |
 | **properties** | `ontology_properties` | what a source may say of an entity or of a relationship of a type: the property's name, the words for it, the kind of its value and a definition |
 

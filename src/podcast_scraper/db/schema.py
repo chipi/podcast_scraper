@@ -2787,6 +2787,7 @@ ontology_entity_types = Table(
     Column("joins_by_name", Boolean, nullable=False, server_default=text("false")),
     Column("family", Text, nullable=False, server_default=text("''")),
     Column("apart_where", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("same_by_reading", Text, nullable=False, server_default=text("''")),
     Column("origins", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
     Column("examples", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
     Column("counter_examples", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
@@ -2939,6 +2940,47 @@ ontology_questions = Table(
     ForeignKeyConstraint(
         ["module"], ["ontology_modules.name"], name="ontology_questions_fkey", ondelete="CASCADE"
     ),
+)
+
+# The pairs of entities a module knows to be one or two, by their ids: what reading the
+# catalogues settled once. The joining rules read them.
+ontology_known_pairs = Table(
+    "ontology_known_pairs",
+    corpus_metadata,
+    Column("a", Text, primary_key=True),
+    Column("b", Text, primary_key=True),
+    Column("module", Text, nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("why", Text, nullable=False),
+    CheckConstraint("kind IN ('same', 'apart')", name="ontology_known_pairs_kind_check"),
+    ForeignKeyConstraint(
+        ["module"], ["ontology_modules.name"], name="ontology_known_pairs_fkey", ondelete="CASCADE"
+    ),
+    Index("ontology_known_pairs_module_idx", "module"),
+)
+
+# What a checker answered when it was asked whether two proposed entities are one: the answer,
+# its reason, which checker and which question, and a hash of what it read, so that a pair is
+# asked again only when something it read has changed. Written ids and no foreign key, as the
+# joins are. A person's decision stands above it.
+entity_same_checks = Table(
+    "entity_same_checks",
+    corpus_metadata,
+    Column("a", Text, primary_key=True),
+    Column("b", Text, primary_key=True),
+    Column("answer", Text, nullable=False),
+    Column("reason", Text, nullable=False, server_default=text("''")),
+    Column("checker", Text, nullable=False),
+    Column("question", Text, nullable=False),
+    Column("read_hash", Text, nullable=False),
+    # Why the rules proposed the pair: put to the checker again in the same words.
+    Column("why", Text, nullable=False, server_default=text("''")),
+    Column("asked_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint(
+        "answer IN ('same', 'apart', 'cannot_tell')", name="entity_same_checks_answer_check"
+    ),
+    CheckConstraint('a COLLATE "C" < b COLLATE "C"', name="entity_same_checks_order_check"),
 )
 
 # A person's word that two entities are the same or are to be kept apart, which the rules read.
