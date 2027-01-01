@@ -1,6 +1,6 @@
 # RFC-152: One thing from many sources
 
-- **Status**: Draft; the rules are built, and their outcome and people's decisions are stored and read
+- **Status**: Implemented; the rules are built, and their outcome and people's decisions are stored and read. Closed by [ADR-191](../adr/ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md), which records its decisions (operator, 2027-01-01); ADR-191 itself is Proposed.
 - **Date**: 2026-12-30
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the database owner (ledger, tables, migration); the operator (the automatic name rule)

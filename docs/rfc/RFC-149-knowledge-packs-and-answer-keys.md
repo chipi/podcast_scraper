@@ -1,6 +1,6 @@
 # RFC-149: Knowledge packs, their sources and their answer keys
 
-- **Status**: Draft
+- **Status**: Implemented. Closed by [ADR-191](../adr/ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md), which records its decisions (operator, 2027-01-01); ADR-191 itself is Proposed.
 - **Date**: 2026-12-30
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the operator (decides the words, the pass marks and each pack); database (reads any

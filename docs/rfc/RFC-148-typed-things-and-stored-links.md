@@ -1,6 +1,6 @@
 # RFC-148: Typed things and stored links
 
-- **Status**: Draft
+- **Status**: Implemented. Closed by [ADR-191](../adr/ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md), which records its decisions (operator, 2027-01-01); ADR-191 itself is Proposed.
 - **Date**: 2026-12-29
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the operator (author of RFC-141; decides the changes to accepted decisions);

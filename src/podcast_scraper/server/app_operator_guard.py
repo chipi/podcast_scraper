@@ -63,6 +63,9 @@ _OPERATOR_BASES = (
     "/api/attacks",
     # What an installation records as its own, and what concerns it: an admin's, reads included.
     "/api/assets",
+    # The ontology, the loaded datasets and what they state: an admin's, as the two above are
+    # (operator, 2027-01-01). Search's "known things" is then an admin's too.
+    "/api/knowledge",
 )
 
 

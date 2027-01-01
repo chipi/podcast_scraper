@@ -1,6 +1,6 @@
 # RFC-151: From an attack to who is at risk
 
-- **Status**: Draft; revised on 2026-12-31 by [the ontology design](../architecture/corpus/ontology-design.md)
+- **Status**: Implemented; revised on 2026-12-31 by [the ontology design](../architecture/corpus/ontology-design.md). Closed by [ADR-191](../adr/ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md), which records its decisions (operator, 2027-01-01); ADR-191 itself is Proposed.
 - **Date**: 2026-12-30
 - **Authors**: Marko Dragoljevic
 - **Stakeholders**: the operator (what the page says); database (one table); public (the code)

@@ -321,3 +321,18 @@ def test_the_shipped_readers_are_extensions_and_the_types_are_not_theirs() -> No
         ontology.forget()
         assert kt.registry() == before
     ontology.forget()
+
+
+def test_the_routes_of_reference_knowledge_ask_for_an_admin() -> None:
+    """The ontology, the datasets and what they state are an admin's, reads included, as the
+    events and the inventory are."""
+    from podcast_scraper.server import app_operator_guard as guard
+
+    for path in (
+        "/api/knowledge/types",
+        "/api/knowledge/entity",
+        "/api/attacks",
+        "/api/assets/map",
+    ):
+        assert guard.is_operator_path(path), path
+    assert not guard.is_operator_path("/api/knowledgeable")
