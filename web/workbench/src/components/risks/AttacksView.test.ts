@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AttacksView from './AttacksView.vue'
 import RisksView from './RisksView.vue'
+import '../../modules/risks'
+import '../../modules/assets'
 import {
   fetchAttack,
   fetchAttacks,
@@ -403,7 +405,7 @@ describe('AttacksView', () => {
     await flushPromises()
     expect(view.get('[data-testid="attack-assets-none"]').text()).toContain('None of the assets you recorded')
     await view.get('[data-testid="attack-go-assets"]').trigger('click')
-    expect(view.emitted('go-assets')).toHaveLength(1)
+    expect(view.emitted('go-view')).toEqual([['assets']])
   })
 
   it('says of a place how near the event is, and that no source says how far it reached', async () => {

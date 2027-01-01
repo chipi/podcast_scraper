@@ -4,6 +4,7 @@ import {
   adminPanels,
   appBanners,
   graphActivationHooks,
+  mainTabs,
   searchOperators,
   topicGrouping,
 } from './extensions'
@@ -14,7 +15,6 @@ import DigestView from './components/digest/DigestView.vue'
 import GraphTabPanel from './components/graph/GraphTabPanel.vue'
 import LibraryTab from './components/library/LibraryTab.vue'
 import SearchTab from './components/search/SearchTab.vue'
-import RisksView from './components/risks/RisksView.vue'
 import OpsView from './components/ops/OpsView.vue'
 import UsersAdminView from './components/admin/UsersAdminView.vue'
 import ReleaseAdminView from './components/admin/ReleaseAdminView.vue'
@@ -115,11 +115,13 @@ const graphExpansion = useGraphExpansionStore()
 const graphHandoff = useGraphHandoffStore()
 const graphNav = useGraphNavigationStore()
 
-const mainTab = ref<
-  'digest' | 'library' | 'search' | 'graph' | 'risks' | 'dashboard' | 'ops' | 'admin'
->(
-  'digest',
+/** The viewer's own tabs by name; any other value is the id of a tab a module registered (`mainTabs`). */
+const mainTab = ref<string>('digest')
+/** The tabs that modules registered, without those that ask for an admin when the person is none. */
+const moduleTabs = computed(() =>
+  mainTabs.list().filter((t) => !t.adminOnly || !auth.enabled || auth.isAdmin),
 )
+const moduleTab = computed(() => moduleTabs.value.find((t) => t.id === mainTab.value) ?? null)
 const commandPaletteRef = ref<{ open: () => void; close: () => void } | null>(null)
 const graphCanvasRef = ref<{
   clearInteractionState: (opts?: { skipRedraw?: boolean }) => void
@@ -458,9 +460,9 @@ watch(
   },
 )
 
-/** Risks or Search opened something in the reference graph: show all of it. Asking the canvas to focus its first
+/** A module's tab or Search opened something in the reference graph: show all of it. Asking the canvas to focus its first
  * thing would zoom in on that one and leave the rest out of sight. */
-function onRisksGoGraph(id: string): void {
+function onTabGoGraph(id: string): void {
   mainTab.value = 'graph'
   subject.focusGraphNode(id)
 }
@@ -998,18 +1000,19 @@ watch(
               Graph
             </button>
             <button
-              v-if="!auth.enabled || auth.isAdmin"
+              v-for="t in moduleTabs"
+              :key="t.id"
               type="button"
               class="rounded px-3 py-1"
               :class="
-                mainTab === 'risks'
+                mainTab === t.id
                   ? 'bg-primary text-primary-foreground'
                   : 'text-elevated-foreground hover:bg-overlay'
               "
-              data-testid="main-tab-risks"
-              @click="mainTab = 'risks'"
+              :data-testid="`main-tab-${t.id}`"
+              @click="mainTab = t.id"
             >
-              Risks
+              {{ t.label }}
             </button>
             <button
               type="button"
@@ -1196,7 +1199,7 @@ watch(
               @go-graph="activateGraphTab(undefined, undefined, 'search')"
               @open-library-episode="onSearchOpenLibraryEpisode"
               @focus-set="onSearchFocusSet"
-              @open-known="onRisksGoGraph"
+              @open-known="onTabGoGraph"
             />
           </keep-alive>
           <div
@@ -1210,10 +1213,11 @@ watch(
             />
           </div>
           <div
-            v-if="mainTab === 'risks' && (!auth.enabled || auth.isAdmin)"
+            v-if="moduleTab"
+            :key="moduleTab.id"
             class="h-full min-h-0 max-w-full flex-1 overflow-hidden p-3"
           >
-            <RisksView @go-graph="onRisksGoGraph" />
+            <component :is="moduleTab.component" @go-graph="onTabGoGraph" />
           </div>
           <div
             v-if="mainTab === 'ops' && (!auth.enabled || auth.isAdmin)"

@@ -12,7 +12,8 @@ import { useGraphNavigationStore } from '../../stores/graphNavigation'
 import { useSubjectStore } from '../../stores/subject'
 
 const props = defineProps<{
-  mainTab: 'digest' | 'library' | 'search' | 'graph' | 'risks' | 'dashboard' | 'ops' | 'admin'
+  /** One of the viewer's own tabs, or the id of a tab that a module registered. */
+  mainTab: string
 }>()
 
 const subject = useSubjectStore()

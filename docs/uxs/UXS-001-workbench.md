@@ -32,6 +32,7 @@
 **Where it renders (2026-11-17).** The Workbench draws the tokens, the shell, the status bar and the shared components below. These parts are slots that only a registered extension fills:
 
 - Configuration dialog tabs after the viewer's own: `configTabs` (`StatusBar.vue:53`).
+- Main tabs after Graph: `mainTabs` (`App.vue`), and the views inside a tab that hosts them: `tabViews` (`components/risks/RisksView.vue`). The Risks tab and its views are registered through them (2027-01-01).
 - App banners: `appBanners` (`App.vue:1075`).
 - Palette commands and hit actions: `paletteCommands` (`utils/paletteCommands.ts:249`), `paletteHitActions` (`CommandPalette.vue:683`).
 - Graph chrome and canvas: `graphPanels` (`GraphTabPanel.vue:37,58`), `graphBottomBarChips` (`GraphBottomBar.vue:205`), `graphFilterBarChips` (`GraphFilterBar.vue:46`), `graphLenses` (`GraphLensesChip.vue:57`), `graphStylesheet` (`cyGraphStylesheet.ts:773`), `graphCanvasPlugins` (`GraphCanvas.vue:1089`).

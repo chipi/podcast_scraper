@@ -85,7 +85,7 @@ function event(asOf: string | null) {
         {
           id: 'object:test:r1',
           label: 'Storm, taken apart',
-          entity_type: 'security.report',
+          entity_type: 'security.analysis',
           published: '2026-02-20',
           url: 'https://reports.test/storm',
           sources: CATALOGUE,

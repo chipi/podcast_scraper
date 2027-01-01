@@ -31,7 +31,7 @@ import {
   type View,
 } from '../../utils/mapGeometry'
 
-const emit = defineEmits<{ 'go-assets': [] }>()
+const emit = defineEmits<{ 'go-view': [id: string] }>()
 
 const outlines = ref<Record<string, LonLat[][][]>>({})
 const about = ref('')
@@ -422,7 +422,7 @@ onMounted(() => void load())
         <h3 class="font-semibold text-surface-foreground">Yours</h3>
         <p v-if="held && !places.length && !areas.length" class="text-muted" data-testid="map-empty">
           You have recorded no place and no area.
-          <button type="button" class="text-primary underline" @click="emit('go-assets')">Record one</button>
+          <button type="button" class="text-primary underline" @click="emit('go-view', 'assets')">Record one</button>
         </p>
         <ul class="flex flex-col gap-0.5">
           <li v-for="p in drawnPlaces" :key="p.asset.id">

@@ -1,8 +1,9 @@
 /**
  * Extension points: places where a build of this viewer can add features without editing the
- * components that host them. This build registers one feature of its own through them, reference
- * knowledge over the graph (`knowledge/register`, imported by `main.ts`); every other list is
- * empty.
+ * components that host them. This build registers its own features through them: reference
+ * knowledge over the graph (`knowledge/register`), the Risks tab with its events and facts
+ * (`modules/risks`) and the asset inventory's views in that tab (`modules/assets`), all imported
+ * by `main.ts`.
  *
  * A downstream build registers its entries in a module that runs before `main.ts` (imported ahead
  * of it from its own entry), the same way installed backend extensions add routes to the server.
@@ -311,6 +312,37 @@ export interface ConfigTab extends Entry {
 }
 
 export const configTabs = extensionPoint<ConfigTab>('configTabs')
+
+/**
+ * A main tab of the viewer, after Graph and before Dashboard. The viewer draws its button
+ * (`main-tab-<id>`) and gives the component the whole pane. `adminOnly` shows it to an admin
+ * alone when sign-in is on, for a page whose routes ask for one. The component may emit
+ * `go-graph` with a node id: the viewer opens the graph on it.
+ */
+export interface MainTab extends Entry {
+  label: string
+  adminOnly?: boolean
+  component: Component
+}
+
+export const mainTabs = extensionPoint<MainTab>('mainTabs')
+
+/**
+ * A view inside a main tab that hosts views (`tab` is that tab's id), so that a module adds its
+ * page beside another module's without editing it. The host draws one switch button per view
+ * (`<tab>-<id>`) and shows the first by order. `keepAlive` keeps the view's state while another
+ * is shown; `scrolls` puts it in a scrolling box. A view may emit `go-graph` with a node id, and
+ * `go-view` with the id of another view of the same tab, which the host opens if it is registered.
+ */
+export interface TabView extends Entry {
+  tab: string
+  label: string
+  keepAlive?: boolean
+  scrolls?: boolean
+  component: Component
+}
+
+export const tabViews = extensionPoint<TabView>('tabViews')
 
 /**
  * A section on the Admin tab, between the user table and the release settings. For admin surfaces

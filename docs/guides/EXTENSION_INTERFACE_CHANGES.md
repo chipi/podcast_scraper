@@ -56,6 +56,16 @@ Dates are the commit dates on `main`.
   through `content_types`, which is no longer a built-in of the platform. The corpus schema gains 25
   tables and `entities.entity_type` (`db upgrade`). A dataset shows nothing until an operator sets it:
   `podcast_scraper knowledge show <name> yes --by <who>`.
+- **The kinds of source are an open list.** `ContentType.source_kind` was checked against a fixed list in
+  the platform (`SOURCE_KINDS`, removed). A module that brings a content type now declares the kind of its
+  sources in its ontology file, under `source_kinds` (name, label, definition); the platform declares
+  `podcast` and `news`. A type whose kind nobody declares is refused when the types are registered, not
+  when the type is built. An extension whose type used `social`, `advisory` or `report` declares that kind.
+- **Studio: a module adds a main tab, and a view inside a tab.** Two new points in
+  `web/workbench/src/extensions`: `mainTabs` (a tab after Graph, with `adminOnly` for a page whose routes
+  ask for an admin) and `tabViews` (a view inside a tab that hosts views, named by the tab's id). The Risks
+  tab is registered through the first; its views, among them the asset inventory's, through the second. A
+  view emits `go-view` with another view's id to have the page open it, and `go-graph` with a node id.
 - Studio's `graphTypeTraits.chrome` takes an optional `icon`, the address of an image shown in the
   panels in place of the type's letter. Its optional `iconOf(nodeId)` gives one node its own, before
   the type's.

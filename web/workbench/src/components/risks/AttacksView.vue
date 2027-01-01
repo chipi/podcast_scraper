@@ -16,7 +16,7 @@ import { useKnowledgeStore } from '../../stores/knowledge'
 import { StaleGeneration } from '../../utils/staleGeneration'
 import { web } from '../../utils/webLink'
 
-const emit = defineEmits<{ 'go-graph': [id: string]; 'go-assets': [] }>()
+const emit = defineEmits<{ 'go-graph': [id: string]; 'go-view': [id: string] }>()
 
 const PAGE = 50
 const knowledge = useKnowledgeStore()
@@ -483,7 +483,7 @@ onMounted(() => {
           <h3 id="risk-mine" class="font-semibold text-surface-foreground">Your assets</h3>
           <p v-if="!concerned.assets" class="text-muted" data-testid="attack-assets-empty">
             You have recorded no assets, so nothing can be said of them.
-            <button type="button" class="text-primary underline" @click="emit('go-assets')">Record them</button>
+            <button type="button" class="text-primary underline" @click="emit('go-view', 'assets')">Record them</button>
           </p>
           <template v-else>
             <ul
@@ -544,7 +544,7 @@ onMounted(() => {
                 type="button"
                 class="text-primary underline"
                 data-testid="attack-go-assets"
-                @click="emit('go-assets')"
+                @click="emit('go-view', 'assets')"
               >
                 Open My assets
               </button>

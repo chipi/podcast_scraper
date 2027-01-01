@@ -234,7 +234,7 @@ describe('MapView', () => {
     expect(empty.get('[data-testid="map-empty"]').text()).toContain('You have recorded no place and no area.')
     expect(empty.get('[data-testid="map-fit"]').attributes('disabled')).toBeDefined()
     await empty.get('[data-testid="map-empty"] button').trigger('click')
-    expect(empty.emitted('go-assets')).toHaveLength(1)
+    expect(empty.emitted('go-view')).toEqual([['assets']])
     api.fetchOutlines.mockRejectedValue(new Error('HTTP 503'))
     const failed = await open()
     expect(failed.get('[role="alert"]').text()).toBe('HTTP 503')
