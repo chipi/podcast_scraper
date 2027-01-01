@@ -65,8 +65,12 @@ Baseline, read-only as `corpus_ro` inside `BEGIN READ ONLY … ROLLBACK`, 2026-1
 | several claimants, one or more old terminal | 0 | 0 |
 | several claimants, none old terminal | 0 | 0 |
 
-g95 is the state 0097 meets in prod's order: the clone 0096 was measured from (0096's §7). It has
-0085 and 0087 to 0095 applied. 9587 is not its source's newest run: that is 11172, of 70 runs of
+g95 is the clone 0095 was measured on. It has 0085 and 0087 to 0094 applied, not 0095 or 0096
+(read 2027-01-01 from `corpus.corpus_migrations`; corrected from "0087 to 0095", which was
+false). So it is not the state 0097 meets in prod's order: that is `pub0096`, g95 with 0095
+and 0096 applied (0096's §7), where the gate ran (§7). 0097 reads and writes only
+`ingestion_runs` and `jobs`, which 0095 and 0096 do not write, and the gate on `pub0096`
+closed the same 1 run. 9587 is not its source's newest run: that is 11172, of 70 runs of
 the source. So `corpus-status` shows 11172 for that source, before and after. 9587 has no summary,
 so the run summaries do not list it either.
 
@@ -108,8 +112,8 @@ Operator accepted: 2026-12-30 this MISSED line (the prediction dated after the m
 from §2's read-only query, not the module's code), asked in Public's session with that description
 and answered "Accept".
 
-The snapshot is g95: 10,415 `ingestion_runs` rows, max `run_id` 11207. It is the clone 0096's gate
-named as snapshot `prod-pg-20261218T203156Z-2661f7e219c6` (0096's §7). rhx_clone_rebuild4 holds
+The snapshot is g95: 10,415 `ingestion_runs` rows, max `run_id` 11207. It is a restore of
+snapshot `prod-pg-20261218T203156Z-2661f7e219c6`, the snapshot 0096's gate names too (0096's §7). rhx_clone_rebuild4 holds
 the same 10,415 runs (max 11207) and 22 jobs; its dump date is not in this record.
 
 | Number | Predicted on g95 |
@@ -172,10 +176,12 @@ counts are.
 ## 6. Build
 
 - **Module:** `src/podcast_scraper/upgrade/migrations/m0097_job_ended_runs_closed.py`
-  (`JobEndedRunsClosedMigration`, to_version 2.8.47). Its registration after 0096 (2.8.46) is
-  written and held: the corpus change gate refuses an edit of the registry while 0068, 0095
-  and 0096, each measured and open, list it in `touches` (`quality/change_gate.check_edit`). The
-  registry entry, the PUBLIC list and the CORPUS_UPGRADE.md line wait on the migrations owner.
+  (`JobEndedRunsClosedMigration`, to_version 2.8.47). Its registration after 0096 (2.8.46) was
+  first written and held: the corpus change gate refused an edit of the registry while 0068, 0095
+  and 0096, each measured and open, listed it in `touches` (`quality/change_gate.check_edit`). It
+  is no longer held: 56d6fe39a registered it, and at c66a28c3e the registry lists it
+  (`upgrade/registry.py:65`, `:198-200`), as do `tests/unit/upgrade/test_batch3_registry_order.py:44`
+  and `docs/guides/CORPUS_UPGRADE.md:367`.
   - The candidate query groups each `running` pipeline run with every job that claims it, of any
     status, and keeps the runs an old terminal job claims (`having bool_or(...)`). `closable_runs`
     keeps those with one claimant.

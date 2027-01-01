@@ -446,3 +446,10 @@ _TODO_
   - the 50 topics' four counts: read in §7's clone drill (C4). Stored shares_insight against the recompute after the projections build: not measured, the build needs `pipeline_rw`;
   - the topic consensus re-run (rung 4): separate from 0096, not run;
   - the review ran from files only and did not read the migration body, the test bodies, the plan array, eval-data or `pub0096`.
+- **The confidence's precision** (Eval's step-8 review, 2027-01-01): 0096 writes the raw float32
+  cosine as `confidence`, while Common's `rank_about_edges` (`stages/gi/about_edges.py:33,38` at
+  cce7c108) writes `round(max(0, min(1, cos)), 4)`. The two differ by up to 5e-5 and keep the same
+  order. One reader compares the value exactly: 0096's own `verify_rows`, which takes a
+  confidence that is not the float32 cosine as wrong (`_same`, m0096 lines 130 and 210), so run
+  after a GI build that writes the rounded value it would report those edges. No other reader was
+  found comparing `confidence` exactly; not every reader was searched.
