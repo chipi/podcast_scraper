@@ -321,8 +321,7 @@ Verdict: GO WITH CONDITIONS, outcome 90c0558f27395d06d9e742e12caa0e5dc597edd7ce3
 - **C2** 9587's after-state after a real apply on the clone (status `stale`, `finished_at`
   2026-12-10T06:53:18Z, summary NULL, `source_run_status` still 11172): met (§7, after runs 167
   and 169).
-- **C3** `make ci-fast` green on the landing tree: open. At f774b604e it exits 2 on one test,
-  the landing check, which names 0096's stale outcome and this record's missing verdict.
+- **C3** `make ci-fast` green on the landing tree: met. `make ci-fast` on f830e18b5, in two runs, not one run with exit 0. Run 1 (2027-01-01, the whole target): exit 2; every step through test-fast passed ("16263 passed, 87 skipped", then "2217 passed", "136 passed", "33 passed", no failure; the landing check among them), and it stopped at docs with mkdocstrings "Could not collect 'podcast_scraper.cli'". The cause was the run, not the tree: it was started without `PYTHONPATH`, in a worktree that is not the checkout the shared venv's editable install points at, so `sys.path` lacked its `src`. Run 2, the two steps not yet passed, with `PYTHONPATH` at that worktree's `src`, on the same clean tree: `make docs` exit 0 ("Documentation built in 9.08 seconds"), `make build` exit 0 ("Successfully built podcast_scraper-2.7.0.dev0…"). Only the failed target was re-run, on Database's ruling. (Before: at f774b604e it exited 2 on one test, the landing check, which named 0096's stale outcome and this record's missing verdict.)
 - **C4** §6's registry text: met by fcb44214e.
 - **C5** 0096's re-gate before 0097's outcome is used: met. 0096 was re-gated and re-applied on
   `pub0096` (outcome ff039544, d601ba1b5) before 0097's clone run.
