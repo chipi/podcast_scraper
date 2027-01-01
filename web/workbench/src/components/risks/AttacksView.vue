@@ -249,24 +249,13 @@ const MOST_DERIVED = 6
 
 /**
  * Draws what the rule derived as lines of their own: from the event to each one potentially
- * affected that a catalogue states, with the level and the path in words.
+ * affected that a catalogue states, with the level and the path in words. The graph's reference
+ * layer works the rule out; this page only asks for it, and then opens each of those it leads to.
  */
 async function drawDerived(of: Attack): Promise<void> {
-  // One line for each one potentially affected, at the closest level: the rows come closest first.
-  const seen = new Set<string>()
-  const found = of.at_risk
-    .filter((r) => r.who_id && !seen.has(r.who_id) && seen.add(r.who_id))
-    .slice(0, MOST_DERIVED)
-  for (const r of found) await knowledge.open(r.who_id as string, { add: true })
-  knowledge.derive(
-    found.map((r) => ({
-      type: 'potentially_affects',
-      from: of.id,
-      to: r.who_id as string,
-      props: { level: r.level, path: r.path.map((p) => `${p.from} ${p.relationship} ${p.to}`) },
-      sources: [],
-    })),
-  )
+  if (!(await knowledge.open(of.id, { add: true, derived: MOST_DERIVED }))) return
+  const found = [...knowledge.edges.values()].filter((e) => e.derived && e.from === of.id)
+  for (const e of found) await knowledge.open(e.to, { add: true })
   knowledge.focusId = of.id
 }
 

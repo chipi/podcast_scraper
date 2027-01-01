@@ -12,6 +12,14 @@
   [ontology-v3.md](../architecture/corpus/ontology-v3.md), [ontology.md](../architecture/corpus/ontology.md)
   (the two-tier edge contract)
 
+> **Read with ADR-191, decision 10 (proposed, 2027-01-01).** The engine has one more preset,
+> `slice.reference`: the reference layer, a catalogued entity with what datasets state of it
+> ([ADR-191](ADR-191-reference-knowledge-is-datasets-read-through-an-ontology.md)). It differs from
+> the presets decided here in three ways. Its edge types are the ontology's relationship types,
+> read from the database, not the constants of decision 10. It is an admin's. It is computed for
+> each request, not once per revision (decision 11), because what it reads changes without the
+> corpus revision moving. Its types are listed by `GET /api/graph/reference/catalogue`.
+
 ## Context & Problem Statement
 
 The viewer builds its graph in the browser. It fetches each item's KG file (and any other graph

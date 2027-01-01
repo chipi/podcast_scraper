@@ -226,12 +226,84 @@ def test_what_the_matrix_writes_another_way_is_counted_and_not_guessed_at() -> N
     }
 
 
+def _table(*rows: str, head: str = "### `Acme`") -> str:
+    lines = [head, "| Product | CVE(s) | Ransomware Group(s) | Source(s) |", "|---|---|---|---|"]
+    return "\n".join([*lines, *rows, ""])
+
+
 def test_a_second_table_says_its_own_columns() -> None:
-    """A table ends where its rows end. One that follows under the same heading is read by its
-    own head, so another layout is refused and not read by position."""
+    """A table says its columns in the row above its ruled line. One that follows under the
+    same heading with another layout is refused, and not read by position."""
     second = _MATRIX + "\n| Who | Number |\n|---|---|\n| Bears | CVE-2024-0009 |\n"
     with pytest.raises(UnreadableDataset, match="a table with other columns"):
         sk.read_matrix(_matrix(second))
+
+
+def test_an_empty_line_or_a_note_between_two_rows_does_not_end_the_table() -> None:
+    """One stray line in a file written by hand must not stop every update."""
+    rows = _table(
+        "| Reach | CVE-2024-0001 | Bears | |",
+        "",
+        "<!-- checked in March -->",
+        "| Gate | CVE-2024-0002 | Bears | |",
+    )
+    got = sk.read_matrix(_matrix(rows))
+    assert sorted(r.to_key for r in got.relationships) == ["CVE-2024-0001", "CVE-2024-0002"]
+    assert got.skipped == {}
+
+
+def test_a_row_that_is_not_written_as_a_tables_row_is_counted() -> None:
+    rows = _table("| Reach | CVE-2024-0001 | Bears | |", "Gate | CVE-2024-0002 | Wolves | x")
+    orphan = "## Notes\n\n| Loose | CVE-2024-0003 | Lynx | |\n"
+    got = sk.read_matrix(_matrix(rows, orphan))
+    assert [r.key for r in got.relationships] == ["bears|exploits|CVE-2024-0001"]
+    assert got.skipped == {
+        "line with a number that is not a table's row": 1,
+        "row of a table that does not say its columns": 1,
+    }
+
+
+def test_what_stands_in_brackets_is_read_as_written_or_counted() -> None:
+    """Other names stand in one pair of brackets, a comma between them. A number inside a quoted
+    name is a number. What is no group is not made one."""
+    rows = _table(
+        '| Reach | CVE-2024-0001 ("also CVE-2024-0002") | Ghost (Cring, Phobos), Bears | |',
+        "| Gate | CVE-2024-0003 | N/A, Fog (1), Owls (a) (b), unknown, Wolves | |",
+    )
+    got = sk.read_matrix(_matrix(rows))
+    groups = {e.key: e for e in got.entities if e.entity_type == "security.group"}
+    assert sorted(groups) == ["bears", "ghost", "wolves"]
+    assert groups["ghost"].props == {"aliases": ["Cring", "Phobos"]}
+    assert sorted(r.key for r in got.relationships) == [
+        "bears|exploits|CVE-2024-0001",
+        "bears|exploits|CVE-2024-0002",
+        "ghost|exploits|CVE-2024-0001",
+        "ghost|exploits|CVE-2024-0002",
+        "wolves|exploits|CVE-2024-0003",
+    ]
+    faults = {e.key: e for e in got.entities if e.entity_type == "security.weakness"}
+    assert all("aliases" not in f.props for f in faults.values())
+    assert got.skipped == {
+        "row with more among its numbers than CVE numbers": 1,
+        "group whose name is empty or has other signs": 4,
+    }
+
+
+def test_a_heading_belongs_to_its_own_part_and_a_mark_is_not_silently_changed() -> None:
+    first = "## Edge\n" + _table("| Reach | CVE-2024-0001 | *Bears | |")
+    second = "\ufeff## Drivers\n" + _table("| Sys | CVE-2024-0002 | Bears+ | |", head="")
+    both = sk.read_matrix(_matrix(first + "\n" + second.lstrip("\ufeff")))
+    said = {r.to_key: r.props for r in both.relationships}
+    # A part with no heading of its own has none: the one before is not carried over.
+    assert said["CVE-2024-0001"] == {
+        "products": ["Reach"],
+        "listed_under": ["Acme"],
+        "technology": "Edge",
+    }
+    assert said["CVE-2024-0002"] == {"products": ["Sys"], "technology": "Drivers"}
+    (bears,) = [e for e in both.entities if e.entity_type == "security.group"]
+    assert bears.props == {"role": "initial access broker"}
+    assert both.skipped == {"group that is marked two ways": 1}
 
 
 def test_a_matrix_that_is_not_whole_is_refused() -> None:
@@ -267,6 +339,13 @@ def test_the_matrix_is_gathered_from_its_files_of_vulnerabilities() -> None:
     assert len(sk.read_matrix(json.dumps(got).encode()).relationships) == 13
     with pytest.raises(UnreadableDataset, match="not the list of the matrix's files"):
         sk.gather_matrix(lambda url: b"{}", spec)
+    # A file that begins with a byte-order mark is read as the others are.
+    marked = "\ufeff" + _MATRIX
+
+    def fetch_marked(url: str) -> bytes:
+        return json.dumps(tree).encode() if "api.github.com" in url else marked.encode()
+
+    assert json.loads(sk.gather_matrix(fetch_marked, spec)) == got
     with pytest.raises(UnreadableDataset, match="a table of the matrix is not text"):
         sk.gather_matrix(
             lambda url: json.dumps(tree).encode() if "api.github.com" in url else b"\xff\xfe", spec

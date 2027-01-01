@@ -91,13 +91,17 @@ describe('KnowledgePanel', () => {
     await flushPromises()
     expect(key()).toContain('Dashed line: possibly the same entity, by name or number; nobody states it.')
     expect(key()).not.toContain('Dotted line')
-    // What a rule derived is drawn between entities that are open, and the key says what it is.
+    // What a rule derived comes with the entity from the graph, and the key says what it is.
     const store = useKnowledgeStore()
-    const derived = { type: 'potentially_affects', props: {}, sources: [] }
-    store.derive([
-      { ...derived, from: 'object:a', to: 'object:c' },
-      { ...derived, from: 'object:a', to: 'object:not-open' },
-    ])
+    api.fetchKnowledgeThing.mockResolvedValue({
+      id: 'object:a',
+      nodes: [node('object:a', 'APT29'), node('object:c', 'Apt 29')],
+      edges: [
+        { type: 'potentially_affects', from: 'object:a', to: 'object:c', props: {}, sources: [], derived: true },
+      ],
+      left: [],
+    })
+    await store.open('object:a', { add: true, derived: 6 })
     await flushPromises()
     expect([...store.edges.values()].filter((e) => e.type === 'potentially_affects')).toHaveLength(1)
     expect(key()).toContain('Dotted line: derived by a rule from what catalogues state')

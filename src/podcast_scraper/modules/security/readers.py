@@ -1032,6 +1032,8 @@ _MATRIX_HEAD = ("Product", "CVE(s)", "Ransomware Group(s)", "Source(s)")
 #: A group's name as the matrix writes one, its mark and other names taken off. A name with
 #: another sign (a footnote, bold, "A & B") is not guessed at.
 _MATRIX_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._'!-]*")
+#: What stands in the column of groups and is no group.
+_MATRIX_NO_GROUP = frozenset({"n/a", "na", "none", "unknown", "tbd", "tbc", "-", "?"})
 #: What the matrix says with a mark at a group's name (its front page).
 _MATRIX_MARKS = {
     "front": "initial access broker",
@@ -1051,7 +1053,7 @@ def gather_matrix(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
     with ThreadPoolExecutor(4) as pool:
         raws = list(pool.map(lambda p: fetch(_MATRIX_RAW + quote(p)), paths))
     try:
-        tables = {p: raw.decode("utf-8") for p, raw in zip(paths, raws)}
+        tables = {p: raw.decode("utf-8-sig") for p, raw in zip(paths, raws)}
     except UnicodeDecodeError as exc:
         raise UnreadableDataset(f"a table of the matrix is not text: {exc!r}") from exc
     return json.dumps(tables, sort_keys=True).encode()
@@ -1068,8 +1070,14 @@ def _matrix_group(written: str) -> tuple[str, list[str], str]:
         role, name = _MATRIX_MARKS["back"], name[:-1]
     elif name.endswith("+"):
         role, name = _MATRIX_MARKS["plus"], name[:-1]
-    names = [n.strip() for n in re.split(r"[/()]", name) if n.strip()]
-    return (names[0], names[1:], role) if names else ("", [], role)
+    # A name, and after it the other names in one pair of brackets; nothing else is a group.
+    shape = re.fullmatch(r"([^()]*)(?:\(([^()]*)\))?", name.strip())
+    if shape is None or name.strip().casefold() in _MATRIX_NO_GROUP:
+        return "", [], role
+    names = [n.strip() for n in re.split(r"[/,]", f"{shape[1]},{shape[2] or ''}") if n.strip()]
+    if not names or any(n.isdigit() for n in names[1:]):
+        return "", [], role
+    return names[0], names[1:], role
 
 
 def read_matrix(raw: bytes) -> Release:
@@ -1090,28 +1098,36 @@ def read_matrix(raw: bytes) -> Release:
         rows_read = Rows(skipped)
         for path in sorted(tables):
             technology = heading = ""
-            head: Optional[list[str]] = None
-            for line in str(tables[path]).splitlines():
-                line = line.strip()
+            # Whether the table being read has said its columns, and they are the ones known.
+            headed = False
+            lines = [line.strip() for line in str(tables[path]).splitlines()]
+            for at, line in enumerate(lines):
                 title = re.match(r"^(#{2,3})\s+`?(.*?)`?$", line)
                 if title:
                     if title[1] == "##":
-                        technology = _text(title[2])
+                        technology, heading = _text(title[2]), ""
                     else:
                         heading = _text(title[2])
-                    head = None
+                    headed = False
                     continue
                 if not line.startswith("|"):
-                    # A table ends where its rows end: the next one says its own columns.
-                    head = None
+                    # A row written without its first bar, or outside any table: not guessed at.
+                    if "|" in line and _CVE.search(line.upper()):
+                        skipped["line with a number that is not a table's row"] += 1
                     continue
                 cells = [c.strip() for c in line.strip("|").split("|")]
                 if not "".join(cells).strip("-: "):
                     continue
-                if head is None:
-                    head = cells
-                    if tuple(head) != _MATRIX_HEAD:
-                        raise UnreadableDataset(f"{path}: a table with other columns: {head}")
+                # A table says its columns in the row before its ruled line. An empty line or
+                # a note between two rows does not end it; another table's columns do.
+                after = lines[at + 1] if at + 1 < len(lines) else ""
+                if after.startswith("|") and not after.strip("|-: "):
+                    if tuple(cells) != _MATRIX_HEAD:
+                        raise UnreadableDataset(f"{path}: a table with other columns: {cells}")
+                    headed = True
+                    continue
+                if not headed:
+                    skipped["row of a table that does not say its columns"] += 1
                     continue
                 with rows_read.one():
                     if len(cells) != len(_MATRIX_HEAD):
@@ -1120,11 +1136,14 @@ def read_matrix(raw: bytes) -> Release:
                     product, numbers, names, reports = cells
                     # The numbers are written by hand: some with a long dash. A name the
                     # vulnerability goes by stands beside them, as ("Log4Shell").
-                    called = [_text(n) for n in re.findall(r'\("([^"]+)"\)', numbers)]
-                    numbers = re.sub(r'\("[^"]+"\)', "", numbers)
+                    # A number inside such a name is a number, and is read as one.
+                    named = r'\("((?:(?!CVE-)[^"])+)"\)'
+                    called = [_text(n) for n in re.findall(named, numbers, flags=re.I)]
+                    numbers = re.sub(named, "", numbers, flags=re.I)
                     numbers = re.sub("[\u2010-\u2015]", "-", numbers).upper()
                     cves = sorted(set(_CVE.findall(numbers)))
-                    written = [n for n in names.split(",") if n.strip()]
+                    # A comma inside brackets stands between two names of one group.
+                    written = [n for n in re.split(r",(?![^()]*\))", names) if n.strip()]
                     if not cves or not written:
                         skipped["row with no number or no group"] += 1
                         continue
@@ -1141,8 +1160,8 @@ def read_matrix(raw: bytes) -> Release:
                         # "Black Basta" in one table and "BlackBasta" in another.
                         key = re.sub(r"\s+", "", label).casefold()
                         others.setdefault(key, set()).update(also)
-                        if role:
-                            roles.setdefault(key, role)
+                        if role and roles.setdefault(key, role) != role:
+                            skipped["group that is marked two ways"] += 1
                         groups.setdefault(key, Entity(key, "bushidouk", "security.group", label))
                         for cve in cves:
                             nicknames.setdefault(cve, set()).update(n for n in called if n)

@@ -9,6 +9,7 @@ import {
   type KnowledgeKind,
   type KnowledgeLeft,
   type KnowledgeLinkType,
+  type KnowledgeNeighbourhood,
   type KnowledgeNode,
 } from '../api/knowledgeApi'
 import { HINTS, learnKinds, LINK_LAYOUT, LOOKS } from '../knowledge/kinds'
@@ -118,13 +119,17 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     return nodes.value.has(id)
   }
 
-  /** Opens `id` with its neighbours: alone, or added to what is already open. */
-  async function open(id: string, opts: { add?: boolean } = {}): Promise<boolean> {
+  /**
+   * Opens `id` with its neighbours: alone, or added to what is already open. With `derived`, also
+   * with what a rule derives for it, which the graph's reference layer works out: the closest
+   * `derived` of those potentially affected, each as a line of its own kind.
+   */
+  async function open(id: string, opts: { add?: boolean; derived?: number } = {}): Promise<boolean> {
     const seq = gate.bump()
     loading.value = true
     error.value = null
     try {
-      const got = await fetchKnowledgeThing(id)
+      const got = closest(await fetchKnowledgeThing(id, { derived: Boolean(opts.derived) }), opts.derived ?? 0)
       if (gate.isStale(seq)) return false
       const nextNodes = new Map(opts.add ? nodes.value : [])
       const nextEdges = new Map(opts.add ? edges.value : [])
@@ -178,15 +183,16 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
   }
 
   /**
-   * Adds statements that a rule derived, between entities that are open. They are drawn as their
-   * own kind of line, and go when what is open is replaced.
+   * Of what a rule derived, the first `most` lines, which are the closest: the others are left out,
+   * with the entities that only they lead to.
    */
-  function derive(found: KnowledgeEdge[]): void {
-    const next = new Map(edges.value)
-    for (const e of found) {
-      if (nodes.value.has(e.from) && nodes.value.has(e.to)) next.set(`${e.from}\0${e.type}\0${e.to}`, e)
-    }
-    edges.value = next
+  function closest(got: KnowledgeNeighbourhood, most: number): KnowledgeNeighbourhood {
+    const derived = got.edges.filter((e) => e.derived)
+    if (derived.length <= most) return got
+    const dropped = new Set(derived.slice(most))
+    const kept = got.edges.filter((e) => !dropped.has(e))
+    const reached = new Set([got.id, ...kept.flatMap((e) => [e.from, e.to])])
+    return { ...got, edges: kept, nodes: got.nodes.filter((n) => reached.has(n.id)) }
   }
 
   function close(): void {
@@ -256,7 +262,6 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     has,
     open,
     follow,
-    derive,
     close,
     drawn,
   }

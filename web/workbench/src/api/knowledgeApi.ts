@@ -42,6 +42,8 @@ export interface KnowledgeEdge {
   to: string
   props: Record<string, unknown>
   sources: KnowledgeSource[]
+  /** A rule derived it; no dataset states it. */
+  derived?: true
 }
 
 export interface KnowledgeNeighbourhood {
@@ -160,17 +162,24 @@ export function neighbourhoodOf(slice: ReferenceSlice, asked: string): Knowledge
     id: slice.seed,
     asked,
     nodes: slice.nodes.map(({ type: _type, properties, ...n }) => ({ ...n, props: properties })),
-    edges: slice.edges.map(({ class: _class, weight: _weight, properties, ...e }) => ({ ...e, props: properties })),
+    edges: slice.edges.map(({ class: kind, weight: _weight, properties, ...e }) => ({
+      ...e,
+      props: properties,
+      ...(kind === 'derived' ? { derived: true as const } : {}),
+    })),
     left: slice.truncated.groups_left,
   }
 }
 
 /**
  * One catalogued entity with its neighbours, read from the graph engine's reference layer: the
- * same graph API that serves episodes and articles, so that there is one graph and not two.
+ * same graph API that serves episodes and articles, so that there is one graph and not two. With
+ * `derived`, also what a rule of the ontology derives for it, as edges marked so.
  */
-export async function fetchKnowledgeThing(id: string) {
+export async function fetchKnowledgeThing(id: string, opts: { derived?: boolean } = {}) {
   const params = new URLSearchParams({ node: id })
+  // What a rule derives for it, worked out by the layer and not here.
+  if (opts.derived) params.set('with', 'derived')
   return neighbourhoodOf(await get<ReferenceSlice>(`/api/graph/presets/slice.reference?${params.toString()}`), id)
 }
 

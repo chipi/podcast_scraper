@@ -11,6 +11,8 @@ from sqlalchemy.engine import Connection
 from podcast_scraper import extensions, knowledge_types as kt, ontology
 from podcast_scraper.db import graph, knowledge
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_exposure import world  # noqa: F401
+from tests.unit.podcast_scraper.db.test_db_exposure import REPORTS
 from tests.unit.podcast_scraper.db.test_db_knowledge import (  # noqa: F401
     _load,
     _release,
@@ -33,7 +35,7 @@ def test_a_catalogued_entity_is_a_slice_of_the_graph(conn: Connection) -> None: 
     got = graph.slice_reference(conn, A.natural_id)
     assert got["format"] == graph.FORMAT and got["preset"] == "slice.reference"
     assert got["seed"] == A.natural_id and got["unknown_seeds"] == []
-    assert got["params"] == {"node": A.natural_id, "per_group": 12}
+    assert got["params"] == {"node": A.natural_id, "per_group": 12, "with": []}
     assert isinstance(got["corpus_revision"], int)
     assert got["items"] == [] and got["groups"] == []
     nodes = {n["id"]: n for n in got["nodes"]}
@@ -128,6 +130,54 @@ def test_what_is_left_out_of_a_group_is_counted(conn: Connection) -> None:  # no
             graph.slice_reference(conn, A.natural_id, per_group=bad)
 
 
+def test_what_the_rule_derives_is_an_edge_of_its_own_class(world: Connection) -> None:  # noqa: F811
+    """Asked ``with: derived``, the layer works the rule "exposure" out for an event: an edge in
+    the rule's own words to each one potentially affected, the closest first, with the level and
+    the path. Nobody states such an edge, so it names no source."""
+    camp = "object:test:camp"
+    plain = graph.slice_reference(world, camp)
+    assert not [e for e in plain["edges"] if e["class"] == graph.DERIVED]
+    assert "derived_left" not in plain["truncated"]
+    got = graph.slice_reference(world, camp, with_=["derived"])
+    assert got["params"]["with"] == ["derived"]
+    derived = [e for e in got["edges"] if e["class"] == graph.DERIVED]
+    assert [(e["type"], e["from"], e["to"]) for e in derived] == [
+        ("potentially_affects", camp, "object:test:ann"),
+        ("potentially_affects", camp, "object:test:bob"),
+        ("potentially_affects", camp, "object:test:dan"),
+    ]
+    assert [e["properties"]["level"] for e in derived] == ["dependent", "provider", "kind"]
+    assert all(e["sources"] == [] and e["properties"]["rule"] == "exposure" for e in derived)
+    # The path is told in words, from the one who depends to the event.
+    assert derived[0]["properties"]["path"][0].startswith("Ann ")
+    assert derived[0]["properties"]["path"][-1].startswith("Big One ")
+    # Those potentially affected are nodes of the slice, with who states them.
+    nodes = {n["id"]: n for n in got["nodes"]}
+    assert nodes["object:test:ann"]["label"] == "Ann"
+    assert [s["dataset"] for s in nodes["object:test:ann"]["sources"]] == ["Reports"]
+    # What is stated is still there, and told apart by its class.
+    assert {e["type"] for e in got["edges"] if e["class"] != graph.DERIVED} >= {
+        "security.went_through",
+        "security.attributed_to",
+    }
+    assert got["truncated"]["derived_left"] == 0
+    # At most per_group, and the rest is counted.
+    few = graph.slice_reference(world, camp, per_group=2, with_=["derived"])
+    assert [e["to"] for e in few["edges"] if e["class"] == graph.DERIVED] == [
+        "object:test:ann",
+        "object:test:bob",
+    ]
+    assert few["truncated"]["derived_left"] == 1 and few["truncated"]["reasons"] == ["per_group"]
+    # Of an entity that is no event the rule says nothing; of a hidden dataset nothing is told.
+    group = graph.slice_reference(world, "object:test:gang", with_=["derived"])
+    assert not [e for e in group["edges"] if e["class"] == graph.DERIVED]
+    _show(world, "no", spec=REPORTS)
+    hidden = graph.slice_reference(world, camp, with_=["derived"])
+    assert not [e for e in hidden["edges"] if e["class"] == graph.DERIVED]
+    with pytest.raises(graph.BadParameter, match="with names"):
+        graph.slice_reference(world, camp, with_=["counts"])
+
+
 def test_the_catalogue_lists_the_edges_that_modules_declare() -> None:
     """A module's relationships are in the graph because its ontology module is loaded: the
     engine names none of them, and an installation without the module serves none."""
@@ -160,6 +210,7 @@ def test_the_catalogue_lists_the_edges_that_modules_declare() -> None:
     ]
     assert [e["type"] for e in got["candidate_edge_types"]] == ["same_name", "same_number"]
     assert got["bounds"] == {"per_group": {"default": 12, "max": 200}}
+    assert got["with"] == ["derived"]
     with extensions.use_extensions([]):
         ontology.forget()
         bare = graph.reference_catalogue()

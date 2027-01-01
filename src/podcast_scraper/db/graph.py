@@ -2411,6 +2411,8 @@ def _catalogue(
 
 #: The class of an edge that a rule derived, and of one that only says two entities may be one.
 DERIVED, CANDIDATE = "derived", "candidate"
+#: What ``slice.reference`` may be asked ``with``.
+REFERENCE_WITH = frozenset({"derived"})
 #: The longest id ``slice.reference`` is asked for: what is longer names no entity.
 MAX_NODE_ID = 1200
 
@@ -2421,7 +2423,9 @@ def _module_of(name: str, modules: Collection[str]) -> str:
     return prefix if prefix in modules else "platform"
 
 
-def slice_reference(conn: Connection, node_id: str, *, per_group: int = 12) -> dict[str, Any]:
+def slice_reference(
+    conn: Connection, node_id: str, *, per_group: int = 12, with_: Sequence[str] = ()
+) -> dict[str, Any]:
     """``slice.reference``: one catalogued entity, the entities its relationships reach and those
     relationships, as the reference layer of the graph (ADR-191 decision 10).
 
@@ -2440,6 +2444,12 @@ def slice_reference(conn: Connection, node_id: str, *, per_group: int = 12) -> d
     for the two that only say "these may be one". An id that no shown dataset states is in
     ``unknown_seeds``, with no node: a guessed id gives nothing away.
 
+    ``with: derived`` adds what a rule of the ontology derives for the entity: for an event, an
+    edge of the class ``derived`` to each one the rule "exposure" says is potentially affected,
+    the closest first and at most ``per_group``, with the level and the path in words; the
+    edge's type is the rule's own words (:func:`reference_catalogue`). Nobody states such an
+    edge, so it has no source. ``truncated.derived_left`` counts those not sent.
+
     It reads no item: ``items`` and ``groups`` are empty, and no budget applies beyond
     ``per_group``.
     """
@@ -2450,6 +2460,9 @@ def slice_reference(conn: Connection, node_id: str, *, per_group: int = 12) -> d
         raise BadParameter(f"per_group must be between 1 and {knowledge.MAX_PER_GROUP}")
     if not 1 <= len(node_id) <= MAX_NODE_ID:
         raise BadParameter(f"node must be 1 to {MAX_NODE_ID} characters")
+    unknown = sorted(set(with_) - REFERENCE_WITH)
+    if unknown:
+        raise BadParameter(f"with names {unknown}, which is not among {sorted(REFERENCE_WITH)}")
     r = _revision()
     row = conn.execute(select(r.c.revision, r.c.graph_build_id)).one_or_none()
     found = knowledge.neighbourhood(conn, node_id, per_group=per_group)
@@ -2467,19 +2480,7 @@ def slice_reference(conn: Connection, node_id: str, *, per_group: int = 12) -> d
     left: list[dict[str, Any]] = []
     if found is not None:
         left = found["left"]
-        for n in found["nodes"]:
-            node = {
-                "id": n["id"],
-                "type": ENTITY_TYPES["object"],
-                "entity_type": n["entity_type"],
-                "label": n["label"],
-                "retired": n["retired"],
-                "properties": n["props"],
-                "sources": n["sources"],
-            }
-            if n.get("same"):
-                node["same"] = n["same"]
-            nodes.append(node)
+        nodes = [_reference_node(n) for n in found["nodes"]]
         for e in found["edges"]:
             declared = types.get(e["type"])
             edges.append(
@@ -2497,12 +2498,22 @@ def slice_reference(conn: Connection, node_id: str, *, per_group: int = 12) -> d
                     "sources": e["sources"],
                 }
             )
+    truncated: dict[str, Any] = {
+        "reasons": ["per_group"] if left else [],
+        "fanout_capped": [],
+        "groups_left": left,
+    }
+    if found is not None and "derived" in with_:
+        derived_left = _derived_edges(conn, found["id"], per_group, nodes, edges)
+        truncated["derived_left"] = derived_left
+        if derived_left and not truncated["reasons"]:
+            truncated["reasons"] = ["per_group"]
     return {
         "format": FORMAT,
         "corpus_revision": row.revision if row is not None else None,
         "graph_build_id": row.graph_build_id if row is not None else None,
         "preset": "slice.reference",
-        "params": {"node": node_id, "per_group": per_group},
+        "params": {"node": node_id, "per_group": per_group, "with": sorted(set(with_))},
         "applied_window": None,
         "unknown_seeds": [] if found is not None else [node_id],
         "seed": found["id"] if found is not None else None,
@@ -2510,12 +2521,84 @@ def slice_reference(conn: Connection, node_id: str, *, per_group: int = 12) -> d
         "edges": edges,
         "items": [],
         "groups": [],
-        "truncated": {
-            "reasons": ["per_group"] if left else [],
-            "fanout_capped": [],
-            "groups_left": left,
-        },
+        "truncated": truncated,
     }
+
+
+def _reference_node(n: dict[str, Any]) -> dict[str, Any]:
+    """A catalogued entity as a node of a slice."""
+    node = {
+        "id": n["id"],
+        "type": ENTITY_TYPES["object"],
+        "entity_type": n["entity_type"],
+        "label": n["label"],
+        "retired": n["retired"],
+        "properties": n["props"],
+        "sources": n["sources"],
+    }
+    if n.get("same"):
+        node["same"] = n["same"]
+    return node
+
+
+def _derived_edges(
+    conn: Connection,
+    seed: str,
+    most: int,
+    nodes: list[dict[str, Any]],
+    edges: list[dict[str, Any]],
+) -> int:
+    """Adds to ``nodes`` and ``edges`` what the rule "exposure" derives for ``seed``: an edge to
+    each one potentially affected that a shown dataset states, the closest level first, at most
+    ``most``. Returns how many more there are."""
+    from podcast_scraper.db import exposure, knowledge
+    from podcast_scraper.knowledge_types import registry
+
+    rows = exposure.potentially_affected(conn, seed)
+    if not rows:
+        return 0
+    says = registry().rules["exposure"].says
+    closest: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        if r["who_id"] and r["who_id"] != seed:
+            closest.setdefault(r["who_id"], r)
+    ids = dict(
+        conn.execute(
+            select(entities.c.natural_id, entities.c.entity_id).where(
+                entities.c.natural_id.in_(sorted(closest))
+            )
+        ).all()
+    )
+    stated = knowledge.nodes(conn, sorted(int(i) for i in ids.values()))
+    held = {n["id"] for n in nodes}
+    sent = 0
+    for who, r in closest.items():
+        node = stated.get(int(ids[who])) if who in ids else None
+        if node is None:
+            continue
+        if sent == most:
+            break
+        sent += 1
+        if node["id"] not in held:
+            held.add(node["id"])
+            nodes.append(_reference_node(node))
+        edges.append(
+            {
+                "type": says.replace(" ", "_"),
+                "class": DERIVED,
+                "from": seed,
+                "to": node["id"],
+                "weight": 1,
+                "properties": {
+                    "rule": "exposure",
+                    "level": r["level"],
+                    "path": [f"{p['from']} {p['relationship']} {p['to']}" for p in r["path"]],
+                },
+                "sources": [],
+            }
+        )
+    shown = sum(1 for who in closest if who in ids and int(ids[who]) in stated)
+    return shown - sent
 
 
 def reference_catalogue() -> dict[str, Any]:
@@ -2572,6 +2655,7 @@ def reference_catalogue() -> dict[str, Any]:
             {"type": knowledge.SAME_NAME, "class": CANDIDATE},
             {"type": knowledge.SAME_NUMBER, "class": CANDIDATE},
         ],
+        "with": sorted(REFERENCE_WITH),
         "bounds": {
             "per_group": {"default": knowledge.PER_GROUP, "max": knowledge.MAX_PER_GROUP},
         },
@@ -2585,7 +2669,7 @@ PRESETS: dict[str, tuple[str, ...]] = {
     "slice.neighbourhood": ("node", "path", "with"),
     "slice.group": ("group", "with"),
     "groups.summary": ("kind",),
-    "slice.reference": ("node", "per_group"),
+    "slice.reference": ("node", "per_group", "with"),
 }
 #: The presets that take only their own parameters: no ``budget``, ``edge_budget`` or
 #: ``exclude_items``.

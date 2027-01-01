@@ -217,4 +217,32 @@ describe('useKnowledgeStore', () => {
     expect(store.facts('b')).toMatchObject([{ link: 'used by', other: { id: 'a' } }])
     expect(store.facts('c')).toEqual([])
   })
+
+  it('draws only the closest of what a rule derived, and leaves out the entities only the others reach', async () => {
+    const store = useKnowledgeStore()
+    const node = (id: string) => ({ id, entity_type: 'product', label: id, retired: false, props: {}, sources: [] })
+    const line = (to: string) => ({
+      type: 'potentially_affects',
+      from: 'a',
+      to,
+      props: {},
+      sources: [],
+      derived: true as const,
+    })
+    api.fetchKnowledgeThing.mockResolvedValueOnce({
+      id: 'a',
+      nodes: [node('a'), node('b'), node('c'), node('d')],
+      edges: [{ type: 'security.uses', from: 'a', to: 'd', props: {}, sources: [] }, line('b'), line('c'), line('d')],
+      left: [],
+    })
+    expect(await store.open('a', { derived: 1 })).toBe(true)
+    expect(api.fetchKnowledgeThing).toHaveBeenLastCalledWith('a', { derived: true })
+    // The first line is the closest. `d` stays: a dataset states a link to it.
+    expect([...store.nodes.keys()]).toEqual(['a', 'b', 'd'])
+    expect([...store.edges.values()].map((e) => `${e.type} ${e.to}`)).toEqual(['security.uses d', 'potentially_affects b'])
+    // Asked without it, the rule is not asked for.
+    api.fetchKnowledgeThing.mockResolvedValueOnce({ id: 'a', nodes: [node('a')], edges: [], left: [] })
+    await store.open('a')
+    expect(api.fetchKnowledgeThing).toHaveBeenLastCalledWith('a', { derived: false })
+  })
 })

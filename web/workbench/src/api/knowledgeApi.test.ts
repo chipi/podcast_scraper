@@ -84,5 +84,22 @@ describe('a catalogued entity is read from the graph engine', () => {
     expect(got.id).toBe('object:test:a')
     const asked = String((fetched.mock.calls[0] as unknown[])[0])
     expect(asked).toContain('/api/graph/presets/slice.reference?node=object%3Atest%3Aa+%26+b')
+    await fetchKnowledgeThing('object:test:a', { derived: true })
+    expect(String((fetched.mock.calls[1] as unknown[])[0])).toContain('node=object%3Atest%3Aa&with=derived')
+  })
+
+  it('marks what a rule derived, and nothing else', () => {
+    const derived = {
+      type: 'potentially_affects',
+      class: 'derived',
+      from: 'object:test:a',
+      to: 'object:test:b',
+      weight: 1,
+      properties: { rule: 'exposure', level: 'dependent', path: ['B needs A'] },
+      sources: [],
+    }
+    const got = neighbourhoodOf({ ...slice, edges: [...slice.edges, derived] }, 'object:test:a')
+    expect(got.edges.map((e) => e.derived)).toEqual([undefined, true])
+    expect(got.edges[1].props).toEqual({ rule: 'exposure', level: 'dependent', path: ['B needs A'] })
   })
 })

@@ -71,7 +71,9 @@ Dates are the commit dates on `main`.
   graph engine has one reference layer, the preset `slice.reference`: a catalogued entity with what
   datasets state of it, as a `graph-slice/1`. Its edge types are the ontology's relationship types, so a
   relationship type that a module declares in its ontology file is served, and is listed in
-  `GET /api/graph/reference/catalogue` (an admin's, as the preset is), when that module is loaded. `GET /api/knowledge/entity` is
+  `GET /api/graph/reference/catalogue` (an admin's, as the preset is), when that module is loaded. With
+  `with=derived` the layer also gives what the rule *exposure* derives for an event, as edges of the class
+  `derived`. `GET /api/knowledge/entity` is
   removed; Studio reads the preset.
 - **Studio: a module adds a main tab, and a view inside a tab.** Two new points in
   `web/workbench/src/extensions`: `mainTabs` (a tab after Graph, with `adminOnly` for a page whose routes

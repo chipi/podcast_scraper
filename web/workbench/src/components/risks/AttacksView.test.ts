@@ -15,7 +15,7 @@ import {
   type AttackRow,
 } from '../../api/attacksApi'
 import { fetchFindings, type Finding, type Findings } from '../../api/assetsApi'
-import { fetchKnowledgeDatasets, fetchKnowledgeTypes } from '../../api/knowledgeApi'
+import { fetchKnowledgeDatasets, fetchKnowledgeThing, fetchKnowledgeTypes } from '../../api/knowledgeApi'
 import { useKnowledgeStore } from '../../stores/knowledge'
 
 vi.mock('../../api/attacksApi', () => ({
@@ -347,40 +347,39 @@ describe('AttacksView', () => {
     expect(view.emitted('go-graph')).toEqual([['a']])
   })
 
-  it('draws those potentially affected as derived lines, when a catalogue states who they are', async () => {
-    one.mockResolvedValue(
-      detail('a', {
-        at_risk: [
-          risk('Ann', { who_id: 'object:test:ann' }),
-          // The same one again, for another thing and only by its kind: one line, the closest.
-          risk('Ann', { who_id: 'object:test:ann', level: 'kind', named: 'Monitoring' }),
-          risk('Bob'),
-        ],
-      }),
-    )
+  it('asks the graph for those potentially affected and draws them as derived lines', async () => {
+    one.mockResolvedValue(detail('a', { at_risk: [risk('Ann', { who_id: 'object:test:ann' }), risk('Bob')] }))
     const view = await open()
     const store = useKnowledgeStore()
     vi.spyOn(store, 'hydrate').mockResolvedValue()
     vi.spyOn(store, 'follow').mockResolvedValue(true)
-    const opened = vi.spyOn(store, 'open').mockResolvedValue(true)
-    const drawn = vi.spyOn(store, 'derive')
+    const node = (id: string) => ({ id, entity_type: 'product', label: id, retired: false, props: {}, sources: [] })
+    const line = {
+      type: 'potentially_affects',
+      from: 'a',
+      to: 'object:test:ann',
+      props: { rule: 'exposure', level: 'dependent', path: ['Ann uses or needs Sun Orion'] },
+      sources: [],
+      derived: true as const,
+    }
+    const asked = vi.mocked(fetchKnowledgeThing).mockImplementation(async (id) =>
+      id === 'a'
+        ? { id: 'a', nodes: [node('a'), node('object:test:ann')], edges: [line], left: [] }
+        : { id, nodes: [node(id)], edges: [], left: [] },
+    )
     await view.get('[data-testid="attack-connections"]').trigger('click')
     await flushPromises()
-    // Bob is named in a text only: no catalogue states him, so there is no node to draw to.
-    expect(opened.mock.calls).toEqual([['object:test:ann', { add: true }]])
-    expect(drawn).toHaveBeenCalledWith([
-      {
-        type: 'potentially_affects',
-        from: 'a',
-        to: 'object:test:ann',
-        props: {
-          level: 'dependent',
-          path: ['Ann uses or needs Sun Orion', 'Attack a went through Sun Orion'],
-        },
-        sources: [],
-      },
+    // The rule is worked out by the graph's reference layer: this page asks for it with the
+    // event, and then opens each one it leads to. Bob, whom no catalogue states, is not among
+    // them: the layer gives only those it can draw.
+    expect(asked.mock.calls).toEqual([
+      ['a', { derived: true }],
+      ['object:test:ann', { derived: false }],
     ])
+    expect([...store.edges.values()]).toEqual([line])
+    expect([...store.nodes.keys()]).toEqual(['a', 'object:test:ann'])
     expect(store.focusId).toBe('a')
+    asked.mockReset()
   })
 
   it('says which of my assets an event concerns, which it does not reach, and what is not watched', async () => {

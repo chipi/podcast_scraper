@@ -71,7 +71,7 @@ describe('KnowledgePossibly', () => {
     })
     await w.get('[data-testid="knowledge-possibly-open"]').trigger('click')
     await flushPromises()
-    expect(api.fetchKnowledgeThing).toHaveBeenCalledWith('object:stix:malware--1')
+    expect(api.fetchKnowledgeThing).toHaveBeenCalledWith('object:stix:malware--1', { derived: false })
     expect(at.goGraph).toHaveBeenCalled()
   })
 

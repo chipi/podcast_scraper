@@ -683,29 +683,18 @@ def _step(said: Stated, names: Mapping[int, str]) -> dict[str, Any]:
     }
 
 
-def attack(
-    conn: Connection, natural_id: str, *, viewer: Viewer, as_of: Optional[date] = None
-) -> dict[str, Any]:
-    """One event: what it bears on, who is stated to depend on that and by which path, who is
-    said to be behind it and what with, what its sources say works against that, and where it is
-    documented. Asked by the id of an entity that is one with another, it answers as that one.
-    With ``as_of``, as the datasets stated it in their releases of that day, and with the items
-    published by then."""
-    read = _Read(conn, _checked(as_of))
-    pk = conn.execute(
-        select(entities.c.entity_id).where(entities.c.natural_id == natural_id)
-    ).scalar_one_or_none()
-    head = read.head(int(pk)) if pk is not None else None
-    found = read.node(head) if head is not None else None
-    if head is None or found is None or found["entity_type"] not in _events():
-        raise NoSuchAttack(natural_id)
-    me, types = found, registry()
+def _derived(read: _Read, head: int, label: str) -> tuple[Any, Any, Any, Any, dict[int, str], Any]:
+    """What the rule derives for the event ``head``: what it bears on, and who is stated to
+    depend on that, on who provides it or on a kind it is of, each at the closest level and with
+    its path, the closest first. With them what the page of an event reads beside: the
+    relationships to what is struck, those struck, their labels and those of what stands
+    between, and the names the paths are told with."""
     rows = read.current(_strikes(), from_ids=[head])
     struck = _struck(read, {r.to_id for r in rows})
     index = _index(read)
     on = read.labels(struck)
     through = read.labels(i for s in struck.values() for i in (*s.makers, *s.kinds))
-    names = {head: me["label"], **{i: row.label for i, row in {**on, **through}.items()}}
+    names = {head: label, **{i: row.label for i, row in {**on, **through}.items()}}
     hit: dict[int, Stated] = {}
     for r in rows:
         hit[r.to_id] = _both(hit.get(r.to_id), r)
@@ -727,6 +716,46 @@ def attack(
             held = best.get((need.who_id, need.thing))
             if held is None or levels().index(level) < levels().index(held["level"]):
                 best[(need.who_id, need.thing)] = row
+    at_risk = sorted(
+        best.values(), key=lambda x: (levels().index(x["level"]), x["who"].lower(), x["named"])
+    )
+    return rows, struck, on, through, names, at_risk
+
+
+def potentially_affected(conn: Connection, natural_id: str) -> Optional[list[dict[str, Any]]]:
+    """What the rule "exposure" derives for one entity, as the datasets stand today: who is
+    potentially affected, each with the level and the path, the closest first. Nothing (None)
+    for an entity that is no event, or that no shown dataset states: the rule says nothing of
+    it. An empty list for an event of which nobody is stated to depend on what it bears on."""
+    read = _Read(conn)
+    pk = conn.execute(
+        select(entities.c.entity_id).where(entities.c.natural_id == natural_id)
+    ).scalar_one_or_none()
+    head = read.head(int(pk)) if pk is not None else None
+    found = read.node(head) if head is not None else None
+    if head is None or found is None or found["entity_type"] not in _events():
+        return None
+    return list(_derived(read, head, found["label"])[5])
+
+
+def attack(
+    conn: Connection, natural_id: str, *, viewer: Viewer, as_of: Optional[date] = None
+) -> dict[str, Any]:
+    """One event: what it bears on, who is stated to depend on that and by which path, who is
+    said to be behind it and what with, what its sources say works against that, and where it is
+    documented. Asked by the id of an entity that is one with another, it answers as that one.
+    With ``as_of``, as the datasets stated it in their releases of that day, and with the items
+    published by then."""
+    read = _Read(conn, _checked(as_of))
+    pk = conn.execute(
+        select(entities.c.entity_id).where(entities.c.natural_id == natural_id)
+    ).scalar_one_or_none()
+    head = read.head(int(pk)) if pk is not None else None
+    found = read.node(head) if head is not None else None
+    if head is None or found is None or found["entity_type"] not in _events():
+        raise NoSuchAttack(natural_id)
+    me, types = found, registry()
+    rows, struck, on, through, names, at_risk = _derived(read, head, me["label"])
     # A type loaded a moment ago may not be in the ontology this process last read.
     of_type = types.entity_types.get(me["entity_type"])
     core = of_type.core if of_type is not None else ""
@@ -768,9 +797,7 @@ def attack(
             for r in rows
             if r.to_id in struck
         ],
-        "at_risk": sorted(
-            best.values(), key=lambda x: (levels().index(x["level"]), x["who"].lower(), x["named"])
-        ),
+        "at_risk": at_risk,
         **how,
         "mentioned": _mentioned(
             conn, {head: me["label"], **{i: on[i].label for i in on}, **behind}, viewer, as_of

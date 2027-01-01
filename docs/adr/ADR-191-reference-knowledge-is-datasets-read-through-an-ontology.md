@@ -82,6 +82,9 @@ The work that replaced it made nine decisions. None had an ADR.
     module writes no graph code. The layer has a catalogue of its own, `GET /api/graph/reference/catalogue`,
     which lists these types as the database holds them; the engine's open catalogue names the preset and
     nothing of the ontology. The layer keeps the show rule of a dataset and reads joined entities as one.
+    Asked `with: derived`, the layer also works out the rule *exposure* for an event and gives its
+    statements as edges of the class `derived`, in the rule's own words, with the level and the path and
+    no source: Studio asks for them and derives nothing itself.
     The preset and its catalogue are an admin's, as `/api/knowledge` is. The preset is computed for each
     request, because what it reads changes without the corpus revision moving. This extends ADR-183, decision 2, with a layer inside the corpus
     schema.
@@ -120,8 +123,7 @@ The work that replaced it made nine decisions. None had an ADR.
 - **Negative.** Two places decide that two records are one (decision 9) until ADR-186 is amended or the build
   takes over. The reference layer of the graph is not joined to the content graph yet: an entity that an
   episode or an article names is not the catalogued entity of the same name until a person says so
-  (decision 9 and RFC-152). The rule's derived statement ("potentially affects") is named in the engine's
-  catalogue and is still worked out by the events page, not by the layer. The routes return untyped answers.
+  (decision 9 and RFC-152). The routes return untyped answers.
 - **Neutral.** Who depends on what is in no public catalogue. It comes from an installation's own records, which
   is the next piece of work and will need its own decision.
 
