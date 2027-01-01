@@ -359,6 +359,9 @@ class Extension:
     #: (``security.technique``), and the questions they must answer. They are data: an installation
     #: is filled from them, and reads its ontology from the database.
     ontology: Sequence[Any] = ()
+    #: Files of mappings for the extension's readers (``podcast_scraper.knowledge_mappings``):
+    #: how each reads its source's own words in the ontology's terms. Data, as the ontology is.
+    mappings: Sequence[Any] = ()
     #: Dataset readers by name (``podcast_scraper.knowledge_data.Reader``): what
     #: ``podcast_scraper knowledge load`` turns a dataset's file into a release with.
     dataset_readers: Mapping[str, Any] = field(default_factory=dict)

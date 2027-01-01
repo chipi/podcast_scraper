@@ -10,7 +10,6 @@ from collections.abc import Iterator
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, Optional
 
 import pytest
@@ -24,21 +23,21 @@ from podcast_scraper.db import graph, intents, knowledge, knowledge_store as sto
 from podcast_scraper.db.analyze import AnalyzeRefused
 from podcast_scraper.db.corpus_entities import entity_row, reference_entity_row
 from podcast_scraper.db.schema import (
+    assertions,
+    claims,
     corpus_revision,
+    dataset_entities,
+    dataset_identifiers,
     dataset_releases,
     dataset_show_changes,
     entities,
     entity_identifiers,
     item_nodes,
-    assertions,
-    claims,
-    dataset_identifiers,
-    dataset_entities,
 )
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.db.viewer import Viewer
 from podcast_scraper.knowledge_cli import parse_knowledge_argv, run_knowledge_cli
-from podcast_scraper.knowledge_data import DatasetSpec, Relationship, Release, Entity
+from podcast_scraper.knowledge_data import DatasetSpec, Entity, Reader, Relationship, Release
 from podcast_scraper.knowledge_types import NAME_PATTERN, registry
 from tests.unit.podcast_scraper.db.test_db_corpus import url  # noqa: F401
 from tests.unit.podcast_scraper.db.test_db_graph import Corpus
@@ -678,7 +677,7 @@ def test_the_command_lists_what_holds_an_id(
     monkeypatch.setattr("podcast_scraper.db.engines.pipeline_rw_engine", lambda: engine)
     # It only reads, and asks as a reader does.
     monkeypatch.setattr("podcast_scraper.db.engines.corpus_ro_engine", lambda: engine)
-    reader = SimpleNamespace(read=lambda raw: FIRST)
+    reader = Reader(read=lambda raw: FIRST)
     monkeypatch.setattr("podcast_scraper.knowledge_cli.known", lambda: {"c": (reader, SPEC)})
     file = tmp_path / "c.json"
     file.write_text("{}")

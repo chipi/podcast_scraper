@@ -8,9 +8,15 @@ from typing import Any
 
 import pytest
 
-from podcast_scraper import knowledge_types as kt, ontology, security_knowledge as security
+from podcast_scraper import (
+    knowledge_mappings,
+    knowledge_types as kt,
+    ontology,
+    security_knowledge as security,
+)
 from podcast_scraper.db import schema
 from podcast_scraper.knowledge_data import UnreadableDataset
+from tests.unit.podcast_scraper._held_to_mapping import held_to_mapping  # noqa: F401
 
 pytestmark = pytest.mark.unit
 
@@ -153,10 +159,10 @@ def test_two_extensions_cannot_clash() -> None:
 def test_the_shipped_vocabulary_is_accepted_and_the_tables_hold_the_same_pattern() -> None:
     found = kt.registry()
     assert {"product", "security.technique", "security.weakness"} <= set(found.entity_types)
-    assert set(security.STIX_KINDS.values()) <= set(found.entity_types)
-    assert {*security.STIX_LINKS.values(), *security.STIX_REFS.values()} <= set(
-        found.relationship_types
-    )
+    # What each reader's mapping maps to is a type the ontology holds.
+    for mapping in knowledge_mappings.seed():
+        assert mapping.entity_types_stated <= set(found.entity_types), mapping.name
+        assert mapping.relationship_types_stated <= set(found.relationship_types), mapping.name
     assert schema._TYPE_NAME == kt.NAME_PATTERN
 
 

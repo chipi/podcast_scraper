@@ -2616,6 +2616,56 @@ knowledge_source_changes = Table(
     Index("knowledge_source_changes_name_idx", "name"),
 )
 
+# How each source's own words are read in the ontology's terms: one mapping per reader, as data.
+# What the platform reads; seeded from ``knowledge_mappings.yaml`` and loaded by a person.
+knowledge_mappings = Table(
+    "knowledge_mappings",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    Column("version", Text, nullable=False),
+    Column("about", Text, nullable=False, server_default=text("''")),
+    Column("sha256", Text, nullable=False),
+    Column("loaded_by", Text, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+
+# One term of a mapping: a word of the source and what it is in the ontology's terms, or a type
+# the reader may state.
+knowledge_mapping_terms = Table(
+    "knowledge_mapping_terms",
+    corpus_metadata,
+    Column("mapping", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("term", Text, nullable=False),
+    Column("maps_to", Text, nullable=False),
+    Column("position", Integer, nullable=False),
+    PrimaryKeyConstraint("mapping", "kind", "term", name="knowledge_mapping_terms_pkey"),
+    ForeignKeyConstraint(
+        ["mapping"],
+        ["knowledge_mappings.name"],
+        name="knowledge_mapping_terms_fkey",
+        ondelete="CASCADE",
+    ),
+    CheckConstraint(
+        "kind IN ('entity_type', 'relationship_type', 'reference', 'identifier_scheme', 'word', "
+        "'states_entity_type', 'states_relationship_type', 'other_relationship')",
+        name="knowledge_mapping_terms_kind_check",
+    ),
+)
+
+# Every version of a mapping that was loaded, whole: a release names the version it was read with.
+knowledge_mapping_versions = Table(
+    "knowledge_mapping_versions",
+    corpus_metadata,
+    Column("mapping", Text, nullable=False),
+    Column("version", Text, nullable=False),
+    Column("sha256", Text, nullable=False),
+    Column("document", JSONB, nullable=False),
+    Column("loaded_by", Text, nullable=False),
+    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    PrimaryKeyConstraint("mapping", "version", name="knowledge_mapping_versions_pkey"),
+)
+
 # The ontology: modules of types, as data. What the platform reads; seeded from the files of
 # ``podcast_scraper.ontology`` and loaded by a person for a module of their own.
 ontology_modules = Table(

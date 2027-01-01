@@ -16,6 +16,9 @@ depends_on = None
 _NAME = "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
 _SHOW = "'yes', 'conditional', 'no', 'to_verify'"
 _TABLES = (
+    "knowledge_mapping_versions",
+    "knowledge_mapping_terms",
+    "knowledge_mappings",
     "knowledge_source_changes",
     "knowledge_sources",
     "ontology_questions",
@@ -435,6 +438,69 @@ def _same(schema: str) -> None:
     )
     _ontology(schema)
     _sources(schema)
+    _mappings(schema)
+
+
+def _mappings(schema: str) -> None:
+    """How each source's words are read in the ontology's terms: a mapping per reader, its terms,
+    and every loaded version whole. Filled by a load, not here."""
+
+    def words(name: str, default: bool = False) -> sa.Column:
+        if default:
+            return sa.Column(name, sa.Text(), nullable=False, server_default=sa.text("''"))
+        return sa.Column(name, sa.Text(), nullable=False)
+
+    def loaded() -> list:
+        return [
+            words("loaded_by"),
+            sa.Column(
+                "loaded_at",
+                sa.DateTime(timezone=True),
+                nullable=False,
+                server_default=sa.func.now(),
+            ),
+        ]
+
+    op.create_table(
+        "knowledge_mappings",
+        sa.Column("name", sa.Text(), primary_key=True),
+        words("version"),
+        words("about", True),
+        words("sha256"),
+        *loaded(),
+        schema=schema,
+    )
+    op.create_table(
+        "knowledge_mapping_terms",
+        words("mapping"),
+        words("kind"),
+        words("term"),
+        words("maps_to"),
+        sa.Column("position", sa.Integer(), nullable=False),
+        sa.PrimaryKeyConstraint("mapping", "kind", "term", name="knowledge_mapping_terms_pkey"),
+        sa.ForeignKeyConstraint(
+            ["mapping"],
+            [f"{schema}.knowledge_mappings.name"],
+            name="knowledge_mapping_terms_fkey",
+            ondelete="CASCADE",
+        ),
+        sa.CheckConstraint(
+            "kind IN ('entity_type', 'relationship_type', 'reference', 'identifier_scheme', "
+            "'word', 'states_entity_type', 'states_relationship_type', 'other_relationship')",
+            name="knowledge_mapping_terms_kind_check",
+        ),
+        schema=schema,
+    )
+    op.create_table(
+        "knowledge_mapping_versions",
+        words("mapping"),
+        words("version"),
+        words("sha256"),
+        sa.Column("document", JSONB(), nullable=False),
+        *loaded(),
+        sa.PrimaryKeyConstraint("mapping", "version", name="knowledge_mapping_versions_pkey"),
+        schema=schema,
+    )
 
 
 def _sources(schema: str) -> None:
@@ -723,6 +789,20 @@ def downgrade() -> None:
                 f"corpus_0048 downgrade refused: ontology_modules holds {own} module(s) "
                 "that a person loaded"
             )
+    for held in ("knowledge_mappings", "knowledge_mapping_versions", "ontology_versions"):
+        # What a person loaded is only here, its earlier versions included.
+        if held in present:
+            loaded = sa.table(held, sa.column("loaded_by"), schema=schema)
+            own = bind.execute(
+                sa.select(sa.func.count())
+                .select_from(loaded)
+                .where(loaded.c.loaded_by != "the platform")
+            ).scalar_one()
+            if own:
+                raise RuntimeError(
+                    f"corpus_0048 downgrade refused: {held} holds {own} row(s) that a person "
+                    "loaded"
+                )
     if "knowledge_sources" in present:
         # The shipped list comes back with a fill. What a person wrote or changed is only here.
         listed = sa.table(

@@ -209,6 +209,33 @@ def test_a_shipped_module_that_changes_carries_a_new_version() -> None:
     assert {(m.name, m.version): m.sha256 for m in ontology.shipped()} == SHIPPED
 
 
+#: The first sixteen characters of what each shipped mapping says, by its version.
+MAPPINGS = {
+    ("stix", "1"): "02dfeb40d2acb6f0",
+    ("cisa-kev", "1"): "92553eacaf038421",
+    ("nvd", "1"): "a92f70ac0ccd63c9",
+    ("osv", "1"): "94593b6ed9f94ab2",
+    ("cisa-ics", "1"): "927ff62925e087d5",
+    ("misp-actors", "1"): "29d39bdf52c4ca00",
+    ("attack-flow", "1"): "7c5bef30be521272",
+    ("fda-shortages", "1"): "45997bcf74b37024",
+    ("usgs-earthquakes", "1"): "a7a64b588b4e168a",
+    ("gdacs", "1"): "81d666c2992291dc",
+    ("nhc-storms", "1"): "923a144570b5d93e",
+    ("us-export-rules", "1"): "442c1815ce733b2f",
+    ("malpedia", "1"): "048e1952f5c14918",
+    ("orkl", "1"): "29adc9828743bd9c",
+}
+
+
+def test_a_shipped_mapping_that_changes_carries_a_new_version() -> None:
+    """As for the modules: an installation that holds the old text under the same version is
+    refused the new one."""
+    from podcast_scraper import knowledge_mappings as km
+
+    assert {(m.name, m.version): m.sha256[:16] for m in km.seed()} == MAPPINGS
+
+
 def test_no_python_file_of_the_package_declares_a_type() -> None:
     root = Path(kt.__file__).parent
     found = []

@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Optional, Sequence
 from urllib.parse import quote
 
-from podcast_scraper import cpe_names, purl_names
+from podcast_scraper import cpe_names, knowledge_mappings, purl_names
 from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
@@ -28,6 +28,7 @@ from podcast_scraper.knowledge_data import (
     Rows,
     UnreadableDataset,
 )
+from podcast_scraper.knowledge_mappings import SourceMapping
 
 name = "security"
 #: Its entity types, relationship types and the questions it must answer are data: the module
@@ -36,66 +37,11 @@ name = "security"
 
 # --- STIX 2.1 -------------------------------------------------------------------------------
 
-#: STIX object types by kind. A type that is not here is counted as skipped, by its name.
-STIX_KINDS: Mapping[str, str] = {
-    "attack-pattern": "security.technique",
-    "x-mitre-tactic": "security.tactic",
-    "malware": "security.malware",
-    "tool": "security.tool",
-    "intrusion-set": "security.group",
-    "threat-actor": "security.group",
-    "campaign": "security.campaign",
-    "course-of-action": "security.mitigation",
-    "vulnerability": "security.weakness",
-    "x-mitre-asset": "security.asset",
-    "infrastructure": "security.asset",
-    "x-mitre-detection-strategy": "security.detection",
-    "x-mitre-analytic": "security.detection",
-    "x-mitre-data-source": "security.detection",
-    "x-mitre-data-component": "security.detection",
-    "indicator": "security.indicator",
-    "report": "security.report",
-    "grouping": "security.report",
-    "identity": "security.identity",
-    "location": "security.location",
-    "observed-data": "security.observation",
-    "sighting": "security.observation",
-    "file": "security.observation",
-    "windows-registry-key": "security.observation",
-    "ipv4-addr": "security.observation",
-    "domain-name": "security.observation",
-    "url": "security.observation",
-}
-#: STIX relationship types by link type; any other is stored as ``related_to`` with its own word.
-STIX_LINKS: Mapping[str, str] = {
-    "uses": "security.uses",
-    "mitigates": "security.mitigates",
-    "detects": "security.detects",
-    "targets": "security.targets",
-    "indicates": "security.indicates",
-    "attributed-to": "security.attributed_to",
-    # A sub-technique is a more exact technique, not a component of one.
-    "subtechnique-of": "kind_of",
-    "located-at": "security.located_at",
-    "based-on": "security.based_on",
-    "revoked-by": "replaced_by",
-}
-#: Reference fields inside an object, by the link they state from it.
-STIX_REFS: Mapping[str, str] = {
-    "object_refs": "security.covers",
-    "sighting_of_ref": "security.based_on",
-    "observed_data_refs": "security.based_on",
-    "where_sighted_refs": "security.located_at",
-    "x_mitre_analytic_refs": "security.based_on",
-    "x_mitre_data_source_ref": "security.part_of",
-}
-_NUMBER_SOURCES = {
-    "mitre-attack": "mitre-attack",
-    "mitre-ics-attack": "mitre-attack",
-    "mitre-mobile-attack": "mitre-attack",
-    "mitre-atlas": "mitre-atlas",
-    "cve": "cve",
-}
+#: Which STIX object type is which entity type, which relationship word and reference field is
+#: which relationship type, and which numbering is which scheme, are data: the mapping ``stix``
+#: (``knowledge_mappings``). This reader knows the file format and asks the mapping what the
+#: file's words mean.
+STIX = "stix"
 _CVE = re.compile(r"\bCVE-\d{4}-\d{4,}\b")
 #: A technique's number written inside a name, as CISA's files of 2026 do: ``... [T1486] (ENT)``.
 _NUMBER_IN_NAME = re.compile(r"\[(T\d{4}(?:\.\d{3})?)\]")
@@ -125,11 +71,11 @@ def _time(value: Any) -> Optional[datetime]:
     return found if found.tzinfo else found.replace(tzinfo=timezone.utc)
 
 
-def _numbers(obj: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+def _numbers(obj: Mapping[str, Any], schemes: Mapping[str, str]) -> list[tuple[str, str, str]]:
     """``(scheme, value, url)`` of each public number the object goes by."""
     out: dict[tuple[str, str], str] = {}
     for ref in obj.get("external_references") or []:
-        scheme = _NUMBER_SOURCES.get(str(ref.get("source_name") or "").lower())
+        scheme = schemes.get(str(ref.get("source_name") or "").lower())
         value = ref.get("external_id")
         if scheme and isinstance(value, str) and value:
             out.setdefault((scheme, value), str(ref.get("url") or ""))
@@ -160,8 +106,8 @@ def _label(obj: Mapping[str, Any]) -> str:
     return f"{obj['type'].replace('-', ' ')} {obj['id'].partition('--')[2][:8]}"
 
 
-def _thing(obj: Mapping[str, Any]) -> Entity:
-    numbers = _numbers(obj)
+def _thing(obj: Mapping[str, Any], mapping: SourceMapping) -> Entity:
+    numbers = _numbers(obj, mapping.identifier_schemes)
     retired = bool(obj.get("revoked") or obj.get("x_mitre_deprecated"))
     props: dict[str, Any] = {"stix_type": obj["type"]}
     if _text(obj.get("description")):
@@ -197,7 +143,7 @@ def _thing(obj: Mapping[str, Any]) -> Entity:
     return Entity(
         key=obj["id"],
         scheme="stix",
-        entity_type=STIX_KINDS[obj["type"]],
+        entity_type=mapping.entity_types[obj["type"]],
         label=_label(obj),
         props=props,
         identifiers=() if retired else tuple((s, v) for s, v, _ in numbers),
@@ -225,6 +171,7 @@ def read_stix(raw: bytes) -> Release:
     ]
     if not objects:
         raise UnreadableDataset("the bundle holds no object")
+    mapping = knowledge_mappings.of(STIX)
     skipped: Counter[str] = Counter()
     things: dict[str, Entity] = {}
     rows_read = Rows(skipped)
@@ -232,10 +179,10 @@ def read_stix(raw: bytes) -> Release:
         with rows_read.one():
             if obj["type"] == "relationship":
                 continue
-            if obj["type"] not in STIX_KINDS:
+            if obj["type"] not in mapping.entity_types:
                 skipped[f"object {obj['type']}"] += 1
             else:
-                things[obj["id"]] = _thing(obj)
+                things[obj["id"]] = _thing(obj, mapping)
     rows_read.check()
     links: dict[str, Relationship] = {}
 
@@ -266,11 +213,11 @@ def read_stix(raw: bytes) -> Release:
                 if obj.get("revoked") or obj.get("x_mitre_deprecated"):
                     skipped["link its publisher retired"] += 1
                     continue
-                if word not in STIX_LINKS:
+                if word not in mapping.relationship_types:
                     props["word"] = word
                 add(
                     obj["id"],
-                    STIX_LINKS.get(word, "security.related_to"),
+                    mapping.relationship_types.get(word, mapping.other_relationship),
                     str(obj.get("source_ref")),
                     str(obj.get("target_ref")),
                     props,
@@ -278,7 +225,7 @@ def read_stix(raw: bytes) -> Release:
                 continue
             if obj["id"] not in things:
                 continue
-            for field, kind in STIX_REFS.items():
+            for field, kind in mapping.references.items():
                 for target in _refs(obj, field):
                     add(f"{obj['id']}|{field}|{target}", kind, obj["id"], target, {})
             for phase in obj.get("kill_chain_phases") or []:
@@ -1128,11 +1075,11 @@ dataset_readers: Mapping[str, Reader] = {
             ),
         },
     ),
-    "taxii": Reader(read_stix, gather=gather_taxii),
+    "taxii": Reader(read_stix, gather=gather_taxii, mapping=STIX),
     "cisa-kev": Reader(read_kev),
     "nvd": Reader(read_nvd, gather=gather_nvd),
     "osv": Reader(read_osv, gather=gather_osv),
-    "cisa-advisories": Reader(read_stix, discover=cisa_advisories),
+    "cisa-advisories": Reader(read_stix, discover=cisa_advisories, mapping=STIX),
     "cisa-ics": Reader(read_ics, gather=gather_ics),
     "misp-actors": Reader(read_misp_actors),
     "attack-flow": Reader(read_flows, gather=gather_flows),

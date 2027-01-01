@@ -10,6 +10,7 @@ import pytest
 from podcast_scraper import event_knowledge as ek
 from podcast_scraper.countries import named_in
 from podcast_scraper.knowledge_data import DatasetSpec, UnreadableDataset
+from tests.unit.podcast_scraper._held_to_mapping import held_to_mapping  # noqa: F401
 
 pytestmark = pytest.mark.unit
 

@@ -10,6 +10,7 @@ import pytest
 
 from podcast_scraper import report_knowledge as rk
 from podcast_scraper.knowledge_data import DatasetSpec, UnreadableDataset
+from tests.unit.podcast_scraper._held_to_mapping import held_to_mapping  # noqa: F401
 
 pytestmark = pytest.mark.unit
 

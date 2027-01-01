@@ -176,6 +176,7 @@ class Source(BaseModel):
             matters_days=self.matters_days,
             headers=headers,
             missing=missing,
+            reader=self.reader,
             show=self.show,
             terms_note=self.terms_note,
             authority=self.authority,

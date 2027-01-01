@@ -489,6 +489,7 @@ VALUES = {
     ("insights", "rank"),
     ("insights", "tier"),
     ("item_nodes", "position"),
+    ("knowledge_mapping_terms", "position"),
     ("knowledge_sources", "keep_days"),
     ("knowledge_sources", "matters_days"),
     ("knowledge_sources", "position"),

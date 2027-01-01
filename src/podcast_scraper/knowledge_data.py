@@ -146,6 +146,8 @@ class DatasetSpec:
     authority: str = ""
     #: The relationship types it may assert; None: every one its reader's mapping can state.
     asserts: Optional[frozenset[str]] = None
+    #: The reader it is read with, by its short name: what names its mapping.
+    reader: str = ""
     #: Why it cannot be fetched in this process, such as a key whose variable is not set. The
     #: other sources are not held up by it: it is refused when it is fetched.
     missing: str = ""
@@ -164,6 +166,9 @@ class Reader:
     #: mapping is not taken for a change by the publisher: raise it when the reader states other
     #: entities or relationships of the same file.
     version: str = "1"
+    #: The mapping it reads with (``knowledge_mappings``), where that is not of its own name:
+    #: a TAXII collection is read with the mapping of STIX.
+    mapping: str = ""
     #: For a source that is not one file: fetches its parts and returns them as one.
     gather: Optional[Callable[[Callable[..., bytes], DatasetSpec], bytes]] = None
     #: The datasets a publisher has put out by now, for one that gives each report its own file.

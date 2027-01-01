@@ -387,6 +387,7 @@ podcast_scraper = [
     # per-file list is what let that happen quietly, so it is a glob now.
     "data/*.yaml",
     "knowledge_sources.yaml",
+    "knowledge_mappings.yaml",
     "security_expected.yaml",
     "data/countries.json",
     "data/countries.LICENSE.txt",

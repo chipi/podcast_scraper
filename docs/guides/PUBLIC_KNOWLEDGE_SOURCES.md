@@ -113,6 +113,7 @@ installation is filled from the modules the package ships before the first comma
 | `podcast_scraper knowledge ontology fill` | loads the shipped modules where the database has none, or an earlier version |
 | `podcast_scraper knowledge ontology load my.yaml --by <who>` | puts a module of your own in, or a new version of one. Refused when it does not hold together with the others, or takes away a type that a dataset states something of today |
 | `podcast_scraper knowledge ontology remove <module>` | takes a module out, under the same two checks |
+| `podcast_scraper knowledge ontology reset <module>` | gives a module you loaded back to the build. What you loaded is yours until then: no build replaces it |
 
 ## See which things are one
 
@@ -206,6 +207,36 @@ Every change is logged with who made it and the source before and after (`knowle
 source is checked when it is written: it may assert only relationship types the ontology holds, its reader must be
 one this build has, and it cannot take the name of a dataset a module declares.
 
+## Map a feed's own words
+
+A STIX feed may use object types or relationship words of its own. The reader skips an object type its mapping
+does not know, and counts it (`knowledge assess` shows the count). To have it read, load a version of the mapping
+`stix` of your own, with your words added.
+
+**A load replaces the whole mapping.** So start from the one the database holds, and add to it:
+
+```bash
+podcast_scraper knowledge mappings show stix > my-stix.yaml     # the whole mapping, as a file
+# in my-stix.yaml: raise the version, and add your lines, for example
+#   entity_types:
+#     x-acme-actor: security.group          # your object type, as an entity type of the ontology
+#   relationship_types:
+#     blames: security.attributed_to
+podcast_scraper knowledge mappings load my-stix.yaml --by <who>
+```
+
+| Command | What it does |
+| --- | --- |
+| `podcast_scraper knowledge mappings show` | lists the mappings the database holds, and who loaded each; `show stix` prints one whole, as a file that `load` reads |
+| `podcast_scraper knowledge mappings fill` | loads the shipped mappings the database lacks, and says which of yours it kept |
+| `podcast_scraper knowledge mappings load my.yaml --by <who>` | puts your mappings in, each whole in place of the one there was. A changed mapping carries a new version; one that maps to a type the ontology does not hold is refused |
+| `podcast_scraper knowledge mappings reset <name>` | gives a mapping you loaded back to the build |
+
+What you loaded is yours: a new build never replaces it, whatever version it ships, and `fill` names it under
+`kept`. A later build may bring lines yours lacks; `reset` takes the build's, and you add yours again. To map to a
+type the ontology does not have, load a module of your own first (above). A mapping with relationship words names
+what an unknown word is stored as (`other_relationship`).
+
 ## Add a default source
 
 1. **Read the terms first.** Quote the sentence that allows showing the data. No such sentence is an answer too: write
@@ -219,7 +250,9 @@ one this build has, and it cannot take the name of a dataset a module declares.
    new version): an entity type whose core type is `event` or `condition`, and a relationship type that extends
    the core's *affects* or *has condition*. The Risks page then has it.
 5. **Write the reader** in `event_knowledge.py` or `security_knowledge.py`: a function from bytes to a `Release`. Add
-   `gather` when the source has several pages or files. Refuse what is not whole.
+   `gather` when the source has several pages or files. Refuse what is not whole. **Write its mapping** in
+   `knowledge_mappings.yaml`: what the source's words become, and every type the reader may state. A reader that
+   states more is refused.
 6. **Add the row** to the shipped list (`knowledge_sources.yaml`), with its terms, its authority, what it may
    assert and what it is for. A fill puts it into the database.
 7. **Load and assess it** (below), look at it in Studio, and write down what you found.

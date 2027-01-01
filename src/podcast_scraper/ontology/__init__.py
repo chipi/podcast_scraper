@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping, Optional, Sequence
 
 import yaml
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.engine import Connection
 
 from podcast_scraper.knowledge_types import (
@@ -290,6 +290,31 @@ def _in_use(conn: Connection, registry: Registry) -> None:
             )
 
 
+def _mapped(conn: Connection, registry: Registry) -> None:
+    """Refuse an ontology that does not hold a type which a mapping maps to: the reader of that
+    mapping could state nothing that is stored. Looked at are the mappings the database holds
+    after its next fill: a person's as they are, the others as this build ships them."""
+    from podcast_scraper import knowledge_mappings as km
+
+    held, whose = {m.name: m for m in km.stored(conn)}, km.owners(conn)
+    after = {m.name: m for m in km.seed()}
+    after.update({n: m for n, m in held.items() if whose[n] != km.PLATFORM or n not in after})
+    for name in sorted(after):
+        why = km.unmet(after[name], registry)
+        if why:
+            raise TypeRegistryError(
+                f"the mapping {name!r} maps to {'; and to '.join(why)}: load a mapping without "
+                "them first"
+            )
+
+
+def _checked(conn: Connection, registry: Registry) -> None:
+    """The two checks of an ontology against what the database holds: the types that datasets
+    state something of today, and the types that mappings map to."""
+    _in_use(conn, registry)
+    _mapped(conn, registry)
+
+
 def _rows(module: Module, things: Sequence[Any]) -> list[dict[str, Any]]:
     """Declarations as rows, in the order the module lists them: what the registry works out is
     not stored, a set is a sorted list, and a relationship type that extends no core one says so
@@ -385,7 +410,7 @@ def _replace(conn: Connection, modules: Sequence[Module], by: str) -> None:
         _may_replace(conn, held.get(module.name), module)
     names = {m.name for m in modules}
     after = _ordered([*(m for m in held.values() if m.name not in names), *modules])
-    _in_use(conn, build(after))
+    _checked(conn, build(after))
     for module in _ordered(modules):
         _write(conn, module, by)
     forget()
@@ -414,29 +439,50 @@ def remove(conn: Connection, name: str) -> bool:
     held = stored(conn)
     if name not in {m.name for m in held}:
         return False
-    _in_use(conn, build([m for m in held if m.name != name]))
+    _checked(conn, build([m for m in held if m.name != name]))
     conn.execute(delete(t.ontology_modules).where(t.ontology_modules.c.name == name))
     forget()
     return True
 
 
+#: Who loaded what a fill loads. What anybody else loaded is theirs: a fill leaves it.
+BY_PLATFORM = "the platform"
+
+
+def owners(conn: Connection) -> dict[str, str]:
+    """Who loaded each module the database holds."""
+    from podcast_scraper.db.schema import ontology_modules as t
+
+    return {name: by for name, by in conn.execute(select(t.c.name, t.c.loaded_by))}
+
+
 def _lacking(conn: Connection, wanted: Sequence[Module]) -> list[Module]:
-    """The seed's modules that the database does not hold, or holds in an earlier version."""
-    held = {m.name: m for m in stored(conn)}
-    out = []
-    for module in wanted:
-        before = held.get(module.name)
-        if before is None or (
-            before.sha256 != module.sha256 and not _number(before.version) > _number(module.version)
-        ):
-            out.append(module)
-    return out
+    """The seed's modules that the database does not hold, or holds as the platform loaded an
+    earlier build's. One that a person loaded is theirs, whatever its version says: two texts
+    may then claim one number, and a fill that tried to settle it would stop every write."""
+    held, whose = {m.name: m for m in stored(conn)}, owners(conn)
+    return [
+        m
+        for m in wanted
+        if m.name not in held or (whose[m.name] == BY_PLATFORM and held[m.name].sha256 != m.sha256)
+    ]
 
 
-def ensure(conn: Connection, *, by: str = "the platform") -> list[str]:
-    """Fill the database from the seed where it holds no version of a module, or an earlier one:
-    the names of the modules that were loaded. A module the database holds in a later version,
-    or one the seed does not know, is the installation's own and is left as it is."""
+def kept(conn: Connection) -> list[str]:
+    """The modules a person loaded that the seed writes differently: theirs are kept."""
+    held, whose = {m.name: m for m in stored(conn)}, owners(conn)
+    return sorted(
+        m.name
+        for m in seed()
+        if m.name in held and whose[m.name] != BY_PLATFORM and held[m.name].sha256 != m.sha256
+    )
+
+
+def ensure(conn: Connection, *, by: str = BY_PLATFORM) -> list[str]:
+    """Fill the database from the seed: the names of the modules that were loaded. One the
+    database lacks is loaded; one the platform loaded from an earlier build is replaced by this
+    build's. One that a person loaded is left as it is (:func:`kept`), and so is one the seed
+    does not know."""
     wanted = seed()
     if not _lacking(conn, wanted):
         return []
@@ -446,6 +492,30 @@ def ensure(conn: Connection, *, by: str = "the platform") -> list[str]:
     if lacking:
         _replace(conn, lacking, by)
     return [m.name for m in lacking]
+
+
+def reset(conn: Connection, name: str) -> bool:
+    """Give a module back to the build: the shipped one takes the place of a person's, and
+    follows later builds again. Whether anything was written. Checked as any load is. Refused
+    for a module the build does not ship."""
+    from podcast_scraper.db.schema import ontology_modules as t
+
+    shipped = by_name(seed(), name)
+    if shipped is None:
+        raise TypeRegistryError(f"this build ships no module {name!r}: nothing to go back to")
+    _alone(conn)
+    before = by_name(stored(conn), name)
+    if before is not None and before.sha256 == shipped.sha256:
+        if owners(conn)[name] == BY_PLATFORM:
+            return False
+        conn.execute(update(t).where(t.c.name == name).values(loaded_by=BY_PLATFORM))
+        return True
+    held = {m.name: m for m in stored(conn)}
+    after = _ordered([*(m for m in held.values() if m.name != name), shipped])
+    _checked(conn, build(after))
+    _write(conn, shipped, BY_PLATFORM)
+    forget()
+    return True
 
 
 def for_writing(conn: Connection) -> Registry:
@@ -506,7 +576,8 @@ def current() -> Registry:
     try:
         found = _from_database()
     except Exception as exc:  # noqa: BLE001 - a reader goes on with what it has
-        logger.warning("ontology: not read from the database (%s)", str(exc).splitlines()[0])
+        why = (str(exc) or type(exc).__name__).splitlines()[0]
+        logger.warning("ontology: not read from the database (%s)", why)
         if _kept is not None and _kept[2]:
             _kept = (now, _kept[1], True)
             return _kept[1]

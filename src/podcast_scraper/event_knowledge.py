@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Mapping, Sequence
 
+from podcast_scraper import knowledge_mappings
 from podcast_scraper.countries import named_in, NAMES
 from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
@@ -265,14 +266,9 @@ def read_usgs(raw: bytes) -> Release:
     return _release(latest, events, skipped)
 
 
-_GDACS = {
-    "EQ": "Earthquake",
-    "TC": "Tropical storm",
-    "FL": "Flood",
-    "VO": "Eruption",
-    "DR": "Drought",
-    "WF": "Wildfire",
-}
+#: GDACS's codes for a kind of disaster, by our word for it, are data: the words of the mapping
+#: ``gdacs``.
+GDACS = "gdacs"
 
 
 def read_gdacs(raw: bytes) -> Release:
@@ -281,6 +277,7 @@ def read_gdacs(raw: bytes) -> Release:
     items = re.findall(r"<item>.*?</item>", text, re.DOTALL)
     if "gdacs" not in text or not items:
         raise UnreadableDataset("not GDACS's list of disasters")
+    kinds = knowledge_mappings.of(GDACS).words
     skipped: Counter[str] = Counter()
     events, latest = [], ""
 
@@ -295,7 +292,7 @@ def read_gdacs(raw: bytes) -> Release:
             if level not in ("Orange", "Red"):
                 skipped["event rated green"] += 1
                 continue
-            what = _GDACS.get(field(item, "eventtype"))
+            what = kinds.get(field(item, "eventtype"))
             if what is None or not number:
                 skipped["event of an unknown type"] += 1
                 continue

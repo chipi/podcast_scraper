@@ -12,6 +12,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping, Optional
 
+from podcast_scraper import knowledge_mappings
 from podcast_scraper.extensions import Extension
 from podcast_scraper.knowledge_data import (
     DatasetSpec,
@@ -57,21 +58,9 @@ def _link(kind: str, from_key: str, to_key: str, derived_by: str = "") -> Relati
 _ENTRY = re.compile(r"^@\w+\{([^,\s]+),\n(.*?)\n\}", re.MULTILINE | re.DOTALL)
 _FIELD = re.compile(r"^\s*(\w+) = \{(.*?)\},?$", re.MULTILINE)
 #: What the first part of a family's id says it runs on, where it is no plain word.
-_RUNS_ON = {
-    "win": "Windows",
-    "elf": "Linux",
-    "osx": "macOS",
-    "apk": "Android",
-    "ios": "iOS",
-    "js": "JavaScript",
-    "ps1": "PowerShell",
-    "py": "Python",
-    "jar": "Java",
-    "vbs": "VBScript",
-    "php": "PHP",
-    "asp": "ASP",
-    "aix": "AIX",
-}
+#: Malpedia's short names for what a family runs on, by our word for it, are data: the words of
+#: the mapping ``malpedia``.
+MALPEDIA = "malpedia"
 
 
 def gather_malpedia(fetch: Callable[..., bytes], spec: DatasetSpec) -> bytes:
@@ -100,6 +89,7 @@ def read_malpedia(raw: bytes) -> Release:
     things: dict[str, Entity] = {}
     links: dict[str, Relationship] = {}
     skipped: Counter[str] = Counter()
+    runs = knowledge_mappings.of(MALPEDIA).words
     try:
         doc = json.loads(raw)
         library, actors = _library(doc["library"]), doc["actors"]
@@ -114,7 +104,7 @@ def read_malpedia(raw: bytes) -> Release:
                 props = {
                     "description": str(family.get("description") or "").strip()[:4000],
                     "aliases": sorted(set(family.get("alt_names") or ()) - {"", label}),
-                    "platforms": [_RUNS_ON.get(runs_on, runs_on)],
+                    "platforms": [runs.get(runs_on, runs_on)],
                     "url": f"https://malpedia.caad.fkie.fraunhofer.de/details/{key}",
                 }
                 kept = {k: v for k, v in props.items() if v}

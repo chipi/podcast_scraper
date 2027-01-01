@@ -105,6 +105,35 @@ def fetched(reader: Reader, spec: DatasetSpec, fetching: Fetch = fetch) -> bytes
     return reader.gather(ask, spec) if reader.gather is not None else ask(spec.url)
 
 
+def read(reader: Reader, spec: DatasetSpec, raw: bytes) -> tuple[Release, str]:
+    """What the reader makes of the file, checked against its mapping, and the version of the
+    reading: the reader's, and the mapping's after a plus.
+
+    The mapping is the whole truth about what a source can state: a reader stating a type its
+    mapping does not declare is refused (:class:`knowledge_mappings.MappingError`), and so is a
+    reader that names a mapping which is not there. The reader and the check read one and the
+    same set of mappings. Only a reader that names none, as a test's own does, is not checked."""
+    from podcast_scraper import knowledge_mappings
+
+    name = reader.mapping or spec.reader
+    if not name:
+        return reader.read(raw), reader.version
+    mappings = knowledge_mappings.current()
+    mapping = mappings.get(name)
+    if mapping is None:
+        raise knowledge_mappings.MappingError(
+            f"the reader {name!r} has no mapping: `knowledge mappings show` lists those there are"
+        )
+    with knowledge_mappings.within(mappings):
+        release = reader.read(raw)
+    knowledge_mappings.check(
+        mapping,
+        sorted({e.entity_type for e in release.entities}),
+        sorted({r.type for r in release.relationships}),
+    )
+    return release, f"{reader.version}+{mapping.version}"
+
+
 def known() -> dict[str, tuple[Reader, DatasetSpec]]:
     """``name -> (reader, dataset)``: the listed sources in their order (``knowledge_sources``),
     then those that a module declares itself."""
@@ -121,7 +150,7 @@ def known() -> dict[str, tuple[Reader, DatasetSpec]]:
             for name, spec in reader.datasets.items():
                 if name in declared:
                     raise ValueError(f"dataset {name!r} is declared twice")
-                declared[name] = (reader, spec)
+                declared[name] = (reader, replace(spec, reader=kind))
     out = knowledge_sources.datasets(readers)
     both = sorted(out.keys() & declared.keys())
     if both:
@@ -179,6 +208,7 @@ def _wanted(fetching: Fetch, report: RefreshReport) -> dict[str, tuple[Reader, D
                 terms_note=spec.terms_note,
                 authority=spec.authority,
                 asserts=spec.asserts,
+                reader=spec.reader,
             )
             out[f"{each.provider}/{each.dataset_id}"] = (reader, mine, listed)
     return out
@@ -236,7 +266,7 @@ def refresh(
 ) -> RefreshReport:
     """Fetch and load every source that is kept up to date, each in its own transaction, so that
     one that fails leaves the others loaded. No connection is held while a file is fetched."""
-    from podcast_scraper import knowledge_sources, ontology
+    from podcast_scraper import knowledge_mappings, knowledge_sources, ontology
     from podcast_scraper.db import knowledge_same, knowledge_store as store
 
     report = RefreshReport()
@@ -245,8 +275,12 @@ def refresh(
         # Filled before the list of sources is checked against it, and under the writers' lease.
         with engine.begin() as conn:
             types = ontology.for_writing(conn)
+            knowledge_mappings.ensure(conn)
             knowledge_sources.ensure(conn)
-        with ontology.within(types):
+            # The mappings of the database this run writes to, and no other process's view.
+            mappings = {m.name: m for m in knowledge_mappings.stored(conn)}
+        knowledge_mappings.forget()
+        with ontology.within(types), knowledge_mappings.within(mappings):
             wanted = _wanted(fetching, report)
             _load_each(engine, wanted, report, types, agreed, fetching, outcome)
             try:
@@ -276,8 +310,9 @@ def _load_each(
     for name, (reader, spec, _listed) in wanted.items():
         try:
             raw = fetched(reader, spec, fetching)
-            release = dated(reader.read(raw), spec)
-            file = store.Fetched(raw, spec.url, datetime.now(timezone.utc), reader.version)
+            stated, version = read(reader, spec, raw)
+            release = dated(stated, spec)
+            file = store.Fetched(raw, spec.url, datetime.now(timezone.utc), version)
             with engine.begin() as conn:
                 done = store.load_release(conn, spec, release, file, types)
                 basis = agreed or ("agreed where the source is listed" if spec.show else "")

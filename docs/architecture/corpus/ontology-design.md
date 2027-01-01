@@ -478,7 +478,7 @@ Each item's `kg.json` ([KG 3.0](ontology-v3.md)) is the content part, and nothin
 | --- | --- | --- |
 | publisher, licence and terms, credit | showing where a statement is from | yes |
 | release and date | the two times | yes for datasets; item times for content |
-| **mapping**, with a version | fusion; telling a mapping change from a publisher's | as code in each reader, with a version that each release records |
+| **mapping**, with a version | fusion; telling a mapping change from a publisher's | data in the database, one per reader, with a version that each release records beside the reader's. The three readers of STIX and the codes of GDACS and Malpedia read their mapping; the other readers name their types in code and are held to the list their mapping declares |
 | **authority**: the ground, and the relationship types | whether a source yields assertions or mentions | no |
 | **scope**: what it covers and leaves out | the vertical's inventory | in the guide's text only |
 | **subject**, for a document | self-report | no |
@@ -529,7 +529,10 @@ by `podcast_scraper knowledge ontology fill`. After that the database is the ins
 - A change is checked as a whole. A module that does not hold together with the others is refused, and so is
   one that takes away a type which a dataset states something of today. A fill that changes several modules
   puts them in together.
-- A later version of a shipped module that an installation loaded itself is left as it is by a new build.
+- What a person loaded is theirs. A new build never replaces it, whatever version it ships, and a fill says
+  which it kept. `knowledge ontology reset <module>` gives a module back to the build.
+- An ontology must also hold every type that a mapping maps to: a module that takes one away is refused until
+  the mapping no longer names it.
 - Each release of a dataset records the version of every module it was read under
   (`core/1 platform/1 event/1 security/1`), and every loaded version is kept.
 
@@ -547,6 +550,31 @@ its publisher allows. An installation is filled from the shipped list and from a
 changes, enables and disables sources by command, and a fill leaves a person's word as it is. Every change is
 logged with who made it. A key is never stored: a header names the variable that holds it. The
 [guide to the sources](../../guides/PUBLIC_KNOWLEDGE_SOURCES.md) has the commands.
+
+### The mappings
+
+A **source mapping** is data too (`knowledge_mappings`, one per reader). It says what a source's own words are in
+the ontology's terms:
+
+| In a mapping | Example, from the mapping `stix` |
+| --- | --- |
+| a source's kind of object → an entity type | `course-of-action` → `security.mitigation` |
+| a relationship word → a relationship type | `subtechnique-of` → `kind_of` |
+| a field that refers to another object → a relationship type | `object_refs` → `security.covers` |
+| a source's name for a numbering → an identifier scheme | `mitre-ics-attack` → `mitre-attack` |
+| a code of the source → the word that stands for it | GDACS `EQ` → Earthquake |
+| what an unknown relationship word is stored as | `security.related_to`, with the word kept |
+| every type the reader may state at all | `states` |
+
+The reader is code: it knows the file format. What the file's words mean is the mapping. A reader that states a
+type its mapping does not declare is refused before anything is loaded, so a mapping is the whole truth about what
+a source can put into the knowledge base. A mapping has a version, every loaded version is kept, and each release
+records the reader's version and the mapping's (`1+2`). An installation loads a mapping of its own, or its own
+version of a shipped one, by `knowledge mappings load`: a STIX feed with object types of its own is read so from
+the next file on, with no change of code. A load replaces the whole mapping; what a person loaded is theirs and
+no build replaces it. A mapping that maps to a type the ontology does not hold, or to one that no dataset may
+state, is refused. The reader and the check of what it stated read one and the same mappings, those of the
+database that is written to.
 
 ## Documenting the ontology
 

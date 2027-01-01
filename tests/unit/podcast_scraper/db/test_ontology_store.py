@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import create_engine, delete, func, select
 from sqlalchemy.engine import Connection
 
-from podcast_scraper import knowledge_types as kt, ontology
+from podcast_scraper import knowledge_mappings as km, knowledge_types as kt, ontology
 from podcast_scraper.db import engines, schema as t
 from podcast_scraper.db.settings import normalize_url
 from podcast_scraper.knowledge_cli import parse_knowledge_argv, run_knowledge_cli
@@ -31,6 +31,8 @@ def conn(url: str) -> Iterator[Connection]:  # noqa: F811
         # Another test's command may have filled it: every test here starts with none.
         connection.execute(delete(t.ontology_modules))
         connection.execute(delete(t.ontology_versions))
+        connection.execute(delete(t.knowledge_mappings))
+        connection.execute(delete(t.knowledge_mapping_versions))
         yield connection
         connection.rollback()
     engine.dispose()
@@ -208,13 +210,15 @@ def test_a_fill_brings_an_earlier_version_up_to_the_shipped_one(conn: Connection
     event = next(m for m in shipped if m.name == "event")
     old = replace(event, version="0", sha256="old", entity_types=event.entity_types[:2])
     older = [m for m in shipped if m.name in ("core", "platform")]
-    ontology._replace(conn, [*older, replace(old, relationship_types=())], "ada")
+    # As an earlier build left it: written as it was, by the platform.
+    for module in (*older, replace(old, relationship_types=())):
+        ontology._write(conn, module, "the platform")
     assert {m.name: m.version for m in ontology.stored(conn)}["event"] == "0"
     assert ontology.ensure(conn) == ["event", "report", "security"]
     held = {m.name: m for m in ontology.stored(conn)}
     assert held["event"] == event and len(held["event"].entity_types) == 3
     by = dict(conn.execute(select(t.ontology_modules.c.name, t.ontology_modules.c.loaded_by)).all())
-    assert (by["core"], by["event"]) == ("ada", "the platform")
+    assert (by["core"], by["event"]) == ("the platform", "the platform")
     kept = conn.execute(
         select(t.ontology_versions.c.version).where(t.ontology_versions.c.module == "event")
     )
@@ -225,13 +229,13 @@ def test_a_fill_that_only_holds_together_as_a_whole_goes_in_as_a_whole(
     conn: Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A new core drops a core relationship, and the new platform module the type that extended
-    it ("makes", which extends "provides"). Module by module the first would be refused: the old
-    platform module still needs it."""
+    it ("needs", which extends "depends on"). Module by module the first would be refused: the
+    old platform module still needs it."""
     ontology.ensure(conn)
     shipped = ontology.shipped()
     core, platform = shipped[0], shipped[1]
-    parent = next(r.core for r in platform.relationship_types if r.name == "makes")
-    assert parent == "provides"
+    parent = next(r.core for r in platform.relationship_types if r.name == "needs")
+    assert parent == "depends_on"
     core2 = replace(
         core,
         version="2",
@@ -242,15 +246,40 @@ def test_a_fill_that_only_holds_together_as_a_whole_goes_in_as_a_whole(
         platform,
         version="2",
         sha256="platform2",
-        relationship_types=tuple(r for r in platform.relationship_types if r.name != "makes"),
+        relationship_types=tuple(r for r in platform.relationship_types if r.name != "needs"),
     )
     with pytest.raises(kt.TypeRegistryError, match=f"unknown core '{parent}'"):
         ontology.load(conn, core2, by="ada")
     monkeypatch.setattr(ontology, "seed", lambda: [core2, platform2, *shipped[2:]])
     assert ontology.ensure(conn) == ["core", "platform"]
     found = kt.build(ontology.stored(conn))
-    assert parent not in found.core_relationships and "makes" not in found.relationship_types
+    assert parent not in found.core_relationships and "needs" not in found.relationship_types
     assert found.version == "core/2 platform/2 event/1 security/1"
+
+
+def test_what_a_person_loaded_is_theirs_and_a_later_build_never_stops_the_fill(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A person loads version 2 of a module. A later build ships its own version 2, with another
+    text, and then a version 3. Neither replaces the person's, and neither is refused: a fill
+    that tried to settle two texts of one number would stop every write."""
+    ontology.ensure(conn)
+    shipped = ontology.shipped()
+    report = next(m for m in shipped if m.name == "report")
+    mine = ontology.parse("module: report\nversion: '2'\ntitle: Reports, ours\n")
+    assert ontology.load(conn, mine, by="ada")
+    for version in ("2", "3"):
+        theirs = replace(report, version=version, title="Reports, rewritten", sha256=f"b{version}")
+        rest = [m for m in shipped if m.name != "report"]
+        monkeypatch.setattr(ontology, "seed", lambda theirs=theirs, rest=rest: [*rest, theirs])
+        assert ontology.ensure(conn) == [] and ontology.kept(conn) == ["report"]
+        assert ontology.by_name(ontology.stored(conn), "report").title == "Reports, ours"
+    # The person gives it back: the build's takes its place, and follows later builds again.
+    assert ontology.reset(conn, "report") and not ontology.reset(conn, "report")
+    assert ontology.by_name(ontology.stored(conn), "report").title == "Reports, rewritten"
+    assert ontology.owners(conn)["report"] == "the platform" and ontology.kept(conn) == []
+    with pytest.raises(kt.TypeRegistryError, match="ships no module 'shop'"):
+        ontology.reset(conn, "shop")
 
 
 def test_a_relationship_type_that_a_dataset_states_today_cannot_be_taken_away(
@@ -275,8 +304,23 @@ def test_a_relationship_type_that_a_dataset_states_today_cannot_be_taken_away(
         kt.TypeRegistryError, match=r"stored relationships are of: security.uses \(1\)"
     ):
         ontology.load(conn, without, by="ada")
-    # Once no dataset states it any more, it is history and the type may go.
+    # Once no dataset states it any more it is history. Two shipped mappings still map to it,
+    # so a reader could state what the ontology no longer holds: that is said next.
     stored_things._load(conn, stored_things._release(things, day=2), raw="second", allow_loss=True)
+    with pytest.raises(kt.TypeRegistryError, match="mapping 'attack-flow' maps to .*security.uses"):
+        ontology.load(conn, without, by="ada")
+    # A person loads mappings without it first, and then the type may go.
+    for mapping in km.seed():
+        if "security.uses" in mapping.relationship_types_stated:
+            less = replace(
+                mapping,
+                version="2",
+                relationship_types={
+                    k: v for k, v in mapping.relationship_types.items() if v != "security.uses"
+                },
+                states_relationship_types=mapping.states_relationship_types - {"security.uses"},
+            )
+            km.load(conn, replace(less, sha256=km.sha_of(less)), by="ada")
     assert ontology.load(conn, without, by="ada")
 
 
@@ -318,7 +362,10 @@ def committed(url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:  # no
         with engine.begin() as c:
             c.execute(delete(t.ontology_modules))
             c.execute(delete(t.ontology_versions))
+            c.execute(delete(t.knowledge_mappings))
+            c.execute(delete(t.knowledge_mapping_versions))
         ontology.forget()
+        km.forget()
 
     empty()
     try:
@@ -341,14 +388,11 @@ def test_the_commands_show_fill_load_and_remove(
     code, out, err = run("show")
     assert (code, out) == (0, "") and "holds no ontology yet" in err
     code, out, _ = run("fill")
-    assert code == 0 and json.loads(out)["loaded"] == [
-        "core",
-        "platform",
-        "event",
-        "report",
-        "security",
-    ]
-    assert json.loads(run("fill")[1]) == {"loaded": []}
+    assert code == 0 and json.loads(out) == {
+        "loaded": ["core", "platform", "event", "report", "security"],
+        "kept": [],
+    }
+    assert json.loads(run("fill")[1]) == {"loaded": [], "kept": []}
     code, out, _ = run("show")
     assert code == 0 and len(out.splitlines()) == 5
     assert "9 core types  16 core relationships" in out and "15 entity types" in out

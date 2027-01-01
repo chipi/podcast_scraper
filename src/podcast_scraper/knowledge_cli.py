@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
 from podcast_scraper.knowledge_data import DatasetSpec, Reader
-from podcast_scraper.knowledge_refresh import dated, fetched, known, MAX_BYTES
+from podcast_scraper.knowledge_refresh import dated, fetched, known, MAX_BYTES, read
 
 
 def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
@@ -79,7 +79,7 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
         "version, and one that takes away a type which stored statements are of is refused. "
         "`remove` takes a module out under the same two checks; its loaded versions stay kept.",
     )
-    onto.add_argument("what", choices=("show", "fill", "load", "remove"))
+    onto.add_argument("what", choices=("show", "fill", "load", "remove", "reset"))
     onto.add_argument(
         "file",
         nargs="?",
@@ -87,6 +87,22 @@ def parse_knowledge_argv(argv: Sequence[str]) -> argparse.Namespace:
         help="for load: the module's file (YAML); for remove: its name",
     )
     onto.add_argument("--by", help="for load: who loads it")
+    maps = sub.add_parser(
+        "mappings",
+        help="how each source's words are read in the ontology's terms: show, fill, or load",
+        description="A mapping is data in the database, one per reader. `show` lists them, or "
+        "prints one whole when named. `fill` loads the shipped mappings where the database has "
+        "none or an earlier version, as every command that writes does first. `load` puts the "
+        "mappings of a file in, each whole in place of the one there was: a changed mapping "
+        "carries a new version, and one that maps to a type the ontology does not hold is "
+        "refused. What a person loads is theirs: a fill leaves it. `reset` gives one back to "
+        "the build.",
+    )
+    maps.add_argument("what", choices=("show", "fill", "load", "reset"))
+    maps.add_argument(
+        "target", nargs="?", help="for show and reset: a mapping's name; for load: a file"
+    )
+    maps.add_argument("--by", help="for load: who loads it")
     src = sub.add_parser(
         "sources",
         help="the list of sources the database holds: show it, fill it, or change it",
@@ -215,14 +231,17 @@ def _ontology(args: argparse.Namespace) -> int:
     if args.what == "load" and (args.file is None or not (args.by or "").strip()):
         print("`ontology load` takes the module's file and --by", file=sys.stderr)
         return 2
-    if args.what == "remove" and args.file is None:
-        print("`ontology remove` takes the module's name", file=sys.stderr)
+    if args.what in ("remove", "reset") and args.file is None:
+        print(f"`ontology {args.what}` takes the module's name", file=sys.stderr)
         return 2
     engine = pipeline_rw_engine()
     try:
         with store.writing(engine, f"ontology-{args.what}"), engine.begin() as conn:
             if args.what == "fill":
-                print(json.dumps({"loaded": ontology.ensure(conn)}))
+                print(json.dumps({"loaded": ontology.ensure(conn), "kept": ontology.kept(conn)}))
+            elif args.what == "reset":
+                name = str(args.file)
+                print(json.dumps({"module": name, "written": ontology.reset(conn, name)}))
             elif args.what == "remove":
                 name = str(args.file)
                 print(json.dumps({"module": name, "removed": ontology.remove(conn, name)}))
@@ -235,6 +254,96 @@ def _ontology(args: argparse.Namespace) -> int:
         print(f"refused, nothing was written: {str(exc).splitlines()[0]}", file=sys.stderr)
         return 1
     return 0
+
+
+def _mappings(args: argparse.Namespace) -> int:
+    """Show the mappings the database holds, fill them from the seed, load a file of them, or
+    give one back to the build."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from podcast_scraper import knowledge_mappings as km, ontology
+    from podcast_scraper.db import knowledge_store as store
+    from podcast_scraper.db.engines import (
+        corpus_ro_engine,
+        DatabaseNotReady,
+        pipeline_rw_engine,
+        read_connection,
+    )
+    from podcast_scraper.db.leases import LeaseRefused
+    from podcast_scraper.db.settings import DatabaseNotConfigured
+    from podcast_scraper.knowledge_types import TypeRegistryError
+
+    by = (args.by or "").strip()
+    if args.what == "load" and (not args.target or not by):
+        print("`mappings load` takes a file and --by", file=sys.stderr)
+        return 2
+    if args.what == "reset" and not args.target:
+        print("`mappings reset` takes a mapping's name", file=sys.stderr)
+        return 2
+    refusals = (
+        ValueError,
+        TypeRegistryError,
+        LeaseRefused,
+        DatabaseNotConfigured,
+        DatabaseNotReady,
+        SQLAlchemyError,
+    )
+    try:
+        if args.what == "show":
+            with read_connection(corpus_ro_engine()) as conn:
+                held, whose = km.stored(conn), km.owners(conn)
+            if args.target:
+                found = [m for m in held if m.name == args.target]
+                if not found:
+                    print(f"the database holds no mapping {args.target!r}", file=sys.stderr)
+                    return 1
+                # A file that `mappings load` reads: the whole mapping, to start one's own from.
+                print(km.as_file(found), end="")
+                return 0
+            for m in held:
+                print(
+                    f"{m.name:18} {m.version:6} {len(m.terms()):3} terms  "
+                    f"{len(m.entity_types_stated):2} entity types "
+                    f"{len(m.relationship_types_stated):2} relationship types  "
+                    f"loaded by {whose[m.name]}"
+                )
+            if not held:
+                print(
+                    "the database holds no mappings yet: `knowledge mappings fill`", file=sys.stderr
+                )
+            return 0
+        engine = pipeline_rw_engine()
+        with store.writing(engine, f"mappings-{args.what}"), engine.begin() as conn:
+            ontology.ensure(conn)
+            said: Any = {"loaded": km.ensure(conn), "kept": km.kept(conn)}
+            if args.what == "load":
+                read_with = {(r.mapping or kind) for kind, (r, _s) in _readers().items()}
+                given = km.read(Path(args.target))
+                said = {m.name: km.load(conn, m, by=by) for m in given}
+                unused = sorted(m.name for m in given if m.name not in read_with)
+                if unused:
+                    print(
+                        f"no reader of this build reads with: {', '.join(unused)}", file=sys.stderr
+                    )
+            elif args.what == "reset":
+                said = {"mapping": args.target, "written": km.reset(conn, args.target)}
+            print(json.dumps(said))
+    except refusals as exc:
+        print(f"refused, nothing was written: {exc}", file=sys.stderr)
+        return 1
+    km.forget()
+    return 0
+
+
+def _readers() -> dict[str, tuple[Any, Any]]:
+    """Every reader of this build, by its short name."""
+    from podcast_scraper.extensions import load_extensions
+
+    return {
+        kind: (reader, extension.name)
+        for extension in load_extensions()
+        for kind, reader in extension.dataset_readers.items()
+    }
 
 
 def _sources(args: argparse.Namespace) -> int:
@@ -317,7 +426,7 @@ def _filled() -> int:
     that brings a new type and a source that asserts it must be able to load both."""
     from sqlalchemy.exc import SQLAlchemyError
 
-    from podcast_scraper import knowledge_sources, ontology
+    from podcast_scraper import knowledge_mappings, knowledge_sources, ontology
     from podcast_scraper.db import knowledge_store as store
     from podcast_scraper.db.engines import pipeline_rw_engine
     from podcast_scraper.db.leases import LeaseRefused
@@ -327,11 +436,14 @@ def _filled() -> int:
     try:
         with store.writing(engine, "fill"), engine.begin() as conn:
             ontology.ensure(conn)
+            knowledge_mappings.ensure(conn)
             knowledge_sources.ensure(conn)
-    except (TypeRegistryError, knowledge_sources.SourceError, LeaseRefused, SQLAlchemyError) as exc:
-        print(f"refused, nothing was written: the ontology and the sources: {exc}", file=sys.stderr)
+    except (TypeRegistryError, ValueError, LeaseRefused, SQLAlchemyError) as exc:
+        # ValueError: a list of sources or a mapping that does not read.
+        print(f"refused, nothing was written: filling the database: {exc}", file=sys.stderr)
         return 1
     ontology.forget()
+    knowledge_mappings.forget()
     return 0
 
 
@@ -346,6 +458,8 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
         return _ontology(args)
     if args.action == "sources":
         return _sources(args)
+    if args.action == "mappings":
+        return _mappings(args)
     writes = args.action in _WRITES and not (args.action == "same" and args.what == "decisions")
     if writes and _filled():
         return 1
@@ -367,12 +481,13 @@ def run_knowledge_cli(args: argparse.Namespace, log: logging.Logger) -> int:
 
 def _run(args: argparse.Namespace, specs: Mapping[str, tuple[Reader, DatasetSpec]]) -> int:
     """Run a command that reads or writes what is loaded, over the known sources."""
-    from podcast_scraper import ontology
+    from podcast_scraper import knowledge_mappings, ontology
     from podcast_scraper.db import knowledge, knowledge_store as store
     from podcast_scraper.db.analyze import AnalyzeRefused
     from podcast_scraper.db.engines import pipeline_rw_engine
     from podcast_scraper.db.leases import LeaseRefused
     from podcast_scraper.knowledge_data import UnreadableDataset
+    from podcast_scraper.knowledge_mappings import MappingError
     from podcast_scraper.knowledge_types import TypeRegistryError
 
     if args.action in ("list", "joins", "expect"):
@@ -439,9 +554,13 @@ def _run(args: argparse.Namespace, specs: Mapping[str, tuple[Reader, DatasetSpec
             if args.file and args.file.stat().st_size > MAX_BYTES:
                 raise store.ReleaseRefused(f"{args.file} is larger than {MAX_BYTES} bytes")
             raw = args.file.read_bytes() if args.file else fetched(reader, spec)
-            release = reader.read(raw)
+            # Read with the mappings of the database this command writes to.
+            with engine.connect() as asked:
+                pinned = {m.name: m for m in knowledge_mappings.stored(asked)}
+            with knowledge_mappings.within(pinned or knowledge_mappings.current()):
+                release, version = read(reader, spec, raw)
             if args.action == "load":
-                file = store.Fetched(raw, spec.url, datetime.now(timezone.utc), reader.version)
+                file = store.Fetched(raw, spec.url, datetime.now(timezone.utc), version)
         if args.action == "held":
             from podcast_scraper.db.engines import corpus_ro_engine, read_connection
 
@@ -498,6 +617,7 @@ def _run(args: argparse.Namespace, specs: Mapping[str, tuple[Reader, DatasetSpec
         UnreadableDataset,
         LeaseRefused,
         TypeRegistryError,
+        MappingError,
     ) as exc:
         print(f"refused, nothing was written: {exc}", file=sys.stderr)
         return 1

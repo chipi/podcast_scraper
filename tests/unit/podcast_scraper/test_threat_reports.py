@@ -12,6 +12,7 @@ import pytest
 from podcast_scraper import content_types as ct, threat_reports as reports
 from podcast_scraper.server.corpus_digest import diversify_types_rows, TYPE_ROWS
 from podcast_scraper.threat_reports import orkl
+from tests.unit.podcast_scraper._held_to_mapping import held_to_mapping  # noqa: F401
 
 pytestmark = pytest.mark.unit
 

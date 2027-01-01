@@ -1,0 +1,208 @@
+# How each source's own words are read in the ontology's terms. Loaded into the database, which is
+# what the platform reads; this file is the seed an empty installation is filled from.
+# docs/guides/PUBLIC_KNOWLEDGE_SOURCES.md says how to load a mapping of your own.
+#
+# `states` lists every entity type and relationship type a reader may state beside those its
+# tables map to. What a reader states and its mapping does not declare is refused.
+mappings:
+- name: stix
+  version: '1'
+  about: 'STIX 2.1 objects and relationships: ATT&CK, ATLAS, CAPEC, and any bundle or TAXII collection of one''s
+    own.'
+  entity_types:
+    attack-pattern: security.technique
+    x-mitre-tactic: security.tactic
+    malware: security.malware
+    tool: security.tool
+    intrusion-set: security.group
+    threat-actor: security.group
+    campaign: security.campaign
+    course-of-action: security.mitigation
+    vulnerability: security.weakness
+    x-mitre-asset: security.asset
+    infrastructure: security.asset
+    x-mitre-detection-strategy: security.detection
+    x-mitre-analytic: security.detection
+    x-mitre-data-source: security.detection
+    x-mitre-data-component: security.detection
+    indicator: security.indicator
+    report: security.report
+    grouping: security.report
+    identity: security.identity
+    location: security.location
+    observed-data: security.observation
+    sighting: security.observation
+    file: security.observation
+    windows-registry-key: security.observation
+    ipv4-addr: security.observation
+    domain-name: security.observation
+    url: security.observation
+  relationship_types:
+    uses: security.uses
+    mitigates: security.mitigates
+    detects: security.detects
+    targets: security.targets
+    indicates: security.indicates
+    attributed-to: security.attributed_to
+    subtechnique-of: kind_of
+    located-at: security.located_at
+    based-on: security.based_on
+    revoked-by: replaced_by
+  references:
+    object_refs: security.covers
+    sighting_of_ref: security.based_on
+    observed_data_refs: security.based_on
+    where_sighted_refs: security.located_at
+    x_mitre_analytic_refs: security.based_on
+    x_mitre_data_source_ref: security.part_of
+  identifier_schemes:
+    mitre-attack: mitre-attack
+    mitre-ics-attack: mitre-attack
+    mitre-mobile-attack: mitre-attack
+    mitre-atlas: mitre-atlas
+    cve: cve
+  other_relationship: security.related_to
+  states:
+    entity_types:
+    - country
+    relationship_types:
+    - security.serves
+- name: cisa-kev
+  version: '1'
+  about: 'CISA''s list of exploited vulnerabilities: a vulnerability, the product it is in, and its maker.'
+  states:
+    entity_types:
+    - product
+    - security.weakness
+    relationship_types:
+    - security.weakness_in
+- name: nvd
+  version: '1'
+  about: 'NVD''s records of exploited vulnerabilities: the products and versions a vulnerability is in.'
+  states:
+    entity_types:
+    - product
+    - security.weakness
+    relationship_types:
+    - security.weakness_in
+- name: osv
+  version: '1'
+  about: 'OSV''s records of exploited vulnerabilities: the packages and versions a vulnerability is in.'
+  states:
+    entity_types:
+    - product
+    - security.weakness
+    relationship_types:
+    - security.weakness_in
+- name: cisa-ics
+  version: '1'
+  about: 'CISA''s advisories on industrial control systems: vulnerabilities and the products they are in.'
+  states:
+    entity_types:
+    - product
+    - security.weakness
+    relationship_types:
+    - security.weakness_in
+- name: misp-actors
+  version: '1'
+  about: 'The MISP galaxy of threat actors: groups, their other names and the countries they are tied to.'
+  states:
+    entity_types:
+    - country
+    - security.group
+    relationship_types:
+    - security.related_to
+- name: attack-flow
+  version: '1'
+  about: 'Attack Flow examples: a campaign and the techniques it used, in their order.'
+  states:
+    entity_types:
+    - security.campaign
+    relationship_types:
+    - security.uses
+- name: fda-shortages
+  version: '1'
+  about: 'FDA''s list of drug shortages: a shortage, the product it is of, and its makers.'
+  states:
+    entity_types:
+    - company
+    - event.shortage
+    - product
+    relationship_types:
+    - event.short_of
+    - makes
+- name: usgs-earthquakes
+  version: '1'
+  about: 'USGS''s significant earthquakes: an earthquake and the countries it hit.'
+  states:
+    entity_types:
+    - country
+    - event.disaster
+    relationship_types:
+    - event.hit
+- name: gdacs
+  version: '1'
+  about: 'GDACS''s alerts: a disaster and the countries it hit.'
+  words:
+    EQ: Earthquake
+    TC: Tropical storm
+    FL: Flood
+    VO: Eruption
+    DR: Drought
+    WF: Wildfire
+  states:
+    entity_types:
+    - country
+    - event.disaster
+    relationship_types:
+    - event.hit
+- name: nhc-storms
+  version: '1'
+  about: The US National Hurricane Center's active storms.
+  states:
+    entity_types:
+    - event.disaster
+    relationship_types:
+    - event.hit
+- name: us-export-rules
+  version: '1'
+  about: 'Rules of the US Bureau of Industry and Security: a rule, the goods and the countries it limits.'
+  states:
+    entity_types:
+    - country
+    - event.rule
+    - product
+    relationship_types:
+    - event.limits
+- name: malpedia
+  version: '1'
+  about: 'Malpedia''s library: reports and the malware families they cover.'
+  words:
+    win: Windows
+    elf: Linux
+    osx: macOS
+    apk: Android
+    ios: iOS
+    js: JavaScript
+    ps1: PowerShell
+    py: Python
+    jar: Java
+    vbs: VBScript
+    php: PHP
+    asp: ASP
+    aix: AIX
+  states:
+    entity_types:
+    - security.malware
+    - security.report
+    relationship_types:
+    - security.covers
+    - security.uses
+- name: orkl
+  version: '1'
+  about: 'ORKL''s library of threat reports: reports and the groups they cover.'
+  states:
+    entity_types:
+    - security.report
+    relationship_types:
+    - security.covers
