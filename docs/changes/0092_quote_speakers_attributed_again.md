@@ -719,6 +719,8 @@ Verdict: GO WITH CONDITIONS
 
 **Outcome (2026-12-28, after the 22 commits from e3517a232 to d016fbfbb):** those commits change modules in the digest closure that every migration shares (among them `db/intents.py`, `db/corpus_writer.py`, `db/schema.py`, `search/indexer.py`, `search/two_tier_rows.py`, `providers/guardrails/reroll.py`, `content_types.py`). The gate on `g92` (`g90` with 0091 applied) at d016fbfbb (clean tree), rolled back: `computed_class: full`, `rows_changed` 49594, `gating_moves` {}, `code_digest` `8046ce9ae95a…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 5846563a8f15acb5072fb83388cd37cfef44e7ade3427535c9c4a088a66480f0. It replaces outcome a8277014.
 
+**Outcome (2027-01-01, after the 288 commits from d016fbfbb to c04764011):** those commits change 136 of the 627 modules in the digest closure that every migration shares (among them `db/intents.py`, `db/corpus_writer.py`, `db/schema.py`, `search/indexer.py`, `search/two_tier_rows.py`, `content_types.py`, `upgrade/registry.py`). The gate on `g92` (`g90` with 0091 applied) at c04764011 (clean tree), rolled back: `computed_class: full`, `rows_changed` 49594, `gating_moves` {}, `code_digest` `bb575425815d…`, snapshot `prod-pg-20261218T203156Z-2661f7e219c6`. Against the report it replaces, only `code`, `code_digest` and `measured_at` differ. Outcome 3b47efebfe9d3de72aa91c868137036259550ce5152b13ba88205e663b81c48f. It replaces outcome 5846563a.
+
 ## 9. Operator review
 
 _TODO_
