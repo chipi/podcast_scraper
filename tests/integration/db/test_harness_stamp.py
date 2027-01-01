@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -80,7 +82,8 @@ def test_an_edit_to_what_the_import_reads_moves_the_stamp(tmp_path: Path, edited
 
 # A checked-in fixture corpus is stamped once a session (2026-12-15): Player's capability audit
 # made 2,863 catalog token reads in one measure(), and re-walking the corpus tree on each took 607
-# of its 629 profiled seconds. A tmp_path corpus is still walked on every read.
+# of its 629 profiled seconds. A tmp_path corpus is walked again while a directory in it is newer
+# than the racy window (``_RACY_NS``), as one just written is, and after one of them moved.
 
 
 def _walks(monkeypatch: pytest.MonkeyPatch) -> list:
@@ -153,3 +156,83 @@ def test_the_failure_names_each_added_removed_and_changed_file_with_size_and_mti
     assert f"removed search/topic_clusters.json ({gone_size} bytes, mtime {gone_mtime})" in message
     assert "changed feeds/f/e.metadata.json (2 -> 17 bytes, mtime " in message
     assert "-> 1700000000000000000)" in message
+
+
+# A check of a tmp_path corpus walked its whole tree: 30 walks of a 714-file copy in one test of
+# test_cluster_cards_news (2027-01-01), 3.3 of its 10.9 profiled seconds in the harness, for three
+# imports. A check now stats the files the last walk found, and lists the tree again only when a
+# directory moved (an entry added or removed) or is newer than the racy window.
+
+
+def _settled(root: Path) -> Path:
+    """Every directory dated a minute back, older than the racy window, as a corpus copied in a
+    fixture is by the test's later reads."""
+    old = time.time_ns() - 60_000_000_000
+    for directory in [root, *(p for p in root.rglob("*") if p.is_dir())]:
+        os.utime(directory, ns=(old, old))
+    return root
+
+
+def test_a_check_of_an_unchanged_corpus_lists_no_directory_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    walked = _walks(monkeypatch)
+    root = _settled(_corpus(tmp_path / "corpus"))
+    first = _stamp(root)
+    assert [_stamp(root) for _ in range(5)] == [first] * 5
+    assert len(walked) == 1
+
+
+def _add(root: Path) -> None:
+    (root / "feeds" / "f" / "new.gi.json").write_text("{}", encoding="utf-8")
+
+
+def _remove(root: Path) -> None:
+    (root / "search" / "topic_clusters.json").unlink()
+
+
+def _edit(root: Path) -> None:
+    (root / "feeds" / "f" / "e.metadata.json").write_text('{"changed": true}', encoding="utf-8")
+
+
+def _edit_same_size(root: Path) -> None:
+    path = root / "feeds" / "f" / "e.metadata.json"
+    mtime = path.stat().st_mtime_ns
+    path.write_text("[]", encoding="utf-8")
+    os.utime(path, ns=(mtime + 1, mtime + 1))
+
+
+def _add_directory(root: Path) -> None:
+    (root / "feeds" / "g").mkdir()
+    (root / "feeds" / "g" / "e.metadata.json").write_text("{}", encoding="utf-8")
+
+
+@pytest.mark.parametrize("change", [_add, _remove, _edit, _edit_same_size, _add_directory])
+def test_a_check_of_a_settled_corpus_sees_each_change_to_what_the_import_reads(
+    tmp_path: Path, change: Any
+) -> None:
+    root = _settled(_corpus(tmp_path / "corpus"))
+    before = _stamp(root)
+    change(root)
+    assert _stamp(root) != before
+
+
+def test_a_root_that_is_no_directory_has_no_files_until_it_is_written(tmp_path: Path) -> None:
+    """Search tests name a root that does not exist (``/c``): the pathlib walk found no files."""
+    root = tmp_path / "corpus"
+    assert harness._files(root) == {}
+    assert _stamp(root) == _stamp(root)
+    _corpus(root)
+    assert set(harness._files(root)) >= {"feeds/f/e.metadata.json"}
+
+
+def test_a_file_added_in_the_clock_tick_of_the_walk_is_still_seen(tmp_path: Path) -> None:
+    """A directory's mtime comes from a coarse clock, so an entry added in the tick the walk read it
+    in can leave it unchanged: stood in for by dating the directory back to the value read."""
+    root = _corpus(tmp_path / "corpus")
+    feeds = root / "feeds" / "f"
+    mtime = feeds.stat().st_mtime_ns
+    before = _stamp(root)
+    (feeds / "new.gi.json").write_text("{}", encoding="utf-8")
+    os.utime(feeds, ns=(mtime, mtime))
+    assert _stamp(root) != before

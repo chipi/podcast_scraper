@@ -10,7 +10,8 @@ The rows hold one root at a time, because the catalog reads every row: a read of
 file under it written, edited or deleted since the import (its path, size and mtime), or a write by
 anything else (the row token moved) empties the corpus tables, but the job and lease rows, and
 imports again. ``import_corpus`` refuses a changed item rather than
-updating it, so it is never asked to.
+updating it, so it is never asked to. A check stats the files the last walk of the root found, and
+lists the tree again only when one of its directories moved or is too new to trust (``_RACY_NS``).
 
 A corpus checked in under a ``tests/fixtures/`` directory (this repo's, or Common's or Player's) is
 stamped once a session and trusted after: re-walking the tree on every catalog token read took 607
@@ -37,8 +38,10 @@ conftest with its own, can register and use them too.
 from __future__ import annotations
 
 import fnmatch
+import os
 import sys
 import threading
+import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -128,20 +131,76 @@ _RUNTIME_PATTERNS = (
 Files = dict[str, tuple[int, int]]
 
 
+#: A directory's mtime comes from the kernel's coarse clock: an entry added in the tick a walk read
+#: it in can leave it unchanged. A walk's directories are trusted only once each is this much older
+#: than the walk (git's racy-index rule); until then every check walks again.
+_RACY_NS = 100_000_000
+#: Each root :func:`_files` walked: when, each directory's mtime (read before it was listed), and
+#: the files found. Cleared with every test (:func:`corpus_rows_fixture`).
+_WALKED: dict[str, tuple[int, dict[str, int], Files]] = {}
+
+
+def _runtime_output(rel: str) -> bool:
+    return rel.startswith(_RUNTIME_OUTPUTS) or any(
+        fnmatch.fnmatchcase(rel, p) for p in _RUNTIME_PATTERNS
+    )
+
+
 def _files(root: Path) -> Files:
     """Every file under ``root`` but :data:`_RUNTIME_OUTPUTS` and :data:`_RUNTIME_PATTERNS`, by
     path, size and mtime: the importer reads more than metadata (transcripts, GI and KG, artwork,
-    ``search/``'s themes), and a delete or a same-mtime edit moves no newest mtime."""
+    ``search/``'s themes), and a delete or a same-mtime edit moves no newest mtime. Symlinked
+    directories are not entered, as ``Path.rglob`` did not; ``os.scandir``, because pathlib's walk
+    took 23.7 ms of a 714-file corpus against 1.5 ms (2027-01-01)."""
+    base = os.fspath(root)
+    walked_at = time.time_ns()
+    dirs: dict[str, int] = {}
     files: Files = {}
-    for path in sorted(root.rglob("*")):
-        if path.is_file():
-            rel = path.relative_to(root).as_posix()
-            if rel.startswith(_RUNTIME_OUTPUTS) or any(
-                fnmatch.fnmatchcase(rel, p) for p in _RUNTIME_PATTERNS
-            ):
-                continue
-            stat = path.stat()
+    # A root that is no directory has no files, as ``rglob`` found none (a search test's ``/c``);
+    # not recorded, so the next check walks it again.
+    if not os.path.isdir(base):
+        _WALKED.pop(base, None)
+        return files
+    pending = [""]
+    while pending:
+        rel_dir = pending.pop()
+        path = os.path.join(base, rel_dir)
+        dirs[rel_dir] = os.stat(path).st_mtime_ns
+        with os.scandir(path) as entries:
+            for entry in entries:
+                rel = rel_dir + entry.name
+                if entry.is_dir(follow_symlinks=False):
+                    # Every file under a runtime output directory is one too.
+                    if not f"{rel}/".startswith(_RUNTIME_OUTPUTS):
+                        pending.append(f"{rel}/")
+                elif entry.is_file() and not _runtime_output(rel):
+                    stat = entry.stat()
+                    files[rel] = (stat.st_size, stat.st_mtime_ns)
+    _WALKED[base] = (walked_at, dirs, files)
+    return files
+
+
+def _known_files(root: Path) -> Files:
+    """:func:`_files` of ``root``, with no listing when no directory moved since the last walk:
+    each file that walk found is stat'ed instead. An entry added or removed moves its directory's
+    mtime; a directory newer than :data:`_RACY_NS` at the walk could hide one, so it walks again."""
+    base = os.fspath(root)
+    held = _WALKED.get(base)
+    if held is None:
+        return _files(root)
+    walked_at, dirs, known = held
+    files: Files = {}
+    try:
+        for rel_dir, mtime in dirs.items():
+            if mtime > walked_at - _RACY_NS:
+                return _files(root)
+            if os.stat(os.path.join(base, rel_dir)).st_mtime_ns != mtime:
+                return _files(root)
+        for rel in known:
+            stat = os.stat(os.path.join(base, rel))
             files[rel] = (stat.st_size, stat.st_mtime_ns)
+    except FileNotFoundError:
+        return _files(root)
     return files
 
 
@@ -150,8 +209,8 @@ def _digest(files: Files) -> int:
 
 
 def _stamp(root: Path) -> int:
-    """:func:`_files` of ``root`` as one number."""
-    return _digest(_files(root))
+    """:func:`_files` of ``root`` as one number (:func:`_known_files`)."""
+    return _digest(_known_files(root))
 
 
 #: Each checked-in fixture root's files, taken on its first read this session (module docstring),
@@ -589,6 +648,7 @@ def corpus_rows_fixture() -> Iterator[None]:
     from podcast_scraper.server import news_access
 
     _LOADED.update(root=None, stamp=None, token=None)
+    _WALKED.clear()
 
     # Every cache namespace, not only the four an import clears: the news and groupings caches are
     # keyed by the root, and a fixture corpus is one path for every test of a file, so a former
@@ -597,6 +657,7 @@ def corpus_rows_fixture() -> Iterator[None]:
     news_access._HOLDS.clear()
     yield
     _LOADED.update(root=None, stamp=None, token=None)
+    _WALKED.clear()
     perf_cache.clear()
     news_access._HOLDS.clear()
 
