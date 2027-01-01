@@ -2842,6 +2842,22 @@ ontology_relationship_types = Table(
     Index("ontology_relationship_types_core_idx", "core"),
 )
 
+# The kinds of source that content comes from, each brought by the module whose content type
+# names it: a podcast, a news outlet, a publisher of analyses.
+ontology_source_kinds = Table(
+    "ontology_source_kinds",
+    corpus_metadata,
+    Column("name", Text, primary_key=True),
+    Column("module", Text, nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("definition", Text, nullable=False),
+    ForeignKeyConstraint(
+        ["module"], ["ontology_modules.name"], name="ontology_source_kinds_fkey", ondelete="CASCADE"
+    ),
+    Index("ontology_source_kinds_module_idx", "module"),
+)
+
 # The rules of inference a module declares: what each derives, in which words, and its levels with
 # the core relationship each follows. The code that works a rule out reads these.
 ontology_rules = Table(

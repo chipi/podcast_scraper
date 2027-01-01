@@ -130,11 +130,11 @@ def test_a_report_is_listed_in_studio_and_its_text_is_not_shown() -> None:
     one = ct.SourceItem(item_id="h1", url="https://www.lab.test/a?utm_source=x")
     same = ct.SourceItem(item_id="h2", url="https://www.lab.test/a")
     assert ct.item_id(kind, one) == ct.item_id(kind, same)
-    assert ct.item_id(kind, ct.SourceItem(item_id="h3")) == "item:threat_report:h3"
+    assert ct.item_id(kind, ct.SourceItem(item_id="h3")) == "item:threat_analysis:h3"
     assert kind.shape_metadata is not None
     context = ct.ItemContext(content_type=kind, transport=orkl.NAME)
     doc = kind.shape_metadata({"feed": {"title": "https://orkl.test", "feed_id": "f"}}, context)
-    assert doc == {"content_type": "threat_report", "feed": {"title": "ORKL", "feed_id": "f"}}
+    assert doc == {"content_type": "threat_analysis", "feed": {"title": "ORKL", "feed_id": "f"}}
 
 
 def test_a_reports_details_say_what_its_library_allows_and_lead_to_the_catalogue() -> None:

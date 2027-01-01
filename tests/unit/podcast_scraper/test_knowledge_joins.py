@@ -67,7 +67,7 @@ def test_a_name_joins_groups_and_software_only_and_malware_with_tools() -> None:
         ("a", "b")
     ]
     assert joined(plan([m("a", "x", "Sliver", MALWARE), m("b", "y", "Sliver", GROUP)])) == []
-    for kind in ("security.report", "security.technique", "product", "company"):
+    for kind in ("security.analysis", "security.technique", "product", "company"):
         assert joined(plan([m("a", "x", "Phishing", kind), m("b", "y", "Phishing", kind)])) == []
     # A name too short to be one.
     assert joined(plan([m("a", "x", "Xy"), m("b", "y", "XY")])) == []

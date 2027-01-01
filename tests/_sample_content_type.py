@@ -45,7 +45,7 @@ def memo_type(**overrides: Any) -> ct.ContentType:
         stage_profile=ct.StageProfile(name="memo", stages=frozenset({"summary", "kg"})),
         default_transport=TRANSPORT.name,
         prompt_profile=PROFILE,
-        source_kind="report",
+        source_kind="test",
         text_shape=ct.WRITTEN,
         document_kinds=(PRIMARY, APPENDIX),
         keeps_versions=False,

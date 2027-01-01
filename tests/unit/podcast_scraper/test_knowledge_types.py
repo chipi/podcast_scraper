@@ -138,7 +138,7 @@ def test_every_shipped_type_extends_the_core_and_the_rules_read_the_core() -> No
     assert found.accepts("makes", "company", "product")
     assert not found.accepts("makes", "product", "product")
     assert found.accepts("security.uses", "security.group", "security.malware")
-    assert not found.accepts("security.uses", "security.report", "security.malware")
+    assert not found.accepts("security.uses", "security.analysis", "security.malware")
 
 
 def test_a_name_ends_where_it_ends() -> None:

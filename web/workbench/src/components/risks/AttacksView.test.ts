@@ -176,7 +176,7 @@ const detail = (id: string, over: Partial<Attack> = {}): Attack => ({
       {
         id: 'object:test:r1',
         label: 'The Big One, taken apart',
-        entity_type: 'security.report',
+        entity_type: 'security.analysis',
         published: '2021-01-12',
         url: 'https://reports.test/1',
         sources: REPORTS,

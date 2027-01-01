@@ -61,8 +61,12 @@ The work that replaced it made nine decisions. None had an ADR.
    their types ship as modules of the ontology (decision 3), and an extension brings its own as a file.
    An installation that wants none of the readers installs a build without them; an installed package of the
    same name wins. The types are in the installation's database either way, and state nothing by themselves.
-8. **A threat report is a third built-in content type,** beside the podcast episode and the news article. Its
-   text goes through the same pipeline stages and the same providers. This amends ADR-177, decision 5.
+8. **A threat analysis is the security module's content type,** not a built-in of the platform (operator,
+   2027-01-01; first written here as "a third built-in type"). The module brings it through the extension
+   interface, with the kind of its sources; its text goes through the same pipeline stages and the same
+   providers as an episode's or an article's. ADR-177, decision 5, stands as it was: the built-in types are the
+   podcast episode and the news article. The word is "analysis", not "report": a report sums up after the
+   fact, and this is finished intelligence made for a reader.
 9. **Joins among catalogued entities are stored with the datasets.** Which entities of different datasets are
    one is worked out by the rules of RFC-152 and stored in `entity_same`; a person's word in
    `entity_same_decisions`. **ADR-186 did not foresee this.** It decides one build over the served items of
@@ -112,9 +116,9 @@ The work that replaced it made nine decisions. None had an ADR.
 | # | Question |
 | --- | --- |
 | 1 | Accept decision 9 with the amendment to ADR-186, or move the joins to the identity build before this lands |
-| 2 | Accept a third built-in content type (decision 8), or make threat reports an extension's type |
-| 3 | The reference graph: stay on its own routes, or be read by the graph engine (ADR-183) |
-| 4 | Whether RFC-148, RFC-149, RFC-151 and RFC-152, still Draft with their code built, are closed by this ADR |
+| 2 | ~~Accept a third built-in content type, or make it an extension's type~~ Decided 2027-01-01: the security module's type (decision 8) |
+| 3 | ~~The reference graph: stay on its own routes, or be read by the graph engine~~ Decided 2027-01-01: one reference layer in the graph engine; the edges specific to a module are declared by that module, as relationship types of its ontology. Not built yet |
+| 4 | ~~Whether RFC-148, RFC-149, RFC-151 and RFC-152 are closed by this ADR~~ Decided 2027-01-01: yes |
 
 ## References
 

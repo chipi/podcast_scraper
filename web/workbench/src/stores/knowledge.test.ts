@@ -148,7 +148,7 @@ describe('useKnowledgeStore', () => {
     // Two types of one kind: the kind alone would give them one icon.
     expect(iconOf(id('threat-actor'), 'security.group')).toMatch(/threat-actor/)
     expect(iconOf(id('intrusion-set'), 'security.group')).toMatch(/intrusion-set/)
-    expect(iconOf(id('grouping'), 'security.report')).toMatch(/grouping/)
+    expect(iconOf(id('grouping'), 'security.analysis')).toMatch(/grouping/)
     expect(iconOf('object:misp:x', 'security.group')).toMatch(/intrusion-set/)
     // MITRE's own types have an icon each; what neither knows has the one for custom objects.
     const mitre = ['tactic', 'asset', 'analytic', 'data-source', 'data-component'].map((t) =>

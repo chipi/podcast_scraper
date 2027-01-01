@@ -109,3 +109,12 @@ relationship_types:
   to_types: []
   origins:
   - reference
+# The kinds of source of the platform's own content types. A module that brings a content type
+# declares the kind of its sources in its own part of the ontology.
+source_kinds:
+- name: podcast
+  label: Podcast
+  definition: A show that publishes episodes of recorded talk.
+- name: news
+  label: News outlet
+  definition: A publisher of written articles about what happens.

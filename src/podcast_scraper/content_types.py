@@ -76,10 +76,10 @@ KG = "kg"
 AD_CLEANING = "ad_cleaning"
 STAGES: FrozenSet[str] = frozenset({TRANSLATION, SUMMARY, GI, KG, AD_CLEANING})
 
-#: The kinds of source (ontology v3, a fixed vocabulary; ``test`` is the test-only type's).
-SOURCE_KINDS: FrozenSet[str] = frozenset(
-    {"podcast", "news", "social", "advisory", "report", "test"}
-)
+#: The kind of source of a type that exists only in tests. Every other kind of source is declared
+#: as data, by the platform for its own types and by a module for the type it brings
+#: (:func:`source_kinds`).
+TEST_SOURCE_KIND = "test"
 
 
 class RegistryError(ValueError):
@@ -182,7 +182,7 @@ class ContentType:
     #: transport's own id). A URL-identified type returns :func:`url_identity` of its normalised
     #: canonical URL, so one item over two transports is one item.
     identity: Optional[Callable[[SourceItem], str]] = None
-    #: What kind of source its items come from, from :data:`SOURCE_KINDS` (T-1 keeps it apart
+    #: What kind of source its items come from, one of :func:`source_kinds` (T-1 keeps it apart
     #: from the item noun, ``name``). KG 3.0 records it on the ``Source`` node.
     source_kind: str = ""
     #: The type's own step for an item its transport listed as a URL only (ADR-177 decision 2):
@@ -277,11 +277,6 @@ class ContentType:
     catalogue_number: Optional[Callable[[str], Tuple[str, str]]] = None
 
     def __post_init__(self) -> None:
-        if self.source_kind not in SOURCE_KINDS:
-            raise RegistryError(
-                f"content type {self.name!r}: source_kind {self.source_kind!r} is not one of "
-                f"{sorted(SOURCE_KINDS)}"
-            )
         if self.text_shape and self.text_shape not in TEXT_SHAPES:
             raise RegistryError(
                 f"content type {self.name!r}: text_shape {self.text_shape!r} is not one of "
@@ -549,20 +544,47 @@ def _public_builtins() -> Tuple[List[ContentType], List[Transport]]:
     return [*news.TYPES], [*news.TRANSPORTS]
 
 
+_kinds: Optional[Tuple[Tuple[int, ...], FrozenSet[str]]] = None
+
+
+def source_kinds() -> FrozenSet[str]:
+    """The kinds of source there are: those the platform declares for its own types, and those
+    the installed modules bring with theirs. They are data, declared in each module's part of
+    the ontology; what is installed decides the list, so it is read from the modules' own files
+    and not from a database."""
+    global _kinds
+    from podcast_scraper import ontology
+    from podcast_scraper.extensions import load_extensions
+    from podcast_scraper.knowledge_types import build
+
+    installed = tuple(id(e) for e in load_extensions())
+    if _kinds is None or _kinds[0] != installed:
+        declared = frozenset(build(ontology.seed()).source_kinds)
+        _kinds = (installed, declared | {TEST_SOURCE_KIND})
+    return _kinds[1]
+
+
 def registry() -> Tuple[Dict[str, ContentType], Dict[str, Transport]]:
-    """Every registered type and transport, built-in first; refuses duplicates and a type whose
-    default transport nothing registered."""
+    """Every registered type and transport, built-in first; refuses duplicates, a type whose
+    default transport nothing registered, and a type whose kind of source nobody declares."""
     ext_types, ext_transports = _from_extensions()
     pub_types, pub_transports = _public_builtins()
     types: Dict[str, ContentType] = _merge([*BUILTIN_TYPES, *pub_types], ext_types, "content type")
     transports: Dict[str, Transport] = _merge(
         [*BUILTIN_TRANSPORTS, *pub_transports], ext_transports, "transport"
     )
+    known = source_kinds()
     for t in types.values():
         if t.default_transport not in transports:
             raise RegistryError(
                 f"content type {t.name!r} names transport {t.default_transport!r}, "
                 "which nothing registers"
+            )
+        if t.source_kind not in known:
+            raise RegistryError(
+                f"content type {t.name!r}: nobody declares the kind of source "
+                f"{t.source_kind!r}; there are {sorted(known)}. A module declares its own in "
+                "its part of the ontology (`source_kinds`)"
             )
     return types, transports
 
@@ -685,7 +707,8 @@ __all__ = [
     "PODCAST_ONLY",
     "RSS_ENCLOSURE",
     "RegistryError",
-    "SOURCE_KINDS",
+    "source_kinds",
+    "TEST_SOURCE_KIND",
     "STAGES",
     "SUMMARY",
     "SourceItem",

@@ -19,7 +19,7 @@ REPORT = ct.ContentType(
     id_scheme="item",
     stage_profile=ct.StageProfile(name="text", stages=frozenset({"summary", "kg"})),
     default_transport="report_api",
-    source_kind="report",
+    source_kind="test",
 )
 REPORT_API = ct.Transport(name="report_api", list_items=lambda source, cursor: ([], cursor))
 
@@ -51,6 +51,6 @@ def test_a_type_an_extension_registers_is_offered_with_its_transport(tmp_path: P
     assert names["test_report"] == {
         "name": "test_report",
         "default_transport": "report_api",
-        "source_kind": "report",
+        "source_kind": "test",
     }
     assert body["transports"] == ["guardian", "hn", "report_api", "rss", "rss_enclosure"]

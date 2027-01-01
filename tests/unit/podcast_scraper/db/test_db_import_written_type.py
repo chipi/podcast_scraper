@@ -29,7 +29,7 @@ def _filing() -> ct.ContentType:
         id_scheme="item",
         stage_profile=ct.StageProfile(name="text", stages=frozenset({"summary", "kg"})),
         default_transport=TRANSPORT.name,
-        source_kind="report",
+        source_kind="test",
         text_shape=ct.WRITTEN,
         document_kinds=("primary",),
         keeps_versions=True,

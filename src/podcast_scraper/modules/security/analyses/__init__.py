@@ -1,5 +1,10 @@
-"""Threat reports as a content type: what a publisher wrote about an attack, a group or a malware,
-beside podcasts and news. Studio lists them; their texts are read and searched and never shown."""
+"""Threat analyses as a content type: what a publisher worked out and wrote about an attack, a
+group or a malware. Finished intelligence, concise and made for a reader, not a summing up after
+the fact. The security module brings the type; Studio lists its items beside podcasts and news,
+and their texts are read and searched and never shown.
+
+The libraries and STIX call such a publication a "report". That word is theirs, and the mapping
+translates it."""
 
 from __future__ import annotations
 
@@ -22,17 +27,17 @@ from podcast_scraper.content_types import (
 
 from . import orkl
 
-NAME = "threat_report"
-#: The one kind of document an item holds: the report's text.
-REPORT = "report"
+NAME = "threat_analysis"
+#: The one kind of document an item holds: the text of the analysis.
+ANALYSIS = "analysis"
 #: What a library is called on screen, by its transport.
 LIBRARIES = {orkl.NAME: "ORKL"}
-#: What each library says of the use of its reports, by its name on screen.
+#: What each library says of the use of its analyses, by its name on screen.
 TERMS = {"ORKL": orkl.TERMS}
 
 
 def _number(link: str) -> Tuple[str, str]:
-    """A report's public number in a catalogue of reports: its address (``report_knowledge``)."""
+    """An analysis's public number in a library of analyses: its address (``libraries``)."""
     from podcast_scraper.modules.security.libraries import address
 
     return "url", address(link)
@@ -67,23 +72,23 @@ def _restore(doc: Dict[str, Any], body: str) -> SourceItem:
     )
 
 
-REPORTS = ContentType(
+ANALYSES = ContentType(
     name=NAME,
     id_scheme="item",
     stage_profile=StageProfile(name=NAME, stages=frozenset({SUMMARY, KG})),
     default_transport=orkl.NAME,
-    card_kind="report",
-    label="Threat reports",
+    card_kind="analysis",
+    label="Threat analyses",
     identity=_identity,
-    source_kind="report",
+    source_kind="analysis",
     shape_metadata=_shape,
     restore_item=_restore,
-    # As much as an article, until it is measured: a report is written, not said.
+    # As much as an article, until it is measured: an analysis is written, not said.
     group_weight=0.5,
     text_shape=WRITTEN,
-    document_kinds=(REPORT,),
+    document_kinds=(ANALYSIS,),
     keeps_versions=False,
-    index_spec=IndexSpec(document_kinds=(REPORT,), searchable=True, part=written_index_part),
+    index_spec=IndexSpec(document_kinds=(ANALYSIS,), searchable=True, part=written_index_part),
     catalogued=True,
     # The text is its publisher's: read here, and read there by a person (ADR-179).
     shows_text=False,
@@ -91,5 +96,5 @@ REPORTS = ContentType(
     catalogue_number=_number,
 )
 
-TYPES: Tuple[ContentType, ...] = (REPORTS,)
+TYPES: Tuple[ContentType, ...] = (ANALYSES,)
 TRANSPORTS: Tuple[Transport, ...] = (orkl.TRANSPORT,)

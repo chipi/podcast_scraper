@@ -20,6 +20,7 @@ from typing import Iterable, Mapping, Sequence, Tuple
 #: ``entities.kind`` and ``links.type`` holds the same pattern.
 NAME_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$"
 _NAME = re.compile(NAME_PATTERN)
+_WORD = re.compile(r"[a-z][a-z0-9_]*")
 
 EXTRACTED = "extracted"
 REFERENCE = "reference"
@@ -152,6 +153,16 @@ class CompetencyQuestion:
     gap: str = ""
 
 
+@dataclass(frozen=True)
+class SourceKind:
+    """A kind of source that content comes from: a podcast, a news outlet, a publisher of
+    analyses. A module that brings a content type brings the kind of its sources with it."""
+
+    name: str
+    label: str
+    definition: str
+
+
 #: The rules some code works out, each with the levels that code knows by name and the steps it
 #: follows. A module declares a rule's words, the order of its levels (the most direct first) and
 #: the core relationship each follows; it cannot declare a rule, a level or a number of steps
@@ -209,6 +220,7 @@ class Module:
     relationship_types: Tuple[RelationshipType, ...] = ()
     questions: Tuple[CompetencyQuestion, ...] = ()
     rules: Tuple[Rule, ...] = ()
+    source_kinds: Tuple[SourceKind, ...] = ()
     #: Of the text it was read from, so that the same text is not loaded twice.
     sha256: str = field(default="", compare=False)
 
@@ -233,6 +245,8 @@ class Registry:
     modules: Mapping[str, str] = field(default_factory=dict)
     #: The rules of inference the modules declare, by name.
     rules: Mapping[str, Rule] = field(default_factory=dict)
+    #: The kinds of source the modules declare, by name.
+    source_kinds: Mapping[str, SourceKind] = field(default_factory=dict)
 
     def accepts(self, link: str, from_kind: str, to_kind: str) -> bool:
         """Whether a relationship of type ``link`` may run between entities of these types: by
@@ -418,6 +432,14 @@ def build(modules: Iterable[Module]) -> Registry:
             )
         if not rule.says.strip():
             raise TypeRegistryError(f"rule {rule.name!r} says in which words it is told")
+    _once((k.name for m in given for k in m.source_kinds), "kind of source")
+    kinds = {k.name: k for m in given for k in m.source_kinds}
+    for kind in kinds.values():
+        if not _WORD.fullmatch(kind.name) or not kind.label.strip() or not kind.definition.strip():
+            raise TypeRegistryError(
+                f"kind of source {kind.name!r} needs a name of small letters, a label and a "
+                "definition"
+            )
     return Registry(
         things,
         links,
@@ -427,6 +449,7 @@ def build(modules: Iterable[Module]) -> Registry:
         {m.name: m.questions for m in given if m.questions},
         {m.name: m.version for m in given},
         rules,
+        kinds,
     )
 
 

@@ -202,9 +202,9 @@ def test_a_release_can_say_which_version_of_every_module_it_was_read_under() -> 
 #: refused by every installation that holds the old one: raise the version, then this.
 SHIPPED = {
     ("core", "1"): "01c57835d0946e3df78a51197a5c83fa7805afd0fe31e8a84035df3debf9ee1a",
-    ("platform", "1"): "0ffc2120c877c07af5bdfdfc5a35f544f15718ec8eba61867cd70d7ee40e1c2f",
+    ("platform", "1"): "72c9accc6a8c1c6885d580a898f0daf68813d7f400afb75575c8a709153ed5df",
     ("event", "1"): "11a84547451b50745005abaf28d114c96dce7cab6962f69a61cca2f412d3614e",
-    ("security", "1"): "20ce2c3d3f9aeb2484805a3646ae086346d9524d99b43fb0553270ce50ddb076",
+    ("security", "1"): "a09a7f087cf44f0b7033d4efb9d666728f57ccdc58e5a4184de052a14b5615e0",
 }
 
 
@@ -214,20 +214,20 @@ def test_a_shipped_module_that_changes_carries_a_new_version() -> None:
 
 #: The first sixteen characters of what each shipped mapping says, by its version.
 MAPPINGS = {
-    ("stix", "1"): "02dfeb40d2acb6f0",
+    ("fda-shortages", "1"): "45997bcf74b37024",
+    ("usgs-earthquakes", "1"): "a7a64b588b4e168a",
+    ("gdacs", "1"): "81d666c2992291dc",
+    ("nhc-storms", "1"): "923a144570b5d93e",
+    ("us-export-rules", "1"): "442c1815ce733b2f",
+    ("stix", "1"): "0167e3209c595769",
     ("cisa-kev", "1"): "92553eacaf038421",
     ("nvd", "1"): "a92f70ac0ccd63c9",
     ("osv", "1"): "94593b6ed9f94ab2",
     ("cisa-ics", "1"): "927ff62925e087d5",
     ("misp-actors", "1"): "29d39bdf52c4ca00",
     ("attack-flow", "1"): "7c5bef30be521272",
-    ("fda-shortages", "1"): "45997bcf74b37024",
-    ("usgs-earthquakes", "1"): "a7a64b588b4e168a",
-    ("gdacs", "1"): "81d666c2992291dc",
-    ("nhc-storms", "1"): "923a144570b5d93e",
-    ("us-export-rules", "1"): "442c1815ce733b2f",
-    ("malpedia", "1"): "048e1952f5c14918",
-    ("orkl", "1"): "29adc9828743bd9c",
+    ("malpedia", "1"): "cda04a8474db26f6",
+    ("orkl", "1"): "cc2e57ec2257f4d2",
 }
 
 

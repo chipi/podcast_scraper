@@ -24,6 +24,7 @@ _TABLES = (
     "knowledge_mappings",
     "knowledge_source_changes",
     "knowledge_sources",
+    "ontology_source_kinds",
     "ontology_rules",
     "ontology_questions",
     "ontology_relationship_types",
@@ -819,7 +820,18 @@ def _ontology(schema: str) -> None:
         sa.CheckConstraint("steps >= 1", name="ontology_rules_steps_check"),
         schema=schema,
     )
+    op.create_table(
+        "ontology_source_kinds",
+        sa.Column("name", sa.Text(), primary_key=True),
+        words("module"),
+        sa.Column("position", sa.Integer(), nullable=False),
+        words("label"),
+        words("definition"),
+        of_module("ontology_source_kinds"),
+        schema=schema,
+    )
     for table, columns in (
+        ("ontology_source_kinds", ("module",)),
         ("ontology_rules", ("module",)),
         ("ontology_core_types", ("module",)),
         ("ontology_core_relationships", ("module",)),

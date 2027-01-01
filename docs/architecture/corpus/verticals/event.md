@@ -44,7 +44,7 @@ What the module `event` adds to the core of the [ontology design](../ontology-de
 
 ## Inventory
 
-Counted on 2026-12-31, on a platform with the default sources loaded and shown.
+Counted on 2027-01-01, on a platform with the default sources loaded and shown.
 0 entities of these types are one with another catalogue's, in 0 sets.
 
 | Entity type | Entities |

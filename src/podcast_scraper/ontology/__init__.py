@@ -40,6 +40,7 @@ from podcast_scraper.knowledge_types import (
     RelationshipType,
     Rule,
     RuleLevel,
+    SourceKind,
     TypeRegistryError,
 )
 
@@ -126,6 +127,7 @@ def parse(text: str, source: str = "") -> Module:
         "relationship_types",
         "questions",
         "rules",
+        "source_kinds",
     }
     unknown = sorted(set(doc) - known)
     if unknown:
@@ -165,6 +167,7 @@ def parse(text: str, source: str = "") -> Module:
         relationship_types=each("relationship_types", RelationshipType),
         questions=each("questions", CompetencyQuestion),
         rules=tuple(rules),
+        source_kinds=each("source_kinds", SourceKind),
         sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
     )
 
@@ -239,6 +242,7 @@ def stored(conn: Connection) -> list[Module]:
     things = of(t.ontology_entity_types, EntityType)
     links = of(t.ontology_relationship_types, RelationshipType)
     asked = of(t.ontology_questions, CompetencyQuestion, "number")
+    kinds = of(t.ontology_source_kinds, SourceKind)
     rules: dict[str, list[Rule]] = {}
     held = select(t.ontology_rules).order_by(t.ontology_rules.c.position)
     for row in conn.execute(held).mappings():
@@ -260,6 +264,7 @@ def stored(conn: Connection) -> list[Module]:
                 relationship_types=tuple(links.get(row["name"], ())),
                 questions=tuple(asked.get(row["name"], ())),
                 rules=tuple(rules.get(row["name"], ())),
+                source_kinds=tuple(kinds.get(row["name"], ())),
                 sha256=row["sha256"],
             )
             for row in rows
@@ -404,6 +409,7 @@ def _write(conn: Connection, module: Module, by: str) -> None:
         (t.ontology_core_relationships, module.core_relationships),
         (t.ontology_entity_types, module.entity_types),
         (t.ontology_relationship_types, module.relationship_types),
+        (t.ontology_source_kinds, module.source_kinds),
     ):
         if things:
             conn.execute(insert(table), _rows(module, things))

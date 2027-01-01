@@ -78,21 +78,24 @@ A worker whose schedule does not name the job does not have it. What a run does:
   either is not taken for a change by the publisher.
 - A load that went wrong is taken back with `podcast_scraper knowledge undo <name>`, the first one too.
 
-## Read the reports themselves
+## Read the analyses themselves
 
-The source `orkl` above knows a report by its title. The content type `threat_report` takes in the report with its
-text, as a podcast episode or an article comes in, and Studio lists it in the Library and the Digest. Add the library
-to your `feeds.spec.yaml`:
+The source `orkl` above knows a publication by its title. The security module brings a content type for the
+publication itself, the **threat analysis** (`threat_analysis`): what a publisher worked out and wrote about a
+threat, concise and made for a reader. It is taken in with its text, as a podcast episode or an article is, and
+Studio lists it in the Library and the Digest. The libraries and STIX call such a publication a "report"; here
+it is an analysis, and the mapping translates their word. Add the library to your `feeds.spec.yaml`:
 
 ```yaml
 feeds:
   - url: https://orkl.eu/api/v1/library/entries
     audience: review
-    content_type: threat_report
+    content_type: threat_analysis
 ```
 
-A run takes up to 50 reports that are at most a year old: at first the newest, then what came in since. The text is
-kept to be read and searched, and Studio never shows it: a report belongs to its publisher, and the reader leads there.
+A run takes up to 50 analyses that are at most a year old: at first the newest, then what came in since. The text
+is kept to be read and searched, and Studio never shows it: an analysis belongs to its publisher, and the reader
+leads there.
 
 ## Check what the platform answers
 

@@ -26,8 +26,8 @@ mappings:
     x-mitre-data-source: security.detection
     x-mitre-data-component: security.detection
     indicator: security.indicator
-    report: security.report
-    grouping: security.report
+    report: security.analysis
+    grouping: security.analysis
     identity: security.identity
     location: security.location
     observed-data: security.observation
@@ -140,7 +140,7 @@ mappings:
   states:
     entity_types:
     - security.malware
-    - security.report
+    - security.analysis
     relationship_types:
     - security.covers
     - security.uses
@@ -149,6 +149,6 @@ mappings:
   about: 'ORKL''s library of threat reports: reports and the groups they cover.'
   states:
     entity_types:
-    - security.report
+    - security.analysis
     relationship_types:
     - security.covers

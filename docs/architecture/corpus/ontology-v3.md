@@ -129,9 +129,13 @@ Every evidence span (GI 4.0's quotes; any later evidence) carries:
 - **The type mints the source id too:** `source:{id}`, where `{id}` is the first 20 hex characters of
   the SHA-256 of the source's normalised URL. It is stable across renames; the source's title is
   for display. Podcasts keep `podcast:{slug}`.
-- **`source_kind` is a fixed vocabulary,** separate from `content_type` (T-1 keeps the item noun
-  apart from the source's kind): `podcast`, `news`, `social`, `advisory`, `report`, and `test` for
-  the core release's test-only type.
+- **`source_kind` is a declared vocabulary,** separate from `content_type` (T-1 keeps the item
+  noun apart from the source's kind). It was a fixed list in core; since 2027-01-01 it is open to
+  modules (the operator: "when core had that list, there was no concept of modularity"). The
+  platform declares the kinds of its own types, `podcast` and `news`; a module that brings a
+  content type declares the kind of its sources, with a label and a definition, in its part of the
+  ontology (`source_kinds`): the security module brings `analysis`. `test` is the test-only
+  type's. A type whose kind nobody declares is refused when the types are registered.
 - **Item times** come from the transport in the item's metadata under the names above
   (`published_at`, `filed_at`, `period_start`, `period_end`, `observed_at`). `ingested_at` is set by
   the run.

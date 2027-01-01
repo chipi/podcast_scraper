@@ -178,16 +178,16 @@ entity_types:
   - BlackCat, malware
   origins:
   - reference
-- name: security.report
+- name: security.analysis
   core: information
-  label: Report
-  plural: Reports
-  definition: A publication about threats, listing the things it covers.
-  is_not: One of those things.
+  label: Analysis
+  plural: Analyses
+  definition: A publication that works out and tells what is known of a threat, listing the things it covers.
+  is_not: One of those things, or a list of raw observations.
   same_when: One dataset gives both the same permanent key, or two give the same number.
   examples:
   - "AA23-353A #StopRansomware: ALPHV Blackcat"
-  - APT1, the example report of OASIS
+  - APT1, the example of OASIS
   counter_examples:
   - BlackCat, malware
   origins:
@@ -387,7 +387,7 @@ relationship_types:
   is_not: Says it is to blame.
   from_types:
   - security.observation
-  - security.report
+  - security.analysis
   to_types: []
   origins:
   - reference
@@ -472,3 +472,8 @@ questions:
   closed: false
   gap: "No public catalogue states who depends on what. It comes from an installation's own records, or from a report\
     \ whose reading is attested."
+# The kind of source of the content type this module brings.
+source_kinds:
+- name: analysis
+  label: Publisher of analyses
+  definition: "A body that publishes finished intelligence: what it worked out about a threat, concise and made for a reader."

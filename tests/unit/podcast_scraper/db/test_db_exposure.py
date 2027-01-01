@@ -192,7 +192,7 @@ def test_every_answer_carries_its_path_and_who_states_each_step(world: Connectio
 def test_an_event_names_the_documents_that_are_about_it(world: Connection) -> None:
     library = replace(SPEC, dataset_id="library", title="Library")
     reports = [
-        _thing(f"r{n}", f"Report {n}", "security.report", props={"published": f"2021-01-{n:02d}"})
+        _thing(f"r{n}", f"Report {n}", "security.analysis", props={"published": f"2021-01-{n:02d}"})
         for n in range(1, 13)
     ]
     covers = [_link(r.key, "security.covers", "camp") for r in reports]

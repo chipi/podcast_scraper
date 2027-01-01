@@ -96,7 +96,7 @@ def vertical(conn: Connection) -> Connection:
     report = _thing(
         "r1",
         "Storm, taken apart",
-        "security.report",
+        "security.analysis",
         props={"published": "2026-02-20", "url": "https://reports.test/storm"},
     )
     storm = _thing("storm", "Storm", "security.campaign", props={"last_seen": "2026-02-01"})

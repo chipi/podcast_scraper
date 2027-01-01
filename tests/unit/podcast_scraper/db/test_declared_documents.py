@@ -39,7 +39,7 @@ def _filing(**declared: Any) -> ct.ContentType:
         id_scheme="item",
         stage_profile=ct.StageProfile(name="text", stages=frozenset({"summary", "kg"})),
         default_transport=TRANSPORT.name,
-        source_kind="report",
+        source_kind="test",
         **fields,
     )
 
@@ -67,7 +67,7 @@ def test_podcast_and_news_declare_what_the_fixed_lists_said() -> None:
     policy = {name: t.keeps_versions for name, t in types.items()}
     assert policy == {"podcast_episode": False, "news_article": True}
     # A module's type declares its own kind of document, and it is known when the module is.
-    assert "report" in ct.document_kinds()
+    assert "analysis" in ct.document_kinds()
     assert types["podcast_episode"].text_shape == ct.TIMED
     assert types["news_article"].text_shape == ct.WRITTEN
 

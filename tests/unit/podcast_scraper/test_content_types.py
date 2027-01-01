@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 from typing import Any, List, Tuple
 
 import pytest
@@ -38,7 +39,7 @@ def test_podcast_and_news_are_the_built_in_types_and_a_module_brings_its_own() -
     assert list(transports) == [ct.RSS_ENCLOSURE, "rss", "hn", "guardian"]
     with_modules, its_transports = ct.registry()
     assert list(with_modules)[:2] == [ct.PODCAST_EPISODE, "news_article"]
-    assert "threat_report" in with_modules and "orkl" in its_transports
+    assert "threat_analysis" in with_modules and "orkl" in its_transports
     assert ct.PODCAST.stage_profile.runs("diarization")  # the full pipeline runs every stage
 
 
@@ -214,15 +215,40 @@ def test_a_document_without_a_type_reads_as_a_podcast_episode() -> None:
     assert not ct.is_wanted({"content_type": "test_text_item"}, ct.PODCAST_ONLY)
 
 
-def test_a_source_kind_outside_the_vocabulary_is_refused() -> None:
-    with pytest.raises(ct.RegistryError, match="source_kind"):
-        ct.ContentType(
-            name="t",
-            id_scheme="item",
-            stage_profile=ct.StageProfile(name="t"),
-            default_transport="fixture_feed",
-            source_kind="test_text_item",
-        )
+def test_a_kind_of_source_comes_with_the_module_that_brings_the_type(tmp_path: Path) -> None:
+    """The list of kinds of source is open: the platform declares those of its own types, and a
+    module that brings a content type declares the kind of its sources, as data in its part of
+    the ontology. A type whose kind nobody declares is refused when the types are registered."""
+    memo = ct.ContentType(
+        name="memo",
+        id_scheme="item",
+        stage_profile=ct.StageProfile(name="memo"),
+        default_transport="fixture_feed",
+        source_kind="memo",
+    )
+    transports = lambda: [FEED]  # noqa: E731
+    with use_extensions(
+        [Extension(name="memos", content_types=lambda: [memo], transports=transports)]
+    ):
+        with pytest.raises(ct.RegistryError, match="nobody declares the kind of source 'memo'"):
+            ct.registry()
+    declared = tmp_path / "memos.yaml"
+    declared.write_text(
+        "module: memos\nversion: 1\nsource_kinds:\n"
+        "- {name: memo, label: Memo desk, definition: A desk that writes memos.}\n",
+        "utf-8",
+    )
+    brings = Extension(
+        name="memos",
+        content_types=lambda: [memo],
+        transports=transports,
+        ontology=(declared,),
+    )
+    with use_extensions([brings]):
+        assert "memo" in ct.registry()[0] and "memo" in ct.source_kinds()
+        # Only what is installed is on the list: the security module's kind is not.
+        assert ct.source_kinds() == {"podcast", "news", "memo", "test"}
+    assert ct.source_kinds() == {"podcast", "news", "analysis", "test"}
     assert ct.PODCAST.source_kind == "podcast"
 
 

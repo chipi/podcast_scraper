@@ -1,6 +1,7 @@
 {
-  "measured_on": "2026-12-31",
+  "measured_on": "2027-01-01",
   "entities": {
+    "security.analysis": 16780,
     "security.asset": 18,
     "security.campaign": 192,
     "security.detection": 3392,
@@ -11,7 +12,6 @@
     "security.malware": 4826,
     "security.mitigation": 1257,
     "security.observation": 5,
-    "security.report": 16777,
     "security.tactic": 58,
     "security.technique": 2164,
     "security.tool": 141,

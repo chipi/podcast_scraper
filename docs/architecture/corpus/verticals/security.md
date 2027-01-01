@@ -32,7 +32,7 @@ What the module `security` adds to the core of the [ontology design](../ontology
 | `security.asset` | offering | kinds | A class of equipment found in an industrial plant. | One company's machine. | Programmable Logic Controller (PLC), Human-Machine Interface (HMI) |
 | `security.detection` | procedure | kinds | A way to notice a technique, or the data it needs. | Something that stops it. | A detection strategy of ATT&CK, Process Creation, a data component |
 | `security.indicator` | information | individuals | A trace that points to an attack, such as an address or a file's hash. | The malware it points to. | An IPv4 address in advisory AA23-353A, A file hash in the same advisory |
-| `security.report` | information | individuals | A publication about threats, listing the things it covers. | One of those things. | AA23-353A #StopRansomware: ALPHV Blackcat, APT1, the example report of OASIS |
+| `security.analysis` | information | individuals | A publication that works out and tells what is known of a threat, listing the things it covers. | One of those things, or a list of raw observations. | AA23-353A #StopRansomware: ALPHV Blackcat, APT1, the example of OASIS |
 | `security.identity` | agent | individuals | A person, organisation or sector as a security file names it. | An organisation of the corpus: the two meet only by a reviewed join. | The authors named in the APT1 example, A sector targeted in a report |
 | `security.location` | place | individuals | A country or region as a security file names it. | A place with a geometry. | US-DC, in advisory AA23-353A, A country in a report |
 | `security.observation` | information | individuals | Something seen on a system or a network, or the fact that it was seen. | A trace to look for, an indicator. | An observed file in the sighting example of OASIS, A sighting in the same file |
@@ -50,7 +50,7 @@ What the module `security` adds to the core of the [ontology design](../ontology
 | `security.part_of` | is part of | part_of | security.detection | security.detection | The first is a component of the second, as a data component of its data source. |
 | `security.serves` | is a way to | none: read by no core rule | security.technique | security.tactic | The technique serves this goal. |
 | `security.located_at` | is located in | none: read by no core rule | any | security.identity, security.location | The first is in the second. |
-| `security.covers` | reports on | about | security.observation, security.report | any | The report lists this thing. |
+| `security.covers` | reports on | about | security.analysis, security.observation | any | The report lists this thing. |
 | `security.based_on` | is based on | none: read by no core rule | security.detection, security.indicator, security.observation | security.detection, security.malware, security.observation | The first rests on the second. |
 | `security.related_to` | is related to | none: read by no core rule | any | any | The publisher relates them, no more. |
 | `security.went_through` | went through | affects | security.campaign | product | The source says that the attack was carried by the second, or struck it. |
@@ -78,11 +78,12 @@ What the module `security` adds to the core of the [ontology design](../ontology
 
 ## Inventory
 
-Counted on 2026-12-31, on a platform with the default sources loaded and shown.
+Counted on 2027-01-01, on a platform with the default sources loaded and shown.
 2761 entities of these types are one with another catalogue's, in 1366 sets.
 
 | Entity type | Entities |
 | --- | --- |
+| `security.analysis` | 16,780 |
 | `security.asset` | 18 |
 | `security.campaign` | 192 |
 | `security.detection` | 3,392 |
@@ -93,7 +94,6 @@ Counted on 2026-12-31, on a platform with the default sources loaded and shown.
 | `security.malware` | 4,826 |
 | `security.mitigation` | 1,257 |
 | `security.observation` | 5 |
-| `security.report` | 16,777 |
 | `security.tactic` | 58 |
 | `security.technique` | 2,164 |
 | `security.tool` | 141 |

@@ -427,7 +427,7 @@ the knowledge base holds none.
 | Cobalt Strike | ATT&CK (`S0154`) and Malpedia (`win.cobalt_strike`) | one main name in each catalogue (RFC-152, rule 4): a stored join, by name |
 | SolarWinds Orion | CISA's list, under a key made of its vendor and product words | no publisher identifier yet |
 
-**A mention.** A threat report names Cobalt Strike. The platform annotates that the report refers to it. Nothing
+**A mention.** A threat analysis names Cobalt Strike. The platform annotates that the analysis refers to it. Nothing
 about Cobalt Strike follows.
 
 **Derived, by a declared rule**

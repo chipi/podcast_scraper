@@ -36,7 +36,7 @@ mappings:
   - name: our-feed
     version: '1'
     about: Our own feed of reports.
-    entity_types: {x-our-actor: security.group, report: security.report}
+    entity_types: {x-our-actor: security.group, report: security.analysis}
     relationship_types: {blames: security.attributed_to}
     references: {object_refs: security.covers}
     identifier_schemes: {our-numbers: ours}
@@ -113,7 +113,7 @@ def test_every_shipped_reader_has_a_mapping_and_no_table_of_words_is_left_in_cod
 def test_a_file_of_mappings_is_read_and_what_it_may_not_say_is_refused() -> None:
     (ours,) = km.parse(OURS)
     assert (ours.name, ours.version) == ("our-feed", "1")
-    assert ours.entity_types_stated == {"security.group", "security.report", "country"}
+    assert ours.entity_types_stated == {"security.group", "security.analysis", "country"}
     assert ours.relationship_types_stated == {
         "security.attributed_to",
         "security.covers",
@@ -245,7 +245,7 @@ def test_a_mapping_maps_only_to_types_the_ontology_holds(conn: Connection) -> No
     from tests.unit.podcast_scraper.test_ontology import SHOP
 
     ontology.load(conn, ontology.parse(SHOP), by="ada")
-    (shop,) = km.parse(OURS.replace("report: security.report", "x-gadget: shop.gadget"))
+    (shop,) = km.parse(OURS.replace("report: security.analysis", "x-gadget: shop.gadget"))
     assert km.load(conn, shop, by="ada")
 
 
@@ -330,7 +330,7 @@ def test_a_reader_is_held_to_what_its_mapping_declares() -> None:
     release, version = kr.read(stix, replace(SPEC, reader="stix"), raw)
     assert version == "1+1" and len(release.entities) == 1
     # The same reading under a mapping that declares less is refused, naming what is missing.
-    narrow = replace(km.of("stix"), entity_types={"report": "security.report"}, sha256="narrow")
+    narrow = replace(km.of("stix"), entity_types={"report": "security.analysis"}, sha256="narrow")
     with pytest.raises(km.MappingError, match="does not declare: security.group"):
         km.check(narrow, ["security.group"], [])
     # A reader that states more than its mapping is refused before anything is loaded.

@@ -171,7 +171,7 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({
   'security.group': stix('Threat group', '#8c2f5b', '#591a38', 38, intrusionSet),
   'security.weakness': stix('Weakness', '#b5552f', '#76331a', 36, vulnerability),
   'security.malware': stix('Malware', '#a83a3a', '#6e2020', 34, malware),
-  'security.report': stix('Report', '#55608f', '#343c5c', 34, report),
+  'security.analysis': stix('Analysis', '#55608f', '#343c5c', 34, report),
   'security.tool': stix('Tool', '#6a6f2f', '#43471a', 30, tool),
   'security.identity': stix('Party', '#4f7078', '#3a5156', 30, identity),
   'security.asset': stix('Asset', '#4c6272', '#2d3c47', 30, infrastructure),

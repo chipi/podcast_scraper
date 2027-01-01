@@ -41,7 +41,12 @@ def _report(
     # One report in two catalogues has one address, and that is what joins them.
     numbers = (("url", where),) if 0 < len(where.encode()) <= 1024 else ()
     return Entity(
-        key, scheme, "security.report", title[:400], {k: v for k, v in props.items() if v}, numbers
+        key,
+        scheme,
+        "security.analysis",
+        title[:400],
+        {k: v for k, v in props.items() if v},
+        numbers,
     )
 
 

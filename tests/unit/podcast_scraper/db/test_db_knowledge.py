@@ -203,7 +203,7 @@ def test_things_of_two_datasets_with_one_name_are_joined_as_a_hint(conn: Connect
 
 def test_a_search_finds_what_a_person_types(conn: Connection) -> None:
     def report(key: str, label: str, day: str) -> Any:
-        return _thing(key, label, "security.report", props={"published": day, "publisher": "Lab"})
+        return _thing(key, label, "security.analysis", props={"published": day, "publisher": "Lab"})
 
     akira = {"description": "Hits hospitals in Japan. 50% off_ers."}
     _load(
@@ -238,7 +238,7 @@ def test_a_search_finds_what_a_person_types(conn: Connection) -> None:
     assert [knowledge.find(conn, q)[0]["guess"] for q in ("lock bit", "lockbti")] == [False, True]
     # What a pattern would read as a sign is only itself.
     assert keys("50% off_ers") == ["akira"] and keys("5_% off") == []
-    assert keys("--") == [] and keys("akira", entity_type="security.report", limit=1) == ["newer"]
+    assert keys("--") == [] and keys("akira", entity_type="security.analysis", limit=1) == ["newer"]
 
 
 def test_a_link_reaches_a_thing_of_another_dataset_once_that_is_stored(conn: Connection) -> None:
