@@ -20,8 +20,18 @@ expect(
 /** ``p01_fast_with_transcript`` (1 item) + ``p01_episode_selection`` (3 items) — see fixtures under ``tests/fixtures/rss/``. */
 const STACK_TEST_EXPECTED_EPISODE_TOTAL = 4
 
+/**
+ * Episodes ``make stack-test-seed`` imports as rows before the job: the viewer validation corpus's
+ * feed p01 (``tests/fixtures/viewer-validation-corpus/v3/feeds/p01``). The job's airgapped_thin KGs
+ * hold no entity and the rows list no KG without one, so these are the corpus's graph.
+ */
+const STACK_TEST_SEEDED_EPISODE_TOTAL = 4
+
+/** Every episode the catalog and the Library show after the job: the job's and the seeded ones. */
+const STACK_TEST_CATALOG_EPISODE_TOTAL = STACK_TEST_EXPECTED_EPISODE_TOTAL + STACK_TEST_SEEDED_EPISODE_TOTAL
+
 /** Substrings that must appear somewhere in the Library episode list after a successful job (fixture titles). */
-const STACK_TEST_LIBRARY_TITLE_MARKERS = ['Building Trails', 'E2E Selection']
+const STACK_TEST_LIBRARY_TITLE_MARKERS = ['Building Trails', 'E2E Selection', 'Singletrack Sessions']
 
 /**
  * Where feeds are saved (stack test):
@@ -348,8 +358,8 @@ async function validateCorpusDataLoadedAfterJob(
   const catalogTotal = await countCorpusEpisodesCatalog(request, CORPUS)
   expect(
     catalogTotal,
-    `GET /api/corpus/episodes catalog size should match ${STACK_TEST_EXPECTED_EPISODE_TOTAL}`,
-  ).toBe(STACK_TEST_EXPECTED_EPISODE_TOTAL)
+    `GET /api/corpus/episodes catalog size should match ${STACK_TEST_CATALOG_EPISODE_TOTAL} (job + seeded)`,
+  ).toBe(STACK_TEST_CATALOG_EPISODE_TOTAL)
 
   stackTestProgress(
     'post-job: Digest tab — align window to **All time** (ignore persisted lens), then recent rows + rail',
@@ -388,7 +398,7 @@ async function validateCorpusDataLoadedAfterJob(
     0,
   )
   stackTestProgress(
-    `post-job: digest API recent rows=${digestApiRows} (diversified sample; may be < ${STACK_TEST_EXPECTED_EPISODE_TOTAL})`,
+    `post-job: digest API recent rows=${digestApiRows} (diversified sample; may be < ${STACK_TEST_CATALOG_EPISODE_TOTAL})`,
   )
   await expect(digestRows).toHaveCount(digestApiRows)
   // Click the row *title*, not the row centre. The row carries interactive
@@ -419,10 +429,10 @@ async function validateCorpusDataLoadedAfterJob(
     await expect(libRoot).toContainText(marker, { timeout: 60_000 })
   }
   const libRows = page.locator('[data-library-episode-row]')
-  await expect(libRows).toHaveCount(STACK_TEST_EXPECTED_EPISODE_TOTAL, { timeout: 120_000 })
-  for (let i = 0; i < STACK_TEST_EXPECTED_EPISODE_TOTAL; i += 1) {
+  await expect(libRows).toHaveCount(STACK_TEST_CATALOG_EPISODE_TOTAL, { timeout: 120_000 })
+  for (let i = 0; i < STACK_TEST_CATALOG_EPISODE_TOTAL; i += 1) {
     stackTestProgress(
-      `post-job: Library row ${i + 1}/${STACK_TEST_EXPECTED_EPISODE_TOTAL} → episode rail`,
+      `post-job: Library row ${i + 1}/${STACK_TEST_CATALOG_EPISODE_TOTAL} → episode rail`,
     )
     await libRows.nth(i).click()
     await expect(page.getByTestId('episode-detail-rail')).toBeVisible({ timeout: 60_000 })
@@ -499,6 +509,8 @@ async function validateCorpusDataLoadedAfterJob(
     await waitForSearchHits(request, 120_000)
   }
 
+  // The graph is the seeded feed's (STACK_TEST_SEEDED_EPISODE_TOTAL): the job's KGs hold no
+  // entity, and the rows list none of them.
   stackTestProgress('post-job: Graph tab — graph canvas (last: heaviest / gesture overlay)')
   await page.getByTestId('main-tab-graph').click()
   await dismissGraphGestureOverlayIfPresent(page)

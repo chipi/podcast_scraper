@@ -245,7 +245,7 @@ help:
 	@echo "  make stack-test-build       Stack-test: build api + workbench + pipeline (airgapped/ml) images"
 	@echo "  make stack-test-build-cloud Stack-test: also build pipeline-llm ([llm] extras for cloud-thin runs — local only)"
 	@echo "  make stack-test-up          Stack-test: bring up api + workbench + mock-feeds (sources .env if present)"
-	@echo "  make stack-test-seed        Stack-test: seed corpus_data volume with feeds.spec.yaml + viewer_operator.yaml (STACK_TEST_OPERATOR_VARIANT=ml|cloud-thin)"
+	@echo "  make stack-test-seed        Stack-test: seed corpus_data volume with feeds.spec.yaml + viewer_operator.yaml + one imported fixture feed (STACK_TEST_OPERATOR_VARIANT=ml|cloud-thin)"
 	@echo "  make stack-test-playwright  Stack-test: run Playwright (smoke + full UI flow; STACK_TEST_OPERATOR_PROFILE=cloud_thin for llm runs)"
 	@echo "  make stack-test-ml          Stack-test (one-shot): ml pipeline — build → up → seed → Playwright (airgapped_thin)"
 	@echo "  make stack-test-cloud-thin  Stack-test (one-shot): cloud-thin (LLM) pipeline — build + pipeline-llm → up → seed → Playwright (cloud_thin); needs .env keys"
@@ -990,12 +990,17 @@ stack-test-seed:
 	@# containers run as podcast and then cannot write ``.viewer/enrichment_status.json``. Until
 	@# the job registry moved to corpus.jobs, the api's ``jobs.jsonl.lock`` made the directory at
 	@# startup, before this ran.
+	@# The job's airgapped_thin KGs hold no entity (the public build has no NER or speaker hook),
+	@# and the rows list no KG without one, so the Graph specs would have nothing to draw. The
+	@# validation corpus's feed p01 (4 episodes whose KGs hold Topic nodes, entities to the rows)
+	@# is imported as rows here, at a run layout; the specs count its episodes beside the job's 4.
 	@PODCAST_DOCKER_PROJECT_DIR=$(CURDIR) \
 		$(STACK_TEST_COMPOSE) run --rm -T --no-deps \
 			-v "$(CURDIR)/config/ci/stack-test-seed:/seed:ro" \
+			-v "$(CURDIR)/tests/fixtures/viewer-validation-corpus/v3/feeds/p01:/seed-feed:ro" \
 			-e STACK_TEST_SEED_EXTRAS=$(STACK_TEST_SEED_EXTRAS) \
 			--entrypoint /bin/sh \
-			api -c 'set -e; mkdir -p /app/output/.viewer; cp -f /seed/feeds.spec.yaml /app/output/feeds.spec.yaml; cp -f /seed/viewer_operator.yaml /app/output/viewer_operator.yaml; printf "\npipeline_install_extras: %s\n" "$$STACK_TEST_SEED_EXTRAS" >> /app/output/viewer_operator.yaml; chown -R podcast:podcast /app/output 2>/dev/null || true; ls -la /app/output/'
+			api -c 'set -e; mkdir -p /app/output/.viewer /app/output/feeds/p01/run_seed; cp -f /seed/feeds.spec.yaml /app/output/feeds.spec.yaml; cp -f /seed/viewer_operator.yaml /app/output/viewer_operator.yaml; printf "\npipeline_install_extras: %s\n" "$$STACK_TEST_SEED_EXTRAS" >> /app/output/viewer_operator.yaml; cp -rf /seed-feed/. /app/output/feeds/p01/run_seed/; python -m podcast_scraper.cli db import-corpus --root /app/output --unlisted public; chown -R podcast:podcast /app/output 2>/dev/null || true; ls -la /app/output/'
 	@echo "stack-test-seed: OK"
 
 stack-test-up:

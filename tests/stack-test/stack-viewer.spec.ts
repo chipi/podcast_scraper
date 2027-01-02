@@ -60,17 +60,21 @@ test.describe("Stack smoke test", () => {
       }
     }, STACK_TEST_CORPUS_PATH)
 
-    // Sanity: the API actually has artifacts at this corpus path. If
+    // Sanity: the API actually has a KG at this corpus path. If
     // this fails the canvas test below cannot pass — surface that
     // upstream diagnosis cleanly instead of waiting 60s for the canvas.
+    //
+    // The KGs come from the feed ``make stack-test-seed`` imports
+    // (``tests/fixtures/viewer-validation-corpus/v3/feeds/p01``, Topic nodes): the rows list a KG
+    // only when it has an entity node, and the job's airgapped_thin KGs have none.
     const artifactsRes = await request.get(
       `/api/artifacts?path=${encodeURIComponent(STACK_TEST_CORPUS_PATH)}`,
     )
     expect(artifactsRes.status(), "GET /api/artifacts must succeed").toBe(200)
-    const artifactsBody = (await artifactsRes.json()) as { artifacts?: unknown[] }
+    const artifactsBody = (await artifactsRes.json()) as { artifacts?: { kind?: string }[] }
     expect(
-      Array.isArray(artifactsBody.artifacts) && artifactsBody.artifacts.length,
-      "API must return at least one artifact",
+      (artifactsBody.artifacts ?? []).filter((a) => a.kind === "kg").length,
+      "API must list at least one KG (the seeded feed's)",
     ).toBeGreaterThan(0)
 
     // Capture console errors so a silent JS failure during auto-load
